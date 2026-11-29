@@ -25,6 +25,11 @@ if [[ "$SYNC_TMDB_MOVIES" == "true" ]]; then
   python manage.py sync_movies || true
 fi
 
+if [[ "$BACKFILL_EMBEDDINGS" == "true" ]]; then
+  echo "🧠 Backfilling semantic embeddings in background..."
+  (python manage.py backfill_embeddings || true) &
+fi
+
 echo "🎨 Collecting static files..."
 python manage.py collectstatic --noinput
 
