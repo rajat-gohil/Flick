@@ -1,7 +1,7 @@
 # Graph Report - flick-app  (2026-11-30)
 
 ## Corpus Check
-- 319 files · ~460,580 words
+- 319 files · ~460,608 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 11 file(s) not represented in the graph (top: (none) 7, .example 2, .css 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `33d22972`
+- Built from commit: `7379c45b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -622,16 +622,16 @@ Nodes (3): PostgreSQLQueueConcurrencyTests, do_enqueue(), worker_task()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Movie` connect `Movie` to `TestIngestionAndProvenance`, `_make_movie`, `ProposalExecutionWorker`, `HardConstraints`, `run_staleness_sweep`, `DoubleFeatureService`, `transition_movie_classification`, `CatalogueJob`, `SessionLifecycleAndQuestionnaireRecoveryTests`, `CatalogueFuzzySearchTests`, `tmdb.py`, `test_catalogue_eligibility.py`, `HardConstraintFilter`, `UserPreferenceData`, `Phase6BatchBBackendTests`, `Phase1EndToEndScenarioTestCase`, `AuthenticationAndPermissionTests`, `ScreeningSessionResultsAndStatsPersistenceTests`, `InteractionLog`, `recalculate_movie_eligibility`, `DeckStateFunctionalTests`, `test_batch5_personalization.py`, `SoloQuickPickRetrievalAndMoodTests`, `merge_guest_activity`, `TestIndianLanguageDiscovery`, `SwipeAndMatchingTests`, `SoloQuickPickService`, `BoutiqueManifestCompilationTests`, `patch`, `DeckStateError`, `enrichment_handlers.py`, `TMDBAPIError`, `DeckStateAPITests`, `FunctionalAndMobileAuditVerificationTests`, `MatchListFilteringSecurityTests`, `PrivacySafeInviteAttributionTests`, `TestIndianLanguageDiscovery`, `get_tmdb_session`, `AffinityEvaluationTests`, `ClassicVaultEraFilterTests`, `SemanticEmbeddingService`, `views.py`, `SessionHistoryTests`, `ArchiveShelvesService`, `DeleteAccountEndpointTests`, `django_db`, `.schedule_taste_sync`, `MovieQuerySetRestrictionTests`, `DynamicMovieCatalogueTests`, `core/urls.py`, `TmdbChangesService`, `.enqueue`, `SoloQuickPickViewTests`, `.handle`, `StreamingFilterAuditTests`, `.get_recommendations`, `CandidateRetrievalAndEligibilityTests`, `Command`, `Pre1990ReleasePeriodFilterTests`, `SwipeFailureRecoveryAndEdgeCaseTests`, `admin.py`, `PollTmdbChangesCommandTests`, `CorrectSyntheticM1RecordsTest`, `_validate_candidate`, `SuperLikePersistenceAndAttributionTests`, `MovieSerializer`, `IntelligenceModelsTestCase`, `MotionAndSessionRegressionAuditTests`, `InteractionLogProcessingStatusTests`, `PaginationAndResourceLimitTests`, `.classify_pool`, `CoreUserExperienceRepairTests`, `batch_sync_prelaunch.py`, `DiscoverTests`, `TasteEngineTemporalAndCreditsTests`, `SwipeUndoViewInverseParityTests`, `QueueLifecycleAndProvenanceCorrectionTest`, `.handle`, `LimitValidationTest`, `._record_interactions`, `LocalizedGenreRetrievalTests`, `WatchlistTests`, `SessionQueryOptimizationTests`, `Session`, `RecommendationDiscoveryTests`, `PostgreSQLQueueConcurrencyTests`?**
-  _High betweenness centrality (0.266) - this node is a cross-community bridge._
+  _High betweenness centrality (0.268) - this node is a cross-community bridge._
 - **Are the 154 inferred relationships involving `Movie` (e.g. with `Command` and `Command`) actually correct?**
   _`Movie` has 154 INFERRED edges - model-reasoned connections that need verification._
 - **Should `HomePage.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.05639097744360902 - nodes in this community are weakly interconnected._
 - **Why does `6. Flick-Specific Error Handling Architecture` connect `6. Flick-Specific Error Handling Architecture` to `apiRequest`, `Flick — HTTP Status Codes, Server Logs & Error-Handling Reference`, `InMemoryTokenBucket`?**
-  _High betweenness centrality (0.253) - this node is a cross-community bridge._
+  _High betweenness centrality (0.246) - this node is a cross-community bridge._
 - **Are the 96 inferred relationships involving `Session` (e.g. with `MatchConsumer` and `SessionDetailSerializer`) actually correct?**
   _`Session` has 96 INFERRED edges - model-reasoned connections that need verification._
 - **Should `SessionDetailSerializer` be split into smaller, more focused modules?**
   _Cohesion score 0.10276679841897234 - nodes in this community are weakly interconnected._
 - **Why does `apiRequest()` connect `apiRequest` to `HomePage.tsx`, `ProfilePage.tsx`, `trackEvent`, `SessionPage.tsx`, `DiscoverPage.tsx`, `ThemeContext.tsx`, `ConstraintExhaustionNoticeModal.tsx`, `trackEvent`?**
-  _High betweenness centrality (0.252) - this node is a cross-community bridge._
+  _High betweenness centrality (0.245) - this node is a cross-community bridge._

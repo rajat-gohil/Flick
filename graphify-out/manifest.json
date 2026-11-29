@@ -1134,9 +1134,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/EntryPage.tsx": {
-    "mtime": 1795988401.436778,
-    "seen": 1795988501.9395452,
-    "ast_hash": "e80cdb641923fd2690f8a66b7b342490",
+    "mtime": 1795988790.7019458,
+    "seen": 1795988826.789383,
+    "ast_hash": "0cda016fada784542772c2b3da4108ad",
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/ForgotPasswordPage.tsx": {

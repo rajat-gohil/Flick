@@ -20,6 +20,7 @@ type DemoMovie = {
   runtime: string;
   tagline: string;
   bgImage: string;
+  fallbackImage: string;
   accent: string;
 };
 
@@ -29,10 +30,11 @@ const DEMO_MOVIES: DemoMovie[] = [
     title: "Interstellar",
     year: 2014,
     genre: "Sci-Fi · Adventure",
-    rating: "8.7",
+    rating: "8.5",
     runtime: "169m",
     tagline: "Mankind was born on Earth. It was never meant to die here.",
-    bgImage: "/card-bg-solo.jpg",
+    bgImage: "https://image.tmdb.org/t/p/w780/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg",
+    fallbackImage: "/card-bg-solo.jpg",
     accent: "from-emerald-950/90 via-zinc-950/75 to-black/95",
   },
   {
@@ -40,21 +42,23 @@ const DEMO_MOVIES: DemoMovie[] = [
     title: "3 Idiots",
     year: 2009,
     genre: "Comedy · Drama",
-    rating: "8.4",
+    rating: "8.0",
     runtime: "170m",
     tagline: "Aal izz well — two friends search for their lost college buddy.",
-    bgImage: "/card-bg-friend.jpg",
+    bgImage: "https://image.tmdb.org/t/p/w780/66A9MqXOyVFCssoloscw79z8Tew.jpg",
+    fallbackImage: "/card-bg-friend.jpg",
     accent: "from-teal-950/90 via-zinc-950/75 to-black/95",
   },
   {
     id: 3,
-    title: "Spider-Man: Across the Spider-Verse",
-    year: 2023,
+    title: "Spider-Man: Into the Spider-Verse",
+    year: 2018,
     genre: "Animation · Action",
-    rating: "8.6",
-    runtime: "140m",
-    tagline: "Miles Morales catapults across the Multiverse.",
-    bgImage: "/card-bg-room-code.jpg",
+    rating: "8.4",
+    runtime: "117m",
+    tagline: "Teen Miles Morales becomes the Spider-Man of his universe.",
+    bgImage: "https://image.tmdb.org/t/p/w780/iiZZdoQBEYBv6id8su7ImL0oCbD.jpg",
+    fallbackImage: "/card-bg-room-code.jpg",
     accent: "from-emerald-900/90 via-zinc-950/75 to-black/95",
   },
 ];
@@ -804,6 +808,11 @@ export default function EntryPage() {
                               src={DEMO_MOVIES[demoIndex].bgImage}
                               alt={DEMO_MOVIES[demoIndex].title}
                               draggable={false}
+                              onError={(e) => {
+                                const img = e.currentTarget;
+                                const fb = DEMO_MOVIES[demoIndex].fallbackImage;
+                                if (!img.src.endsWith(fb)) img.src = fb;
+                              }}
                               className="absolute inset-0 w-full h-full object-cover pointer-events-none"
                             />
                             <div
