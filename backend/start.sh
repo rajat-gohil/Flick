@@ -30,10 +30,8 @@ if [[ "$BACKFILL_EMBEDDINGS" == "true" ]]; then
   (python manage.py backfill_embeddings || true) &
 fi
 
-if [[ "$SANITIZE_ADULT_CATALOG" == "true" ]]; then
-  echo "🛡️ Sanitizing adult catalog entries in background..."
-  (python manage.py sanitize_adult_catalog || true) &
-fi
+echo "🛡️ Sanitizing explicit adult entries from catalog..."
+python manage.py sanitize_adult_catalog || true
 
 echo "🎨 Collecting static files..."
 python manage.py collectstatic --noinput

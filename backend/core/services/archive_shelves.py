@@ -110,12 +110,23 @@ class ArchiveShelvesService:
 
     @classmethod
     def _get_candidate_pool(cls, exclude_movie_ids: Optional[Set[int]] = None) -> models.QuerySet:
+        from django.db.models import Q
+        from core.services.content_safety import EXPLICIT_ADULT_KEYWORDS
+
         qs = Movie.objects.all()
         # If any movie in the database has display_ready=True, filter by display_ready & recommendable
         if qs.filter(display_ready=True).exists():
             qs = qs.filter(display_ready=True)
             if qs.filter(recommendable=True).exists():
                 qs = qs.filter(recommendable=True)
+
+        qs = qs.exclude(keywords__name__in=EXPLICIT_ADULT_KEYWORDS).exclude(
+            Q(title__icontains="porn")
+            | Q(title__icontains="hentai")
+            | Q(title__icontains="brazzers")
+            | Q(title__icontains="onlyfans")
+            | Q(title__icontains="vivamax")
+        )
 
         if exclude_movie_ids:
             qs = qs.exclude(id__in=exclude_movie_ids)
