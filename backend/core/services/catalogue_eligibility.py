@@ -96,6 +96,21 @@ def recalculate_movie_eligibility(movie: Movie, commit: bool = False) -> tuple[b
         has_genres=has_genres,
     )
 
+    if display_ready:
+        from core.services.content_safety import is_explicit_adult_content
+        kw_names = (
+            list(movie.keywords.values_list("name", flat=True))
+            if movie.pk
+            else []
+        )
+        if is_explicit_adult_content(
+            title=movie.title,
+            overview=movie.overview,
+            keywords=kw_names,
+        ):
+            display_ready = False
+            recommendable = False
+
     movie.display_ready = display_ready
     movie.recommendable = recommendable
 

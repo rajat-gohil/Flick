@@ -298,12 +298,13 @@ def get_trending_movies(time_window: str = "day", page: int = 1):
         session = _get_session()
         res = session.get(
             f"{BASE_URL}/trending/movie/{valid_window}",
-            params={"api_key": settings.TMDB_API_KEY, "page": page},
+            params={"api_key": settings.TMDB_API_KEY, "page": page, "include_adult": False},
             headers=_get_tmdb_request_headers(),
             timeout=TIMEOUT,
         )
         res.raise_for_status()
-        return res.json()
+        from core.services.content_safety import filter_tmdb_results
+        return filter_tmdb_results(res.json())
 
     return fetch_cached_tmdb(cache_key, _fetch, CACHE_TTL_TRENDING)
 
@@ -323,12 +324,14 @@ def get_popular_movies(page: int = 1):
                 "api_key": settings.TMDB_API_KEY,
                 "language": "en-US",
                 "page": page,
+                "include_adult": False,
             },
             headers=_get_tmdb_request_headers(),
             timeout=TIMEOUT,
         )
         res.raise_for_status()
-        return res.json()
+        from core.services.content_safety import filter_tmdb_results
+        return filter_tmdb_results(res.json())
 
     return fetch_cached_tmdb(cache_key, _fetch, CACHE_TTL_POPULAR)
 
@@ -430,7 +433,8 @@ def search_movies(query: str, page: int = 1, year=None):
             timeout=TIMEOUT,
         )
         res.raise_for_status()
-        return res.json()
+        from core.services.content_safety import filter_tmdb_results
+        return filter_tmdb_results(res.json())
 
     return fetch_cached_tmdb(cache_key, _fetch, CACHE_TTL_SEARCH)
 
@@ -540,11 +544,12 @@ def search_person_movies(query: str, page: int = 1):
         raw_credits = list(credits_data.get("cast") or []) + [
             c for c in (credits_data.get("crew") or []) if isinstance(c, dict) and c.get("job") == "Director"
         ]
+        from core.services.content_safety import is_explicit_tmdb_item
         for item in raw_credits:
             if not isinstance(item, dict):
                 continue
             mid = item.get("id")
-            if not mid or mid in seen_ids or item.get("adult"):
+            if not mid or mid in seen_ids or is_explicit_tmdb_item(item):
                 continue
             if not item.get("title") or not item.get("poster_path"):
                 continue
@@ -687,7 +692,8 @@ def discover_movies(
             timeout=TIMEOUT,
         )
         response.raise_for_status()
-        return response.json()
+        from core.services.content_safety import filter_tmdb_results
+        return filter_tmdb_results(response.json())
 
     return fetch_cached_tmdb(cache_key, _fetch, CACHE_TTL_DISCOVER)
 
@@ -983,6 +989,7 @@ def _ingest_tmdb_results(results):
     from core.models import Movie, Genre
     from core.services.catalogue_queue import CatalogueQueueService
     from core.services.catalogue_eligibility import recalculate_movie_eligibility
+    from core.services.content_safety import is_explicit_tmdb_item
     from django.utils import timezone
 
     created_count = 0
@@ -991,6 +998,16 @@ def _ingest_tmdb_results(results):
     for item in results:
         tmdb_id = item.get("id")
         if not tmdb_id or not item.get("title"):
+            continue
+
+        if is_explicit_tmdb_item(item):
+            existing_explicit = Movie.objects.filter(tmdb_id=tmdb_id).first()
+            if existing_explicit and existing_explicit.provenance != "manual_curated":
+                Movie.objects._trusted_update_eligibility(
+                    movie_pk=existing_explicit.pk,
+                    display_ready=False,
+                    recommendable=False,
+                )
             continue
 
         raw_genre_ids = item.get("genre_ids", [])

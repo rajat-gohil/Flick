@@ -255,6 +255,21 @@ def handle_catalogue_classification(
 
     tmdb_data = response.json()
 
+    if tmdb_data.get("adult") is True:
+        Movie.objects._trusted_update_eligibility(
+            movie_pk=movie.pk,
+            display_ready=False,
+            recommendable=False,
+        )
+        logger.info(f"Blocked TMDB adult=True movie {movie_id} (tmdb_id={tmdb_id}) during enrichment.")
+        return {
+            "classification": "needs_review",
+            "status": "blocked_adult",
+            "movie_id": movie_id,
+            "display_ready": False,
+            "recommendable": False,
+        }
+
     # 3. Deterministic identity check
     is_match, match_reason = check_deterministic_identity(movie, tmdb_data)
 
@@ -377,6 +392,20 @@ def handle_catalogue_enrichment(
         response.raise_for_status()
 
     tmdb_data = response.json()
+
+    if tmdb_data.get("adult") is True:
+        Movie.objects._trusted_update_eligibility(
+            movie_pk=movie.pk,
+            display_ready=False,
+            recommendable=False,
+        )
+        logger.info(f"Blocked TMDB adult=True movie {movie_id} (tmdb_id={tmdb_id}) during enrichment.")
+        return {
+            "status": "blocked_adult",
+            "movie_id": movie_id,
+            "display_ready": False,
+            "recommendable": False,
+        }
 
     # Parse details
     title = tmdb_data.get("title")
