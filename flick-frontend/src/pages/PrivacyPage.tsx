@@ -37,7 +37,7 @@ export default function PrivacyPage() {
           <div className="mb-6 p-4 rounded-xl bg-surface border border-primary/20 shadow-xs">
             <p className="text-xs font-semibold text-primary uppercase tracking-widest mb-1">Principles</p>
             <p className="text-sm text-foreground leading-relaxed">
-              We retain strictly the data required to facilitate film matching. We do not monetize your data, run commercial ad networks, or track browsing activity outside Flick.
+              We retain the data needed to run your movie rooms, save your watchlist, and measure whether invitations turn into completed movie nights. We do not run commercial ad networks or share your email address with analytics providers.
             </p>
           </div>
 
@@ -46,16 +46,17 @@ export default function PrivacyPage() {
             <Section title="1. Information Collected">
               <p className="mb-2">We process the following data attributes:</p>
               <div className="flex flex-col gap-2">
-                <DataItem icon="person" label="Member Credentials" desc="Email address, handle, and securely hashed passwords." />
-                <DataItem icon="movie" label="Screening Decisions" desc="Title selections, session codes, and agreed match records." />
-                <DataItem icon="devices" label="Telemetry" desc="Browser client attributes strictly for application diagnosis and error triage." />
+                <DataItem icon="person" label="Member Credentials" desc="Email address, username, and securely hashed passwords (or an anonymous guest recovery credential)." />
+                <DataItem icon="movie" label="Room Activity" desc="Movie selections, room codes, invitations, join attribution, and match records." />
+                <DataItem icon="devices" label="Product & Invite Measurement" desc="Opaque random analytics identifiers (never your email, username, account ID, or raw room code), sanitized page paths without query strings, optional first-touch campaign/referrer source, invite channel (WhatsApp, copied link, copied code, or device share), and room completion outcomes." />
               </div>
             </Section>
 
             <Section title="2. Purpose of Processing">
               <ul className="list-disc pl-5 flex flex-col gap-1 text-foreground-secondary">
-                <li>Facilitate real-time screening alignment between co-viewers</li>
+                <li>Sync real-time movie matching between participants in a room</li>
                 <li>Deliver recommendation scoring attuned to user preferences</li>
+                <li>Measure invite conversion and room completion across sharing channels using non-identifying references</li>
                 <li>Dispatch transactional notices and optional web alerts</li>
               </ul>
             </Section>
@@ -65,11 +66,12 @@ export default function PrivacyPage() {
               <ul className="list-disc pl-5 mt-1 flex flex-col gap-1 text-foreground-secondary">
                 <li><strong className="text-foreground">TMDB</strong> — Film metadata and imagery</li>
                 <li><strong className="text-foreground">Email Dispatchers</strong> — Transactional verification delivery</li>
+                <li><strong className="text-foreground">PostHog</strong> — Product and invitation-funnel telemetry configured with autocapture, automatic pageviews, and session recording disabled, receiving only sanitized paths and random opaque identifiers</li>
               </ul>
             </Section>
 
-            <Section title="4. Member Rights & Data Deletion">
-              You maintain full sovereignty over your data. You may request record extracts or permanently delete your account and all associated logs directly via Member Profile &gt; Account Security &gt; Terminate Account.
+            <Section title="4. Member Controls & Data Deletion">
+              You can opt out of product and invite telemetry at any time in Account Security. You can permanently delete your account via Member Profile &gt; Account Security &gt; Terminate Account, which removes your credentials, opaque analytics mapping, and first-touch acquisition record, clears local browser attribution state, and unlinks your identity from room invitation logs.
             </Section>
 
             <Section title="5. Contact & Privacy Office">

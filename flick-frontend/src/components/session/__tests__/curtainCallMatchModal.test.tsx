@@ -239,9 +239,9 @@ describe("CurtainCallMatchModal Component", () => {
       expect(screen.getByTestId("mock-streaming-options")).not.toBeNull();
     });
 
-    it("handles Continue Screening Deck dismiss action", () => {
+    it("handles Keep Swiping dismiss action", () => {
       render(<CurtainCallMatchModal {...defaultProps} />);
-      const continueBtn = screen.getByText("Continue Screening Deck");
+      const continueBtn = screen.getByText("Keep Swiping");
       fireEvent.click(continueBtn);
       expect(defaultProps.onDismiss).toHaveBeenCalledTimes(1);
     });
@@ -275,7 +275,7 @@ describe("CurtainCallMatchModal Component", () => {
       render(<CurtainCallMatchModal {...defaultProps} renderMode="minimal" />);
       expect(screen.queryByTestId("match-theatre-spotlight")).toBeNull();
       // Actions remain fully clickable
-      const continueBtn = screen.getByText("Continue Screening Deck");
+      const continueBtn = screen.getByText("Keep Swiping");
       expect(continueBtn).not.toBeNull();
       fireEvent.click(continueBtn);
       expect(defaultProps.onDismiss).toHaveBeenCalledTimes(1);
@@ -283,20 +283,20 @@ describe("CurtainCallMatchModal Component", () => {
   });
 
   describe("Theatrical Ticket Stub Interlock & Motion Decoupling", () => {
-    it("renders participant-neutral ticket stubs and blind-embossed cinema seal in Full Mode", () => {
+    it("renders participant-neutral ticket stubs and mutual match seal in Full Mode", () => {
       render(<CurtainCallMatchModal {...defaultProps} renderMode="full" shouldReduceMotion={false} />);
       
       const leftStub = screen.getByTestId("ticket-stub-left");
       expect(leftStub).not.toBeNull();
-      expect(leftStub.textContent).toContain("ADMIT ONE · SCREENING A");
+      expect(leftStub.textContent).toContain("Participant A");
 
       const rightStub = screen.getByTestId("ticket-stub-right");
       expect(rightStub).not.toBeNull();
-      expect(rightStub.textContent).toContain("ADMIT ONE · SCREENING B");
+      expect(rightStub.textContent).toContain("Participant B");
 
       const seal = screen.getByTestId("cinema-society-seal");
       expect(seal).not.toBeNull();
-      expect(seal.textContent).toContain("FLICK CINEMA SOCIETY · MUTUAL SELECTION");
+      expect(seal.textContent).toContain("Mutual Selection");
 
       // Soft amber light sweep is rendered in Full Mode with motion enabled
       expect(screen.getByTestId("projector-light-sweep")).not.toBeNull();

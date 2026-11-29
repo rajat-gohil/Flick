@@ -25,6 +25,7 @@ import { SharedElement } from "../components/motion/SharedElement";
 import { BoundedOverscroll } from "../components/motion/BoundedOverscroll";
 import CinemaHeader from "../components/CinemaHeader";
 import BottomNav from "../components/BottomNav";
+import AmbientPosterBackdrop from "../components/AmbientPosterBackdrop";
 
 const catalogueGridContainer: Variants = {
   initial: {},
@@ -200,7 +201,7 @@ function Chip({ label, active, onClick }: { label: string; active: boolean; onCl
       onClick={onClick}
       className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all active:scale-95 border cursor-pointer ${
         active
-          ? "bg-primary border-primary text-surface font-semibold shadow-xs"
+          ? "bg-primary border-primary text-primary-foreground font-semibold shadow-xs"
           : "bg-surface border-border text-foreground-secondary hover:border-primary/50 hover:text-foreground"
       }`}
     >
@@ -381,7 +382,7 @@ function DiscoverBookmarkButton({
           status === "error"
             ? "bg-error text-white"
             : inWatchlist
-            ? "bg-primary text-surface scale-105"
+            ? "bg-primary text-primary-foreground scale-105"
             : "bg-black/50 text-white/85 hover:bg-black/70 hover:text-white"
         }`}
       >
@@ -618,17 +619,17 @@ export function MovieDetailSheet({
           )}
 
           {/* Curatorial explanation if available */}
-          {movie.explanation?.reason && (
+          {movie.explanation?.reason?.trim() && (
             <div className="p-3.5 rounded-xl bg-surface-secondary/80 border border-primary/25 space-y-1.5">
               <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-primary">
                 <span className="material-symbols-outlined text-[15px]" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
-                <span>Curatorial Recommendation</span>
+                <span>Why we picked this</span>
                 {movie.explanation.confidence && movie.explanation.confidence !== "COLD_START" && (
                   <span className="text-foreground-secondary font-normal">· {movie.explanation.confidence}</span>
                 )}
               </div>
               <p className="text-xs italic text-foreground font-serif leading-relaxed">
-                "{movie.explanation.reason}"
+                "{movie.explanation.reason.trim()}"
               </p>
               {movie.explanation.matched_signals && movie.explanation.matched_signals.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1 pt-1">
@@ -674,10 +675,10 @@ export function MovieDetailSheet({
             onClick={() => onWatchlist(movie)}
             confirmedClassName="ring-1 ring-primary/40"
             errorClassName="border border-error/60 bg-error/10 text-error"
-            className={`w-full h-12 flex items-center justify-center gap-2 rounded-xl font-semibold text-xs uppercase tracking-wider transition-colors cursor-pointer ${
+            className={`w-full h-12 flex items-center justify-center gap-2 rounded-full font-semibold text-sm transition-colors cursor-pointer ${
               inWatchlist
                 ? "bg-primary/10 border border-primary text-primary"
-                : "bg-primary hover:bg-primary-hover text-surface shadow-sm"
+                : "bg-primary hover:bg-primary-hover text-primary-foreground shadow-sm"
             }`}
           >
             <IconTransition iconKey={`${status}-${inWatchlist}`} sizeClassName="size-[18px]">
@@ -770,42 +771,58 @@ function MovieCard({
           </div>
         )}
 
-        <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/80 to-transparent pointer-events-none" />
-
-        {movie.rating != null && (
-          <div className="absolute top-2 left-2 flex items-center gap-0.5 bg-black/60 backdrop-blur-sm rounded px-1.5 py-0.5 shadow-2xs">
-            <span className="material-symbols-outlined text-primary text-[10px]" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-            <span className="text-[10px] font-bold text-white">{movie.rating.toFixed(1)}</span>
-          </div>
-        )}
-
         <DiscoverBookmarkButton
           movie={movie}
           inWatchlist={inWatchlist}
           onClick={handleBookmark}
           ariaLabel={inWatchlist ? "Remove from watchlist" : "Add to watchlist"}
-          buttonClassName="absolute top-1 right-1 size-11 flex items-center justify-center z-10 cursor-pointer"
+          buttonClassName="absolute top-1.5 right-1.5 size-11 flex items-center justify-center z-10 cursor-pointer"
           circleClassName="size-9"
-          iconSizeClassName="text-[15px]"
+          iconSizeClassName="text-[16px]"
         />
       </SharedElement>
 
       <div className="p-2.5 sm:p-3 flex flex-col gap-0.5 flex-1 justify-between">
-        <div>
+        <div className="space-y-0.5">
           <p className="font-editorial text-xs sm:text-sm font-semibold text-foreground leading-snug line-clamp-1 group-hover:text-primary transition-colors">{movie.title}</p>
-          <p className="text-[10px] sm:text-xs text-foreground-secondary">
-            {movie.release_year ?? ""}
-            {movie.release_year && movie.original_language ? " · " : ""}
-            {movie.original_language ? movie.original_language.toUpperCase() : ""}
+          <p className="text-xs text-foreground-secondary tabular-nums flex items-center gap-1.5 flex-wrap">
+            {movie.rating != null && (
+              <span className="inline-flex items-center gap-0.5 font-semibold text-foreground">
+                <span aria-hidden="true" className="material-symbols-outlined text-[#D99B26] text-[12px]" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
+                {movie.rating.toFixed(1)}
+              </span>
+            )}
+            {movie.release_year && (
+              <>
+                {movie.rating != null && <span aria-hidden="true">·</span>}
+                <span>{movie.release_year}</span>
+              </>
+            )}
+            {formatRuntime(movie.runtime) && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{formatRuntime(movie.runtime)}</span>
+              </>
+            )}
+            {movie.original_language && (
+              <>
+                {(movie.rating != null || movie.release_year != null || Boolean(formatRuntime(movie.runtime))) && <span aria-hidden="true">·</span>}
+                <span>{movie.original_language.toUpperCase()}</span>
+              </>
+            )}
           </p>
         </div>
-        {movie.explanation?.matched_signals && movie.explanation.matched_signals.length > 0 && (
+        {movie.explanation?.reason?.trim() && movie.explanation?.confidence !== "COLD_START" ? (
+          <p className="mt-1 text-[11px] text-foreground-secondary leading-snug line-clamp-1">
+            {movie.explanation.reason.trim()}
+          </p>
+        ) : movie.explanation?.matched_signals && movie.explanation.matched_signals.length > 0 ? (
           <div className="mt-1">
-            <span className="inline-block text-[9px] font-mono text-primary truncate max-w-full">
+            <span className="inline-block text-[11px] font-medium text-primary truncate max-w-full">
               #{movie.explanation.matched_signals[0]}
             </span>
           </div>
-        )}
+        ) : null}
       </div>
     </motion.div>
   );
@@ -860,9 +877,9 @@ function HeroCard({
       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
 
       {/* Featured badge */}
-      <div className="absolute top-3 left-3 sm:top-4 sm:left-4 flex items-center gap-1 bg-primary text-surface rounded-md px-2.5 py-1 shadow-xs">
-        <span className="material-symbols-outlined text-[12px]" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
-        <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider">Spotlight Selection</span>
+      <div className="absolute top-3 left-3 sm:top-4 sm:left-4 flex items-center gap-1 bg-primary text-primary-foreground rounded-full px-3 py-1 shadow-xs">
+        <span className="material-symbols-outlined text-[13px]" style={{ fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
+        <span className="text-xs font-semibold">Spotlight Selection</span>
       </div>
 
       {/* Watchlist */}
@@ -887,7 +904,11 @@ function HeroCard({
             </span>
           )}
           {movie.release_year && <span>{movie.release_year}</span>}
-          {movie.overview && <span className="line-clamp-1 text-white/70 text-xs sm:text-sm flex-1">{movie.overview}</span>}
+          {movie.explanation?.reason?.trim() && movie.explanation?.confidence !== "COLD_START" ? (
+            <span className="line-clamp-1 text-white/85 text-xs sm:text-sm flex-1">{movie.explanation.reason.trim()}</span>
+          ) : movie.overview ? (
+            <span className="line-clamp-1 text-white/70 text-xs sm:text-sm flex-1">{movie.overview}</span>
+          ) : null}
         </div>
       </div>
     </motion.div>
@@ -942,9 +963,9 @@ function ArchiveShelfSection({
     <div className="mb-8 sm:mb-10">
       <div className="flex items-end justify-between px-4 sm:px-6 lg:px-8 mb-3">
         <div>
-          <div className="flex items-center gap-1.5 text-primary text-[10px] font-mono uppercase tracking-widest font-semibold mb-0.5">
+          <div className="flex items-center gap-1.5 text-primary text-xs font-semibold mb-0.5">
             <span className="material-symbols-outlined text-[14px]">{shelf.icon}</span>
-            <span>Personalized Archive Shelf</span>
+            <span>For You</span>
           </div>
           <h3 className="font-editorial text-lg sm:text-xl font-semibold text-foreground tracking-tight">
             {shelf.title}
@@ -959,7 +980,7 @@ function ArchiveShelfSection({
             onClick={() => scroll("left")}
             disabled={!canScrollLeft}
             aria-label="Scroll left"
-            className="size-10 rounded-full border border-border bg-surface flex items-center justify-center text-foreground-secondary hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
+            className="size-11 rounded-full border border-border bg-surface flex items-center justify-center text-foreground-secondary hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
           >
             <span className="material-symbols-outlined text-[18px]">chevron_left</span>
           </motion.button>
@@ -968,7 +989,7 @@ function ArchiveShelfSection({
             onClick={() => scroll("right")}
             disabled={!canScrollRight}
             aria-label="Scroll right"
-            className="size-10 rounded-full border border-border bg-surface flex items-center justify-center text-foreground-secondary hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
+            className="size-11 rounded-full border border-border bg-surface flex items-center justify-center text-foreground-secondary hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
           >
             <span className="material-symbols-outlined text-[18px]">chevron_right</span>
           </motion.button>
@@ -1027,7 +1048,7 @@ function SearchBar({
           type="button"
           onClick={onClear}
           aria-label="Clear search"
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 size-9 flex items-center justify-center rounded-lg text-foreground-secondary hover:text-foreground transition-colors cursor-pointer"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 size-9 flex items-center justify-center rounded-lg text-foreground-secondary hover:text-foreground transition-colors cursor-pointer before:content-[''] before:absolute before:-inset-1"
         >
           <span className="material-symbols-outlined text-[18px]">close</span>
         </button>
@@ -1443,11 +1464,12 @@ export default function DiscoverPage() {
   ].filter(Boolean).length;
 
   return (
-    <div className="bg-background font-sans text-foreground min-h-screen min-h-[100dvh] flex flex-col antialiased">
+    <div className="relative bg-background font-sans text-foreground min-h-screen min-h-[100dvh] flex flex-col antialiased">
+      <AmbientPosterBackdrop />
       {/* ── Editorial Header ── */}
       <CinemaHeader
         current="discover"
-        title={activeView === "archive" ? "Your Archive" : "Complete Catalogue"}
+        title={activeView === "archive" ? "For You" : "All Movies"}
         subtitle={
           activeView === "archive"
             ? "Personalized shelves tailored to your cinematic taste"
@@ -1470,7 +1492,7 @@ export default function DiscoverPage() {
               <span className="material-symbols-outlined text-[16px]">tune</span>
               <span className="hidden sm:inline">Filter</span>
               {activeFilterCount > 0 && (
-                <span className="size-4 rounded-full bg-primary text-surface text-[10px] font-bold flex items-center justify-center ml-0.5">
+                <span className="size-4.5 rounded-full bg-primary text-primary-foreground text-[11px] font-bold flex items-center justify-center ml-0.5">
                   {activeFilterCount}
                 </span>
               )}
@@ -1479,46 +1501,46 @@ export default function DiscoverPage() {
         }
       />
 
-      {/* ── Surface Navigation Tabs (Your Archive vs Complete Catalogue) ── */}
-      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-2 flex items-center justify-center shrink-0">
-        <div className="inline-flex rounded-xl p-1 bg-surface border border-border shadow-xs relative">
+      {/* ── Surface Navigation Tabs (For You vs All Movies) ── */}
+      <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-2 flex items-center justify-center shrink-0">
+        <div className="inline-flex rounded-full p-1 bg-surface-secondary/80 border border-border/70 shadow-2xs relative">
           <motion.button
             whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
             onClick={() => handleViewChange("archive")}
-            className={`relative flex items-center gap-2 px-4 py-2 rounded-lg text-xs uppercase tracking-wider transition-colors z-10 cursor-pointer ${
+            className={`relative flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-medium transition-colors z-10 cursor-pointer ${
               activeView === "archive"
-                ? "text-surface font-bold"
-                : "text-foreground-secondary hover:text-foreground font-semibold"
+                ? "text-primary-foreground font-semibold"
+                : "text-foreground-secondary hover:text-foreground"
             }`}
           >
             {activeView === "archive" && (
               <motion.div
                 layoutId={shouldReduceMotion ? undefined : "discoverViewPill"}
                 transition={{ type: "spring", stiffness: 420, damping: 34, mass: 0.8 }}
-                className="absolute inset-0 rounded-lg bg-primary shadow-xs -z-10"
+                className="absolute inset-0 rounded-full bg-primary shadow-xs -z-10"
               />
             )}
-            <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
-            Your Archive
+            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">auto_awesome</span>
+            For You
           </motion.button>
           <motion.button
             whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
             onClick={() => handleViewChange("catalogue")}
-            className={`relative flex items-center gap-2 px-4 py-2 rounded-lg text-xs uppercase tracking-wider transition-colors z-10 cursor-pointer ${
+            className={`relative flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-medium transition-colors z-10 cursor-pointer ${
               activeView === "catalogue"
-                ? "text-surface font-bold"
-                : "text-foreground-secondary hover:text-foreground font-semibold"
+                ? "text-primary-foreground font-semibold"
+                : "text-foreground-secondary hover:text-foreground"
             }`}
           >
             {activeView === "catalogue" && (
               <motion.div
                 layoutId={shouldReduceMotion ? undefined : "discoverViewPill"}
                 transition={{ type: "spring", stiffness: 420, damping: 34, mass: 0.8 }}
-                className="absolute inset-0 rounded-lg bg-primary shadow-xs -z-10"
+                className="absolute inset-0 rounded-full bg-primary shadow-xs -z-10"
               />
             )}
-            <span className="material-symbols-outlined text-[16px]">local_library</span>
-            Live Catalogue
+            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">local_library</span>
+            All Movies
           </motion.button>
         </div>
       </div>
@@ -1539,7 +1561,7 @@ export default function DiscoverPage() {
               : STAGED_FOCUS.inactiveDimmed
             : STAGED_FOCUS.activeRestored
         }
-        className="w-full max-w-6xl mx-auto flex-1 flex flex-col pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-10"
+        className="relative z-10 w-full max-w-6xl mx-auto flex-1 flex flex-col pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-10"
       >
         <AnimatePresence mode="wait" initial={false}>
           {/* =======================================================
@@ -1560,24 +1582,24 @@ export default function DiscoverPage() {
                 </div>
                 <div className="space-y-1.5">
                   <h3 className="font-editorial text-2xl sm:text-3xl font-semibold text-foreground">
-                    Personalized Archive Requires Sign In
+                    Sign in to see For You
                   </h3>
-                  <p className="text-xs sm:text-sm text-foreground-secondary max-w-md mx-auto leading-relaxed">
-                    Sign in to Flick to generate your 5 personal cinematic shelves, tailored to your swipe and screening history.
+                  <p className="text-sm text-foreground-secondary max-w-md mx-auto leading-relaxed">
+                    Sign in to unlock personalized movie shelves tailored to your swipes and matches.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-3">
                   <button
                     onClick={() => navigate("/login")}
-                    className="h-10 px-5 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs uppercase tracking-wider transition-all shadow-xs"
+                    className="h-11 px-5 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-sm transition-all active:scale-[0.98] shadow-xs cursor-pointer"
                   >
                     Sign In
                   </button>
                   <button
                     onClick={() => handleViewChange("catalogue")}
-                    className="h-10 px-5 rounded-xl border border-border hover:border-primary/50 bg-surface-secondary text-foreground font-semibold text-xs uppercase tracking-wider transition-all"
+                    className="h-11 px-5 rounded-full border border-border hover:border-primary/50 bg-surface-secondary text-foreground font-semibold text-sm transition-all cursor-pointer"
                   >
-                    Browse Complete Catalogue
+                    Browse All Movies
                   </button>
                 </div>
               </div>
@@ -1594,7 +1616,7 @@ export default function DiscoverPage() {
                 <p className="text-sm text-foreground font-medium">{archiveError}</p>
                 <button
                   onClick={() => loadYourArchive()}
-                  className="px-4 py-2 rounded-xl bg-primary text-surface font-semibold text-xs uppercase tracking-wider transition-colors shadow-2xs"
+                  className="min-h-11 px-5 py-2 rounded-full bg-primary text-primary-foreground font-semibold text-sm transition-colors shadow-2xs cursor-pointer"
                 >
                   Retry
                 </button>
@@ -1606,24 +1628,24 @@ export default function DiscoverPage() {
                 </div>
                 <div className="space-y-1.5">
                   <h3 className="font-editorial text-2xl sm:text-3xl font-semibold text-foreground">
-                    Your Archive is Warming Up
+                    Your picks are loading
                   </h3>
                   <p className="text-xs sm:text-sm text-foreground-secondary max-w-md mx-auto leading-relaxed">
-                    We haven't recorded enough interactions yet to build your 5 personal shelves. Start a screening deck or explore the catalogue below to calibrate your taste profile!
+                    We don&apos;t have enough picks from you yet. Start a room or browse all movies below to teach Flick what you like!
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-3">
                   <button
                     onClick={() => navigate("/session/create")}
-                    className="h-10 px-5 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs uppercase tracking-wider transition-all shadow-xs"
+                    className="min-h-11 px-5 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-sm transition-all shadow-xs cursor-pointer"
                   >
-                    Launch Screening Deck
+                    Start a Movie Room
                   </button>
                   <button
                     onClick={() => handleViewChange("catalogue")}
-                    className="h-10 px-5 rounded-xl border border-border hover:border-primary/50 bg-surface-secondary text-foreground font-semibold text-xs uppercase tracking-wider transition-all"
+                    className="min-h-11 px-5 rounded-full border border-border hover:border-primary/50 bg-surface-secondary text-foreground font-medium text-sm transition-all cursor-pointer"
                   >
-                    Explore Complete Catalogue
+                    Explore All Movies
                   </button>
                 </div>
               </div>
@@ -1659,7 +1681,7 @@ export default function DiscoverPage() {
                     onClick={() => handleViewChange("catalogue")}
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border bg-surface hover:bg-surface-secondary text-xs uppercase font-semibold tracking-wider text-primary hover:underline transition-all shadow-2xs"
                   >
-                    <span>Browse Unfiltered Complete Catalogue</span>
+                    <span>Browse all movies</span>
                     <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
                   </button>
                 </div>
@@ -1703,7 +1725,7 @@ export default function DiscoverPage() {
                     }}
                     className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-all border cursor-pointer ${
                       isActive
-                        ? "bg-primary text-surface border-primary font-bold shadow-xs scale-105"
+                        ? "bg-primary text-primary-foreground border-primary font-bold shadow-xs scale-105"
                         : "bg-surface border-border text-foreground-secondary hover:text-foreground hover:border-primary/50"
                     }`}
                   >
@@ -1725,7 +1747,7 @@ export default function DiscoverPage() {
                     onClick={() => applyMood(mood)}
                     className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all border cursor-pointer ${
                       activeMood === mood.label
-                        ? "bg-primary border-primary text-surface font-semibold shadow-xs"
+                        ? "bg-primary border-primary text-primary-foreground font-semibold shadow-xs"
                         : "bg-surface border-border text-foreground-secondary hover:text-foreground hover:border-primary/50"
                     }`}
                   >
@@ -1736,14 +1758,14 @@ export default function DiscoverPage() {
               </div>
 
               {/* Sort Selector */}
-              <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar shrink-0 md:pl-2 md:border-l md:border-border/50">
-                <span className="text-[10px] font-mono text-foreground-secondary uppercase tracking-wider shrink-0 font-semibold">Sort:</span>
+              <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar shrink-0 md:pl-2 md:border-l md:border-border/50 py-1">
+                <span className="text-xs font-medium text-foreground-secondary shrink-0">Sort:</span>
                 {SORT_OPTIONS.map((opt) => (
                   <motion.button
                     key={opt.value}
                     whileTap={shouldReduceMotion ? undefined : { scale: 0.95 }}
                     onClick={() => setCatalogueSort(opt.value)}
-                    className={`shrink-0 px-2.5 py-1 rounded-md text-[11px] font-mono font-medium transition-all border cursor-pointer ${
+                    className={`relative shrink-0 px-3 py-1 rounded-full text-xs font-medium transition-all border cursor-pointer before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
                       catalogueSort === opt.value
                         ? "bg-primary/10 border-primary text-primary font-bold shadow-2xs"
                         : "bg-surface border-border text-foreground-secondary hover:text-foreground hover:border-primary/40"
@@ -1780,7 +1802,11 @@ export default function DiscoverPage() {
                 {searchQuery && (
                   <span className="flex items-center gap-1 bg-surface-secondary border border-border text-foreground text-xs font-medium px-2.5 py-1 rounded-lg">
                     "{searchQuery}"
-                    <button onClick={clearSearch} className="ml-1 text-foreground-secondary hover:text-foreground">
+                    <button
+                      onClick={clearSearch}
+                      aria-label="Clear search query"
+                      className="relative ml-1 p-0.5 inline-flex items-center justify-center text-foreground-secondary hover:text-foreground cursor-pointer before:content-[''] before:absolute before:-inset-2"
+                    >
                       <span className="material-symbols-outlined text-[12px]">close</span>
                     </button>
                   </span>
@@ -1831,7 +1857,7 @@ export default function DiscoverPage() {
                   <p className="text-xs text-error font-medium">{catalogueError}</p>
                   <button
                     onClick={() => fetchCatalogueMovies(filters, 1, false, searchQuery, catalogueSort)}
-                    className="mt-2 px-3 py-1 bg-primary text-surface rounded-lg text-xs font-semibold uppercase tracking-wider"
+                    className="mt-2 min-h-11 px-5 bg-primary text-primary-foreground rounded-full text-sm font-semibold cursor-pointer"
                   >
                     Retry
                   </button>
@@ -1850,12 +1876,12 @@ export default function DiscoverPage() {
                   <span className="material-symbols-outlined text-foreground-secondary text-4xl">movie_filter</span>
                   <p className="font-editorial text-lg font-bold text-foreground">No Titles Matched</p>
                   <p className="text-xs text-foreground-secondary max-w-xs -mt-1 leading-relaxed">
-                    Adjust your search keywords or broaden your filter parameters to discover films across the catalogue.
+                    Adjust your search keywords or broaden your filters to see more movies.
                   </p>
                   <motion.button
                     whileTap={shouldReduceMotion ? undefined : { scale: 0.95 }}
                     onClick={clearFilters}
-                    className="mt-2 px-4 py-2 rounded-xl bg-primary text-surface text-xs font-semibold uppercase tracking-wider shadow-sm cursor-pointer"
+                    className="mt-2 min-h-11 px-5 py-2 rounded-full bg-primary text-primary-foreground text-sm font-semibold shadow-sm cursor-pointer"
                   >
                     Clear Filters
                   </motion.button>
@@ -2010,7 +2036,7 @@ export default function DiscoverPage() {
                 </div>
 
                 <div>
-                  <span className="text-[10px] font-semibold text-primary uppercase tracking-widest mb-2 block">Era</span>
+                  <span className="text-xs font-semibold text-primary mb-2 block">Era</span>
                   <div className="flex flex-wrap gap-2">
                     {ERAS.map((e) => (
                       <Chip
@@ -2024,7 +2050,7 @@ export default function DiscoverPage() {
                 </div>
 
                 <div>
-                  <span className="text-[10px] font-semibold text-primary uppercase tracking-widest mb-2 block">Minimum Rating</span>
+                  <span className="text-xs font-semibold text-primary mb-2 block">Minimum Rating</span>
                   <div className="flex gap-2">
                     {RATINGS.map((r) => (
                       <Chip
@@ -2041,9 +2067,9 @@ export default function DiscoverPage() {
               <div className="p-4 px-6 border-t border-border/60 bg-surface pb-[max(1.5rem,calc(1rem+env(safe-area-inset-bottom)))] shrink-0">
                 <button
                   onClick={applyFilters}
-                  className="w-full h-12 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs uppercase tracking-wider shadow-sm transition-all active:scale-[0.98] cursor-pointer"
+                  className="w-full h-12 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-sm shadow-sm transition-all active:scale-[0.98] cursor-pointer"
                 >
-                  Apply Filter Parameters
+                  Apply Filters
                 </button>
               </div>
             </motion.div>

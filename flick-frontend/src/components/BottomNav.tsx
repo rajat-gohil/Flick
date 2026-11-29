@@ -13,18 +13,18 @@ export default function BottomNav({ current }: BottomNavProps) {
   const shouldReduceMotion = usePrefersReducedMotion();
 
   const tabs: { id: NavTab; label: string; icon: string; path: string }[] = [
-    { id: "home",      label: "Home",       icon: "home",      path: "/home"      },
-    { id: "sessions",  label: "Screenings", icon: "movie",     path: "/sessions"  },
-    { id: "discover",  label: "Archive",    icon: "explore",   path: "/discover"  },
-    { id: "watchlist", label: "Watchlist",  icon: "bookmark",  path: "/watchlist" },
-    { id: "profile",   label: "Profile",    icon: "person",    path: "/profile"   },
+    { id: "home",      label: "Home",      icon: "home",     path: "/home"      },
+    { id: "sessions",  label: "Rooms",     icon: "movie",    path: "/sessions"  },
+    { id: "discover",  label: "Browse",    icon: "explore",  path: "/discover"  },
+    { id: "watchlist", label: "Watchlist", icon: "bookmark", path: "/watchlist" },
+    { id: "profile",   label: "Profile",   icon: "person",   path: "/profile"   },
   ];
 
   return (
     <nav
       aria-label="Mobile Navigation"
       data-tour="nav-mobile"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-border/60 bg-background/95 backdrop-blur-md px-2 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-colors"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-border/55 apple-glass-chrome shadow-[0_-4px_20px_-8px_rgba(0,0,0,0.08)] px-2 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-colors"
     >
       {tabs.map((tab) => {
         const isActive = current === tab.id;

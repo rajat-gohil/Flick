@@ -62,10 +62,10 @@ export default function TermsPage() {
             </Section>
 
             <Section title="5. Movie Metadata & Posters">
-              Film data, synopses, and poster graphics are provided through{" "}
+              Movie data, synopses, and poster artwork are provided through{" "}
               <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
                 The Movie Database (TMDB)
-              </a>. Flick operates independently and is not formally endorsed by or affiliated with TMDB or individual film studios.
+              </a>. Flick operates independently and is not formally endorsed by or affiliated with TMDB or individual movie studios.
             </Section>
 
             <Section title="6. Streaming Availability">

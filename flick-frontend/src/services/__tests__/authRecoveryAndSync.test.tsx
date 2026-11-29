@@ -37,11 +37,11 @@ describe("Frontend 401, 410, and Cross-Tab Storage Sync Tests", () => {
       expect(eventFired).toHaveBeenCalled();
     });
 
-    it("renders AuthRecoveryPrompt with 'Restore Journal' and 'Start Fresh' buttons", () => {
+    it("renders AuthRecoveryPrompt with 'Restore Account' and 'Start Fresh' buttons", () => {
       render(<AuthRecoveryPrompt isOpen={true} />);
 
       expect(screen.getByText("Session Expired")).not.toBeNull();
-      expect(screen.getByRole("button", { name: "Restore Journal" })).not.toBeNull();
+      expect(screen.getByRole("button", { name: "Restore Account" })).not.toBeNull();
       expect(screen.getByRole("button", { name: "Start Fresh" })).not.toBeNull();
     });
 
@@ -52,8 +52,8 @@ describe("Frontend 401, 410, and Cross-Tab Storage Sync Tests", () => {
 
       render(<AuthRecoveryPrompt isOpen={true} />);
 
-      // Click Restore Journal
-      fireEvent.click(screen.getByRole("button", { name: "Restore Journal" }));
+      // Click Restore Account
+      fireEvent.click(screen.getByRole("button", { name: "Restore Account" }));
 
       // Type code
       const input = screen.getByLabelText("Recovery Code");

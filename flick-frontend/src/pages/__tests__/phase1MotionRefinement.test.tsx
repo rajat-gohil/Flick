@@ -142,7 +142,7 @@ describe("Phase 1 Motion Refinement: BottomNav & HomePage Motion", () => {
       expect(activePill?.classList.contains("border-primary/20")).toBe(true);
 
       // Inactive buttons do not contain the active pill
-      const sessionsBtn = screen.getByRole("button", { name: /screenings/i });
+      const sessionsBtn = screen.getByRole("button", { name: /rooms/i });
       expect(sessionsBtn.getAttribute("aria-current")).toBeNull();
       expect(sessionsBtn.querySelector(".bg-primary\\/10")).toBeNull();
     });
@@ -155,7 +155,7 @@ describe("Phase 1 Motion Refinement: BottomNav & HomePage Motion", () => {
       );
 
       let homeBtn = screen.getByRole("button", { name: /home/i });
-      let sessionsBtn = screen.getByRole("button", { name: /screenings/i });
+      let sessionsBtn = screen.getByRole("button", { name: /rooms/i });
       expect(homeBtn.querySelector(".bg-primary\\/10")).not.toBeNull();
       expect(sessionsBtn.querySelector(".bg-primary\\/10")).toBeNull();
 
@@ -166,7 +166,7 @@ describe("Phase 1 Motion Refinement: BottomNav & HomePage Motion", () => {
       );
 
       homeBtn = screen.getByRole("button", { name: /home/i });
-      sessionsBtn = screen.getByRole("button", { name: /screenings/i });
+      sessionsBtn = screen.getByRole("button", { name: /rooms/i });
       expect(homeBtn.querySelector(".bg-primary\\/10")).toBeNull();
       expect(sessionsBtn.querySelector(".bg-primary\\/10")).not.toBeNull();
       expect(sessionsBtn.getAttribute("aria-current")).toBe("page");
@@ -199,41 +199,37 @@ describe("Phase 1 Motion Refinement: BottomNav & HomePage Motion", () => {
     });
   });
 
-  describe("2. Home Dashboard Stagger & Ambient Glows", () => {
-    it("renders primary screening action card with ambient breathing glow in standard motion", async () => {
+  describe("2. Home Dashboard Clean Restraint", () => {
+    it("renders primary room creation card cleanly without artificial glowing blur blobs", async () => {
       render(
         <MemoryRouter initialEntries={["/home"]}>
           <HomePage />
         </MemoryRouter>
       );
 
-      // Verify Launch Screening Deck button is present
-      const launchBtn = await screen.findByRole("button", { name: /launch screening deck/i });
+      const launchBtn = await screen.findByRole("button", { name: /start a room/i });
       expect(launchBtn).not.toBeNull();
 
-      // Ambient glow element is present as an aria-hidden motion element behind the button
       const glowElement = launchBtn.parentElement?.querySelector(".bg-primary\\/25.blur-md");
-      expect(glowElement).not.toBeNull();
-      expect(glowElement?.getAttribute("aria-hidden")).toBe("true");
+      expect(glowElement).toBeNull();
     });
 
-    it("renders direct salon entry ticket card without continuous ambient pulsing glow", async () => {
+    it("renders join with room code card without continuous ambient pulsing glow", async () => {
       render(
         <MemoryRouter initialEntries={["/home"]}>
           <HomePage />
         </MemoryRouter>
       );
 
-      const joinCard = await screen.findByText(/direct salon entry/i);
+      const joinCard = await screen.findByText(/join with a room code/i);
       expect(joinCard).not.toBeNull();
 
-      // Continuous decorative pulsing blur behind the join card is intentionally omitted
-      const cardContainer = joinCard.closest('[data-tour="home-join-code"]')?.parentElement;
+      const cardContainer = joinCard.closest("div.rounded-2xl");
       const glowElement = cardContainer?.querySelector(".bg-primary\\/20.blur-xl");
       expect(glowElement).toBeNull();
     });
 
-    it("suppresses ambient breathing glows when prefers-reduced-motion is active", async () => {
+    it("renders cleanly when prefers-reduced-motion is active", async () => {
       window.matchMedia = vi.fn().mockImplementation((query: string) => ({
         matches: query.includes("prefers-reduced-motion"),
         media: query,
@@ -251,10 +247,9 @@ describe("Phase 1 Motion Refinement: BottomNav & HomePage Motion", () => {
         </MemoryRouter>
       );
 
-      const launchBtn = await screen.findByRole("button", { name: /launch screening deck/i });
+      const launchBtn = await screen.findByRole("button", { name: /start a room/i });
       expect(launchBtn).not.toBeNull();
 
-      // In reduced motion mode, ambient breathing glow is omitted to prevent distracting motion
       const glowElement = launchBtn.parentElement?.querySelector(".bg-primary\\/25.blur-md");
       expect(glowElement).toBeNull();
     });

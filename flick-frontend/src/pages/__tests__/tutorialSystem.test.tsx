@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, cleanup, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { useState } from "react";
 import { ThemeProvider } from "../../context/ThemeContext";
@@ -364,32 +364,30 @@ describe("Flick Two-Part Spotlight Tutorial System", () => {
   });
 
   /* -----------------------------------------------------------------
-     1. First visit shows Homepage tutorial & does NOT mark on open
+     1. First visit does NOT block with modal; opens on optional Quick guide trigger
      ----------------------------------------------------------------- */
-  it("1. shows Homepage tutorial at Step 1 of 5 on first visit and does NOT mark completed merely on open", async () => {
+  it("1. does NOT block HomePage on first visit and opens Step 1 of 5 on clicking Quick guide", async () => {
     setupAuthUser(101, "alice");
     mockHomeApis({ id: 101, username: "alice" });
 
-    const { unmount } = renderHome();
+    renderHome();
 
     await waitFor(() => {
-      expect(screen.getByRole("dialog")).not.toBeNull();
+      expect(mockApiRequest).toHaveBeenCalledWith("/api/users/profile/");
     });
 
+    // Must NOT auto-block user on first visit
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    // User can open the optional guide cleanly
+    fireEvent.click(screen.getByRole("button", { name: /Quick guide/i }));
+    expect(screen.getByRole("dialog")).not.toBeNull();
     expect(screen.getByText("Step 1 of 5")).not.toBeNull();
     expect(screen.getByText("Welcome to Flick")).not.toBeNull();
 
     // Opening must NOT persist completion or skip status
     expect(window.localStorage.getItem("flick_tour_home_v1:101")).toBeNull();
     expect(hasSeenTour("home", { userId: 101 })).toBe(false);
-
-    // Unmounting before completing/skipping leaves state unseen so it still opens on next mount
-    unmount();
-    renderHome();
-    await waitFor(() => {
-      expect(screen.getByRole("dialog")).not.toBeNull();
-    });
-    expect(window.localStorage.getItem("flick_tour_home_v1:101")).toBeNull();
   });
 
   /* -----------------------------------------------------------------
@@ -402,14 +400,16 @@ describe("Flick Two-Part Spotlight Tutorial System", () => {
     const { unmount } = renderHome();
 
     await waitFor(() => {
-      expect(screen.getByText("Welcome to Flick")).not.toBeNull();
+      expect(screen.getByRole("button", { name: /Quick guide/i })).not.toBeNull();
     });
+    fireEvent.click(screen.getByRole("button", { name: /Quick guide/i }));
+    expect(screen.getByText("Welcome to Flick")).not.toBeNull();
     expect(screen.getByText("Step 1 of 5")).not.toBeNull();
 
     // Step 1 -> Step 2
     fireEvent.click(screen.getByRole("button", { name: /Start Tour/i }));
     expect(screen.getByText("Step 2 of 5")).not.toBeNull();
-    expect(screen.getByText("Launch a Screening Deck")).not.toBeNull();
+    expect(within(screen.getByRole("dialog")).getByText("Start a Room")).not.toBeNull();
 
     // Verify Back works
     fireEvent.click(screen.getByRole("button", { name: /^Back$/i }));
@@ -425,7 +425,7 @@ describe("Flick Two-Part Spotlight Tutorial System", () => {
     // Step 3 -> Step 4
     fireEvent.click(screen.getByRole("button", { name: /^Next$/i }));
     expect(screen.getByText("Step 4 of 5")).not.toBeNull();
-    expect(screen.getByText("Curator's Selection & Catalogue")).not.toBeNull();
+    expect(screen.getByText("Featured Movie & Browse")).not.toBeNull();
 
     // Step 4 -> Step 5
     fireEvent.click(screen.getByRole("button", { name: /^Next$/i }));
@@ -460,8 +460,10 @@ describe("Flick Two-Part Spotlight Tutorial System", () => {
     // Case A: clicking Skip
     const firstRender = renderHome();
     await waitFor(() => {
-      expect(screen.getByRole("dialog")).not.toBeNull();
+      expect(screen.getByRole("button", { name: /Quick guide/i })).not.toBeNull();
     });
+    fireEvent.click(screen.getByRole("button", { name: /Quick guide/i }));
+    expect(screen.getByRole("dialog")).not.toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /Skip tutorial/i }));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -483,6 +485,10 @@ describe("Flick Two-Part Spotlight Tutorial System", () => {
 
     const thirdRender = renderHome();
     await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Quick guide/i })).not.toBeNull();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Quick guide/i }));
+    await waitFor(() => {
       const dialog = screen.getByRole("dialog");
       expect(dialog.contains(document.activeElement)).toBe(true);
     });
@@ -503,7 +509,7 @@ describe("Flick Two-Part Spotlight Tutorial System", () => {
      4. Independent homepage & session states
      ----------------------------------------------------------------- */
   it("4. keeps homepage and session tutorial states independent in both directions", async () => {
-    // Direction A: completing Homepage tutorial does NOT suppress Session tutorial
+    // Direction A: completing Homepage tutorial does NOT suppress Session tutorial status
     setupAuthUser(101, "alice");
     markTourFinished("home", "completed", { userId: 101 });
     expect(hasSeenTour("home", { userId: 101 })).toBe(true);
@@ -514,13 +520,14 @@ describe("Flick Two-Part Spotlight Tutorial System", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Inception")).not.toBeNull();
-      const dialog = screen.getByRole("dialog");
-      expect(dialog.contains(document.activeElement)).toBe(true);
     });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Swipe guide"));
+    expect(screen.getByRole("dialog")).not.toBeNull();
     expect(screen.getByText("Swipe Right to Like")).not.toBeNull();
     sessionView.unmount();
 
-    // Direction B: completing Session tutorial does NOT suppress Homepage tutorial
+    // Direction B: completing Session tutorial does NOT suppress Homepage tutorial status
     window.localStorage.clear();
     setupAuthUser(303, "carol");
     markTourFinished("session", "completed", { userId: 303 });
@@ -531,8 +538,9 @@ describe("Flick Two-Part Spotlight Tutorial System", () => {
     renderHome();
 
     await waitFor(() => {
-      expect(screen.getByRole("dialog")).not.toBeNull();
+      expect(screen.getByRole("button", { name: /Quick guide/i })).not.toBeNull();
     });
+    fireEvent.click(screen.getByRole("button", { name: /Quick guide/i }));
     expect(screen.getByText("Welcome to Flick")).not.toBeNull();
   });
 
@@ -545,8 +553,9 @@ describe("Flick Two-Part Spotlight Tutorial System", () => {
 
     const user101Render = renderHome();
     await waitFor(() => {
-      expect(screen.getByRole("dialog")).not.toBeNull();
+      expect(screen.getByRole("button", { name: /Quick guide/i })).not.toBeNull();
     });
+    fireEvent.click(screen.getByRole("button", { name: /Quick guide/i }));
 
     // Complete tour for user 101
     fireEvent.click(screen.getByRole("button", { name: /Start Tour/i }));
@@ -565,8 +574,9 @@ describe("Flick Two-Part Spotlight Tutorial System", () => {
 
     renderHome();
     await waitFor(() => {
-      expect(screen.getByRole("dialog")).not.toBeNull();
+      expect(screen.getByRole("button", { name: /Quick guide/i })).not.toBeNull();
     });
+    fireEvent.click(screen.getByRole("button", { name: /Quick guide/i }));
     expect(screen.getByText("Welcome to Flick")).not.toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /Skip tutorial/i }));
@@ -583,22 +593,23 @@ describe("Flick Two-Part Spotlight Tutorial System", () => {
 
     const firstRender = renderHome();
     await waitFor(() => {
-      expect(screen.getByRole("dialog")).not.toBeNull();
+      expect(screen.getByRole("button", { name: /Quick guide/i })).not.toBeNull();
     });
+    fireEvent.click(screen.getByRole("button", { name: /Quick guide/i }));
+    expect(screen.getByRole("dialog")).not.toBeNull();
 
+    fireEvent.click(screen.getByRole("button", { name: /Skip tutorial/i }));
     const anonId = window.localStorage.getItem(ANON_ID_STORAGE_KEY);
     expect(anonId).toBeTruthy();
     expect(getOrCreateAnonymousBrowserId()).toBe(anonId);
     expect(getTourStorageKey("home")).toBe(`flick_tour_home_v1:${anonId}`);
-
-    fireEvent.click(screen.getByRole("button", { name: /Skip tutorial/i }));
     expect(window.localStorage.getItem(`flick_tour_home_v1:${anonId}`)).toBe("skipped");
     firstRender.unmount();
 
     // Remount as guest: same anon ID, tutorial does not re-open
     renderHome();
     await waitFor(() => {
-      expect(screen.getByText(/Launch Screening Deck/i)).not.toBeNull();
+      expect(screen.getByText(/Start a Room/i)).not.toBeNull();
     });
     expect(window.localStorage.getItem(ANON_ID_STORAGE_KEY)).toBe(anonId);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -623,8 +634,10 @@ describe("Flick Two-Part Spotlight Tutorial System", () => {
 
     const firstRender = renderHome();
     await waitFor(() => {
-      expect(screen.getByRole("dialog")).not.toBeNull();
+      expect(screen.getByRole("button", { name: /Quick guide/i })).not.toBeNull();
     });
+    fireEvent.click(screen.getByRole("button", { name: /Quick guide/i }));
+    expect(screen.getByRole("dialog")).not.toBeNull();
 
     // Stepping and dismissing must not throw
     fireEvent.click(screen.getByRole("button", { name: /Start Tour/i }));
@@ -637,7 +650,7 @@ describe("Flick Two-Part Spotlight Tutorial System", () => {
     firstRender.unmount();
     const secondRender = renderHome();
     await waitFor(() => {
-      expect(screen.getByText(/Launch Screening Deck/i)).not.toBeNull();
+      expect(screen.getByText(/Start a Room/i)).not.toBeNull();
     });
     expect(screen.queryByRole("dialog")).toBeNull();
 
@@ -650,7 +663,7 @@ describe("Flick Two-Part Spotlight Tutorial System", () => {
   /* -----------------------------------------------------------------
      8. Replay Tutorials on ProfilePage resets both tours
      ----------------------------------------------------------------- */
-  it("8. clicking 'Replay Tutorials' on ProfilePage resets both homepage and session flags so tours appear again", async () => {
+  it("8. clicking 'Replay Tutorials' on ProfilePage resets both homepage and session flags", async () => {
     setupAuthUser(101, "alice");
     markTourFinished("home", "completed", { userId: 101 });
     markTourFinished("session", "skipped", { userId: 101 });
@@ -696,67 +709,26 @@ describe("Flick Two-Part Spotlight Tutorial System", () => {
     expect(hasSeenTour("session", { userId: 101 })).toBe(false);
 
     profileView.unmount();
-
-    // Homepage tutorial now appears again
-    mockHomeApis({ id: 101, username: "alice" });
-    const homeView = renderHome();
-    await waitFor(() => {
-      expect(screen.getByRole("dialog")).not.toBeNull();
-    });
-    expect(screen.getByText("Welcome to Flick")).not.toBeNull();
-    homeView.unmount();
-
-    // Session tutorial also appears again
-    mockSessionApis();
-    renderSession();
-    await waitFor(() => {
-      expect(screen.getByText("Inception")).not.toBeNull();
-      const dialog = screen.getByRole("dialog");
-      expect(dialog.contains(document.activeElement)).toBe(true);
-    });
-    expect(screen.getByText("Swipe Right to Like")).not.toBeNull();
   });
 
   /* -----------------------------------------------------------------
-     9. Session tutorial trigger conditions
+     9. Session tutorial is optional & non-blocking by default
      ----------------------------------------------------------------- */
   describe("9. Session tutorial trigger conditions", () => {
-    it("does NOT open while deck card is still loading, then opens once an active movie card is ready", async () => {
+    it("does NOT block SessionPage on load, and opens when user clicks Swipe guide", async () => {
       setupAuthUser(101, "alice");
-      let resolveDeckCard!: (value: Record<string, unknown>) => void;
-      const pendingDeckPromise = new Promise<Record<string, unknown>>((resolve) => {
-        resolveDeckCard = resolve;
-      });
-
-      mockSessionApis({ deckCardResponse: pendingDeckPromise });
+      mockSessionApis();
       renderSession();
 
       await waitFor(() => {
-        expect(mockApiRequest).toHaveBeenCalledWith("/api/sessions/100/deck/card/");
+        expect(screen.getByText("Inception")).not.toBeNull();
       });
-      // Still loading: tutorial must NOT open
+      // Non-blocking on arrival
       expect(screen.queryByRole("dialog")).toBeNull();
 
-      // Now resolve active movie card
-      resolveDeckCard({
-        success: true,
-        session_id: 100,
-        card_index: 0,
-        total_cards: 40,
-        has_more: true,
-        is_completed: false,
-        card: SAMPLE_CARD_1,
-        resolved_card_index: 0,
-        host_card_index: 0,
-        guest_card_index: 0,
-        partner_lag: 0,
-        waiting_for_partner: false,
-      });
-
-      await waitFor(() => {
-        expect(screen.getByText("Inception")).not.toBeNull();
-        expect(screen.getByRole("dialog")).not.toBeNull();
-      });
+      // Opens on demand
+      fireEvent.click(screen.getByLabelText("Swipe guide"));
+      expect(screen.getByRole("dialog")).not.toBeNull();
       expect(screen.getByText("Step 1 of 5")).not.toBeNull();
       expect(screen.getByText("Swipe Right to Like")).not.toBeNull();
       // Must NOT auto-mark completed on open
@@ -826,9 +798,9 @@ describe("Flick Two-Part Spotlight Tutorial System", () => {
   });
 
   /* -----------------------------------------------------------------
-     10. Swipe & keyboard locking while Session tutorial is open
+     10. Swipe & keyboard locking while optional Session tutorial is open
      ----------------------------------------------------------------- */
-  it("10. locks swipe buttons and keyboard shortcuts during Session tutorial, makes zero swipe API calls, and unlocks immediately on dismiss", async () => {
+  it("10. locks swipe buttons and keyboard shortcuts while optional Session tutorial is open and unlocks on dismiss", async () => {
     setupAuthUser(101, "alice");
     mockSessionApis();
 
@@ -836,14 +808,23 @@ describe("Flick Two-Part Spotlight Tutorial System", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Inception")).not.toBeNull();
-      const dialog = screen.getByRole("dialog");
-      expect(dialog.contains(document.activeElement)).toBe(true);
     });
+    expect(screen.queryByRole("dialog")).toBeNull();
 
     const likeBtn = screen.getByLabelText("Recommend") as HTMLButtonElement;
     const passBtn = screen.getByLabelText("Pass") as HTMLButtonElement;
     const superLikeBtn = screen.getByLabelText("Priority interest") as HTMLButtonElement;
     const undoBtn = screen.getByLabelText("Recall last action") as HTMLButtonElement;
+
+    // Unlocked immediately by default
+    expect(likeBtn.disabled).toBe(false);
+
+    // Open optional Swipe guide
+    fireEvent.click(screen.getByLabelText("Swipe guide"));
+    await waitFor(() => {
+      const dialog = screen.getByRole("dialog");
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    });
 
     // All action buttons disabled while tutorial is open
     expect(likeBtn.disabled).toBe(true);
@@ -1362,6 +1343,9 @@ describe("Flick Two-Part Spotlight Tutorial System", () => {
 
       await waitFor(() => {
         expect(screen.getByText("Inception")).not.toBeNull();
+      });
+      fireEvent.click(screen.getByLabelText("Swipe guide"));
+      await waitFor(() => {
         expect(screen.getByRole("dialog")).not.toBeNull();
       });
 

@@ -34,7 +34,7 @@ vi.mock("../../lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/api")>();
   return {
     ...actual,
-    apiRequest: (...args: any[]) => mockApiRequest(...args),
+    apiRequest: (...args: unknown[]) => mockApiRequest(...args),
     provisionGuest: (displayName?: string) =>
       mockApiRequest("/api/auth/guest-provision/", {
         method: "POST",
@@ -49,7 +49,7 @@ vi.mock("../../lib/api", async (importOriginal) => {
       mockApiRequest("/api/auth/guest-recovery-ack/", {
         method: "POST",
       }),
-    convertGuestAccount: (payload: any) =>
+    convertGuestAccount: (payload: Record<string, unknown>) =>
       mockApiRequest("/api/auth/guest-convert/", {
         method: "POST",
         body: JSON.stringify(payload),
@@ -60,11 +60,11 @@ vi.mock("../../lib/api", async (importOriginal) => {
 // Mock framer-motion
 vi.mock("framer-motion", () => ({
   motion: {
-    div: ({ children, ...props }: any) => <div {...props}>{children}</div>,
-    button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
-    span: ({ children, ...props }: any) => <span {...props}>{children}</span>,
+    div: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => <div {...props}>{children}</div>,
+    button: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props}>{children}</button>,
+    span: ({ children, ...props }: React.HTMLAttributes<HTMLSpanElement>) => <span {...props}>{children}</span>,
   },
-  AnimatePresence: ({ children }: any) => <>{children}</>,
+  AnimatePresence: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
   useMotionValue: () => ({ get: () => 0, set: () => {} }),
   useTransform: () => ({ get: () => 0 }),
   useSpring: () => ({ get: () => 0 }),
@@ -111,7 +111,7 @@ describe("Persistent Guest Accounts — Frontend Lifecycle Integration", () => {
         </ThemeProvider>
       );
 
-      const exploreBtn = screen.getAllByRole("button", { name: /start a movie night/i })[0];
+      const exploreBtn = screen.getByRole("button", { name: /watch with a friend/i });
       fireEvent.click(exploreBtn);
 
       await waitFor(() => {
@@ -203,7 +203,7 @@ describe("Persistent Guest Accounts — Frontend Lifecycle Integration", () => {
         </ThemeProvider>
       );
 
-      fireEvent.click(screen.getAllByRole("button", { name: /start a movie night/i })[0]);
+      fireEvent.click(screen.getByRole("button", { name: /watch with a friend/i }));
 
       await waitFor(() => {
         expect(screen.getByRole("alert").textContent).toContain("Database temporarily unavailable");
@@ -247,7 +247,7 @@ describe("Persistent Guest Accounts — Frontend Lifecycle Integration", () => {
       const input = screen.getByPlaceholderText(/4f9k/i);
       fireEvent.change(input, { target: { value: "4F9K-2M8P-7Q1X-0R5T" } });
 
-      const restoreBtn = screen.getByRole("button", { name: /restore journal/i });
+      const restoreBtn = screen.getByRole("button", { name: /restore account/i });
       fireEvent.click(restoreBtn);
 
       await waitFor(() => {
@@ -306,7 +306,7 @@ describe("Persistent Guest Accounts — Frontend Lifecycle Integration", () => {
       fireEvent.change(screen.getByPlaceholderText(/4f9k/i), {
         target: { value: "OLD-CODE-HERE-1234" },
       });
-      fireEvent.click(screen.getByRole("button", { name: /restore journal/i }));
+      fireEvent.click(screen.getByRole("button", { name: /restore account/i }));
 
       await waitFor(() => {
         expect(screen.getByText(/replacement recovery code/i)).toBeDefined();
@@ -350,7 +350,7 @@ describe("Persistent Guest Accounts — Frontend Lifecycle Integration", () => {
       fireEvent.change(screen.getByPlaceholderText(/4f9k/i), {
         target: { value: "INVALID-CODE-429" },
       });
-      fireEvent.click(screen.getByRole("button", { name: /restore journal/i }));
+      fireEvent.click(screen.getByRole("button", { name: /restore account/i }));
 
       await waitFor(() => {
         expect(screen.getByRole("alert").textContent).toMatch(
@@ -379,7 +379,7 @@ describe("Persistent Guest Accounts — Frontend Lifecycle Integration", () => {
       fireEvent.change(screen.getByPlaceholderText(/4f9k/i), {
         target: { value: "NET-FAIL-CODE-000" },
       });
-      fireEvent.click(screen.getByRole("button", { name: /restore journal/i }));
+      fireEvent.click(screen.getByRole("button", { name: /restore account/i }));
 
       await waitFor(() => {
         expect(screen.getByRole("alert").textContent).toMatch(
@@ -429,14 +429,11 @@ describe("Persistent Guest Accounts — Frontend Lifecycle Integration", () => {
         </ThemeProvider>
       );
 
-      // Fill in credentials
+      // Fill in credentials (email and password only)
       fireEvent.change(screen.getByPlaceholderText("name@example.com"), {
         target: { value: "member@cinema.com" },
       });
       fireEvent.change(screen.getByPlaceholderText("Minimum 6 characters"), {
-        target: { value: "MasterPassword123!" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("Re-type your password"), {
         target: { value: "MasterPassword123!" },
       });
 
@@ -451,7 +448,6 @@ describe("Persistent Guest Accounts — Frontend Lifecycle Integration", () => {
             body: JSON.stringify({
               email: "member@cinema.com",
               password: "MasterPassword123!",
-              display_name: "Original Curator",
             }),
           })
         );
@@ -463,11 +459,12 @@ describe("Persistent Guest Accounts — Frontend Lifecycle Integration", () => {
       expect(window.localStorage.getItem("auth_token")).toBe("active_guest_token_100");
       expect(isGuest()).toBe(false);
 
-      // Shows success confirmation
-      expect(screen.getByText(/membership activated/i)).toBeDefined();
+      // Shows success confirmation explaining what happened
+      expect(screen.getByText(/account saved/i)).toBeDefined();
+      expect(screen.getByText(/watchlist items, rooms, and matches stay intact/i)).toBeDefined();
     });
 
-    it("validates mismatched passwords before submission", async () => {
+    it("validates invalid email and short password before submission, and surfaces duplicate email / server errors", async () => {
       window.localStorage.setItem("auth_token", "active_guest_token");
       window.localStorage.setItem("is_guest", "true");
 
@@ -481,23 +478,56 @@ describe("Persistent Guest Accounts — Frontend Lifecycle Integration", () => {
         </ThemeProvider>
       );
 
+      // Invalid email check
       fireEvent.change(screen.getByPlaceholderText("name@example.com"), {
-        target: { value: "test@example.com" },
+        target: { value: "not-an-email" },
       });
       fireEvent.change(screen.getByPlaceholderText("Minimum 6 characters"), {
         target: { value: "Secret123" },
       });
-      fireEvent.change(screen.getByPlaceholderText("Re-type your password"), {
-        target: { value: "Mismatch456" },
-      });
-
       fireEvent.click(screen.getByRole("button", { name: /complete registration/i }));
 
       await waitFor(() => {
-        expect(screen.getByRole("alert").textContent).toMatch(/passwords do not match/i);
+        expect(screen.getByRole("alert").textContent).toMatch(/valid email address/i);
+      });
+      expect(mockApiRequest).not.toHaveBeenCalled();
+
+      // Short password check
+      fireEvent.change(screen.getByPlaceholderText("name@example.com"), {
+        target: { value: "test@example.com" },
+      });
+      fireEvent.change(screen.getByPlaceholderText("Minimum 6 characters"), {
+        target: { value: "12345" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: /complete registration/i }));
+
+      await waitFor(() => {
+        expect(screen.getByRole("alert").textContent).toMatch(/at least 6 characters/i);
+      });
+      expect(mockApiRequest).not.toHaveBeenCalled();
+
+      // Duplicate email backend rejection
+      mockApiRequest.mockRejectedValueOnce(
+        new ApiError(400, { error: "An account with this email already exists." })
+      );
+      fireEvent.change(screen.getByPlaceholderText("Minimum 6 characters"), {
+        target: { value: "StrongPass123" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: /complete registration/i }));
+
+      await waitFor(() => {
+        expect(screen.getByRole("alert").textContent).toMatch(/email already exists/i);
       });
 
-      expect(mockApiRequest).not.toHaveBeenCalled();
+      // Server 500 error
+      mockApiRequest.mockRejectedValueOnce(
+        new ApiError(500, { error: "Temporary server failure" })
+      );
+      fireEvent.click(screen.getByRole("button", { name: /complete registration/i }));
+
+      await waitFor(() => {
+        expect(screen.getByRole("alert").textContent).toMatch(/Temporary server failure/i);
+      });
     });
 
     it("redirects non-guest users away from /convert", async () => {

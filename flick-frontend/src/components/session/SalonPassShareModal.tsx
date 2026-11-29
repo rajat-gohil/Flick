@@ -264,7 +264,7 @@ export default function SalonPassShareModal({
               type="button"
               onClick={handleShare}
               disabled={isGenerating || !blob}
-              className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs uppercase tracking-wider transition-all shadow-md active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs uppercase tracking-wider transition-all shadow-md active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <Share2 size={16} />
               <span>Share to Instagram / WhatsApp</span>

@@ -117,15 +117,15 @@ describe("Phase 2 Motion Refinement: Catalogue & Filter Dynamics (DiscoverPage)"
         </MemoryRouter>
       );
 
-      const archiveTab = await screen.findByRole("button", { name: /your archive/i });
-      const catalogueTab = screen.getByRole("button", { name: /live catalogue/i });
+      const archiveTab = await screen.findByRole("button", { name: /^For You$/i });
+      const catalogueTab = screen.getByRole("button", { name: /^All Movies$/i });
       expect(archiveTab).not.toBeNull();
       expect(catalogueTab).not.toBeNull();
 
       // Archive tab has the sliding pill
       const activePill = archiveTab.querySelector(".bg-primary");
       expect(activePill).not.toBeNull();
-      expect(activePill?.classList.contains("rounded-lg")).toBe(true);
+      expect(activePill?.classList.contains("rounded-full")).toBe(true);
 
       // Switch to Catalogue tab
       await act(async () => {
@@ -155,7 +155,7 @@ describe("Phase 2 Motion Refinement: Catalogue & Filter Dynamics (DiscoverPage)"
         </MemoryRouter>
       );
 
-      const catalogueTab = await screen.findByRole("button", { name: /live catalogue/i });
+      const catalogueTab = await screen.findByRole("button", { name: /^All Movies$/i });
       expect(catalogueTab).not.toBeNull();
       const activePill = catalogueTab.querySelector(".bg-primary");
       expect(activePill).not.toBeNull();

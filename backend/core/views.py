@@ -43,7 +43,7 @@ from rest_framework import status
 
 
 from .models import (
-    Movie, Swipe, Match, Session, Genre, MovieExposure,
+    Movie, Swipe, Match, MatchReaction, Session, Genre, MovieExposure,
     SessionStats, UserTasteSignal, SessionChemistry,
     MovieTagRelation, MovieTag, WatchlistItem, UserProfile,
     StreamingProvider, MovieStreamingAvailability, GuestProfile,
@@ -249,6 +249,46 @@ class MovieDeleteView(generics.DestroyAPIView):
 # Authentication APIs
 # -------------------------------------------------------------------
 
+def _is_analytics_opted_out(request) -> bool:
+    if request is None:
+        return False
+    try:
+        header_val = (
+            request.headers.get("X-Analytics-Opt-Out")
+            or request.META.get("HTTP_X_ANALYTICS_OPT_OUT")
+            or ""
+        )
+        if str(header_val).strip().lower() in ("1", "true", "yes"):
+            return True
+        if isinstance(getattr(request, "data", None), dict):
+            opt_out_flag = request.data.get("analytics_opt_out")
+            if opt_out_flag is True or str(opt_out_flag).strip().lower() in ("1", "true", "yes"):
+                return True
+    except Exception:
+        return False
+    return False
+
+
+def _safe_analytics_id(user, request=None):
+    if _is_analytics_opted_out(request):
+        return None
+    try:
+        from core.services.attribution import get_or_create_analytics_id
+        return get_or_create_analytics_id(user)
+    except Exception:
+        return None
+
+
+def _safe_room_ref(session, request=None):
+    if _is_analytics_opted_out(request):
+        return None
+    try:
+        from core.services.attribution import get_or_create_room_ref
+        return get_or_create_room_ref(session)
+    except Exception:
+        return None
+
+
 class RegisterView(APIView):
     """
     Register a new user account with email and password.
@@ -424,6 +464,7 @@ class LoginView(ObtainAuthToken):
                     "username": user.username,
                     "display_name": display_name,
                     "email": user.email,
+                    "analytics_id": _safe_analytics_id(user, request),
                     "message": "Login successful!"
                 })
             else:
@@ -450,7 +491,7 @@ class GuestProvisionView(APIView):
     authentication_classes = [TokenAuthentication]
     throttle_classes = [GuestProvisionThrottle]
 
-    def _handle_replay(self, record):
+    def _handle_replay(self, record, request=None):
         now = timezone.now()
         if now >= record.expires_at:
             return Response(
@@ -482,6 +523,7 @@ class GuestProvisionView(APIView):
                 "username": record.user.username,
                 "display_name": record.user.first_name,
                 "guest_uuid": str(record.user.guest_profile.id),
+                "analytics_id": _safe_analytics_id(record.user, request),
                 "is_guest": True,
             }
         }, status=status.HTTP_200_OK)
@@ -501,7 +543,7 @@ class GuestProvisionView(APIView):
             idempotency_key = str(idempotency_key).strip()[:64]
             record = GuestProvisioningIdempotency.objects.filter(idempotency_key=idempotency_key).first()
             if record:
-                return self._handle_replay(record)
+                return self._handle_replay(record, request=request)
 
         # Optional display_name provided in request body
         display_name = ""
@@ -587,6 +629,7 @@ class GuestProvisionView(APIView):
                     "username": user.username,
                     "display_name": display_name,
                     "guest_uuid": str(guest_profile.id),
+                    "analytics_id": _safe_analytics_id(user, request),
                     "is_guest": True,
                 }
             }, status=status.HTTP_201_CREATED)
@@ -766,6 +809,7 @@ class GuestRecoverView(APIView):
                 "username": profile.user.username,
                 "display_name": display_name,
                 "guest_uuid": str(profile.id),
+                "analytics_id": _safe_analytics_id(profile.user, request),
                 "is_guest": True,
             },
             "handoff_pending": True
@@ -1065,6 +1109,7 @@ class GuestConvertView(APIView):
                 "email": user.email,
                 "display_name": effective_name,
                 "guest_uuid": str(profile.id),
+                "analytics_id": _safe_analytics_id(user, request),
                 "is_guest": False,
             }
         }, status=status.HTTP_200_OK)
@@ -1145,6 +1190,7 @@ class SessionCreateView(APIView):
                         "id": session.id,
                         "session_id": session.id,
                         "code": session.code,
+                        "room_ref": _safe_room_ref(session, request),
                     },
                     status=status.HTTP_201_CREATED
                 )
@@ -1224,17 +1270,25 @@ class SessionSetGenreView(APIView):
             session.host_preferences = prefs
             update_fields.append("host_preferences")
 
-        # Prioritized movie IDs (e.g., from Curator's Double Feature)
+        # Prioritized movie IDs (e.g., from Double Feature or Watchlist)
         prioritized_movie_ids = request.data.get("prioritized_movie_ids", [])
+        valid_pids = []
+        unavailable_prioritized_count = 0
         if prioritized_movie_ids and isinstance(prioritized_movie_ids, list):
-            valid_pids = []
-            for pid in prioritized_movie_ids[:2]:  # max 2 films
+            seen_pids = set()
+            for pid in prioritized_movie_ids[:15]:  # max 15 films
                 try:
                     pid_int = int(pid)
-                    if Movie.objects.filter(id=pid_int).exists():
-                        valid_pids.append(pid_int)
                 except (ValueError, TypeError):
-                    pass
+                    unavailable_prioritized_count += 1
+                    continue
+                if pid_int in seen_pids:
+                    continue
+                seen_pids.add(pid_int)
+                if Movie.objects.filter(id=pid_int).exists():
+                    valid_pids.append(pid_int)
+                else:
+                    unavailable_prioritized_count += 1
             if valid_pids:
                 prefs = dict(session.host_preferences or {})
                 prefs["prioritized_movie_ids"] = valid_pids
@@ -1259,6 +1313,8 @@ class SessionSetGenreView(APIView):
                 "genres": [{"id": g.id, "name": g.name} for g in session.genres.all()],
                 "industry": industry,
                 "languages": languages,
+                "prioritized_count": len(valid_pids),
+                "unavailable_prioritized_count": unavailable_prioritized_count,
             },
             status=200
         )
@@ -1431,12 +1487,30 @@ class SessionJoinView(APIView):
 
             if session.guest:
                 if session.guest == request.user:
+                    existing_attr = None
+                    if not _is_analytics_opted_out(request):
+                        try:
+                            from core.models import SessionJoinAttribution
+                            existing = SessionJoinAttribution.objects.select_related("invitation").filter(session=session).first()
+                            if existing:
+                                existing_attr = {
+                                    "room_ref": _safe_room_ref(session, request),
+                                    "invite_id": existing.invitation.invite_id if existing.invitation else None,
+                                    "channel": existing.channel,
+                                    "join_method": existing.join_method,
+                                    "is_new_user": existing.is_new_user,
+                                    "joined_analytics_id": str(existing.joined_analytics_id) if existing.joined_analytics_id else _safe_analytics_id(request.user, request),
+                                    "already_joined": True,
+                                }
+                        except Exception:
+                            existing_attr = None
                     return Response(
                         {
                             "success": True,
                             "message": "Already joined session",
                             "session_id": session.id,
                             "code": session.code,
+                            "room_ref": _safe_room_ref(session, request),
                             "host_joined": True,
                             "guest_joined": True,
                             "preferences_set": bool(session.preferences_set or (session.host_preferences and session.guest_preferences)),
@@ -1444,6 +1518,8 @@ class SessionJoinView(APIView):
                             "user_preferences_set": bool(session.guest_preferences),
                             "host_preferences_set": bool(session.host_preferences),
                             "guest_preferences_set": bool(session.guest_preferences),
+                            "already_joined": True,
+                            **({"analytics_attribution": existing_attr} if existing_attr else {}),
                         },
                         status=status.HTTP_200_OK
                     )
@@ -1454,6 +1530,22 @@ class SessionJoinView(APIView):
 
             session.guest = request.user
             session.save(update_fields=["guest"])
+
+            join_attribution = None
+            if not _is_analytics_opted_out(request):
+                try:
+                    from core.services.attribution import attribute_session_join
+                    join_attribution = attribute_session_join(
+                        session=session,
+                        joining_user=request.user,
+                        invite_id=request.data.get("invite_id") if isinstance(request.data, dict) else None,
+                        join_method=request.data.get("join_method") if isinstance(request.data, dict) else None,
+                        channel=request.data.get("channel") if isinstance(request.data, dict) else None,
+                    )
+                    join_attribution["already_joined"] = False
+                except Exception as attr_err:
+                    logger.warning("Non-fatal attribution failure during SessionJoinView: %s", attr_err)
+                    join_attribution = None
 
             def notify_partner():
                 try:
@@ -1481,6 +1573,7 @@ class SessionJoinView(APIView):
                 "message": "Joined session",
                 "session_id": session.id,
                 "code": session.code,
+                "room_ref": (join_attribution or {}).get("room_ref") or _safe_room_ref(session, request),
                 "host_joined": True,
                 "guest_joined": True,
                 "preferences_set": bool(session.preferences_set or (session.host_preferences and session.guest_preferences)),
@@ -1488,6 +1581,8 @@ class SessionJoinView(APIView):
                 "user_preferences_set": bool(session.guest_preferences),
                 "host_preferences_set": bool(session.host_preferences),
                 "guest_preferences_set": bool(session.guest_preferences),
+                "already_joined": False,
+                **({"analytics_attribution": join_attribution} if join_attribution else {}),
             },
             status=status.HTTP_200_OK
         )
@@ -1606,6 +1701,8 @@ class SessionEndView(APIView):
                         "success": True,
                         "message": "Session already ended",
                         "ended": True,
+                        "already_ended": True,
+                        "room_ref": _safe_room_ref(session, request),
                         "matches": matches_data,
                         "reviewed_count": stats_dict["reviewed_count"],
                         "matched_count": stats_dict["matched_count"],
@@ -1693,6 +1790,8 @@ class SessionEndView(APIView):
                 "success": True,
                 "message": "Session ended",
                 "ended": True,
+                "already_ended": False,
+                "room_ref": _safe_room_ref(session, request),
                 "matches": matches_data,
                 "reviewed_count": stats_dict["reviewed_count"],
                 "matched_count": stats_dict["matched_count"],
@@ -2824,7 +2923,7 @@ def ensure_default_genres():
 
 class GenreListView(APIView):
     authentication_classes = []
-    permission_classes = []
+    permission_classes = [AllowAny]
 
     def get(self, request):
         industry = request.query_params.get("industry")
@@ -3050,6 +3149,7 @@ class UserProfileView(APIView):
                 "date_joined": user.date_joined,
                 "is_staff": user.is_staff,
                 "is_guest": is_guest,
+                "analytics_id": _safe_analytics_id(user, request),
                 "recovery_code": recovery_code if is_guest else None,
             }
         })
@@ -3235,6 +3335,7 @@ class PasswordResetConfirmView(APIView):
     Validates token, enforces password complexity, and invalidates existing auth tokens.
     """
     permission_classes = [AllowAny]
+    throttle_classes = [PasswordResetRateThrottle]
 
     def post(self, request):
         uidb64 = request.data.get("uid")
@@ -3288,7 +3389,7 @@ class MovieStreamingOptionsView(APIView):
     and JustWatch attribution.
     """
     authentication_classes = [TokenAuthentication]
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
 
     def get(self, request, movie_id):
         # 1. Resolve movie by Django PK or TMDB ID
@@ -3296,8 +3397,8 @@ class MovieStreamingOptionsView(APIView):
             models.Q(id=movie_id) | models.Q(tmdb_id=movie_id)
         ).first()
 
-        # If not stored locally, attempt on-demand creation from TMDB
-        if not movie:
+        # If not stored locally, attempt on-demand creation from TMDB for valid positive IDs
+        if not movie and movie_id > 0:
             from core.services.tmdb import get_or_create_movie_from_tmdb
             try:
                 movie, _ = get_or_create_movie_from_tmdb(movie_id)
@@ -3542,6 +3643,7 @@ class VerifyEmailConfirmView(APIView):
     Confirm email verification using uid and token.
     """
     permission_classes = [AllowAny]
+    throttle_classes = [PasswordResetRateThrottle]
 
     def post(self, request):
         uidb64 = request.data.get("uid")
@@ -3669,7 +3771,7 @@ class SessionHistoryView(APIView):
                 "genres",
                 models.Prefetch(
                     "match_set",
-                    queryset=Match.objects.select_related("movie").order_by("-movie__rating", "-created_at"),
+                    queryset=Match.objects.select_related("movie").prefetch_related("reactions").order_by("-movie__rating", "-created_at"),
                     to_attr="prefetched_matches"
                 ),
                 models.Prefetch(
@@ -3685,26 +3787,52 @@ class SessionHistoryView(APIView):
         for s in sessions:
             if s.host_id == s.guest_id:
                 partner_username = ""
+                partner_id = None
             elif user == s.host:
                 partner_username = s.guest.username if s.guest else "Waiting for partner"
+                partner_id = s.guest_id
             else:
                 partner_username = s.host.username if s.host else ""
+                partner_id = s.host_id
 
             genres = [g.name for g in s.genres.all()]
             if not genres and s.genre:
                 genres = [s.genre.name]
 
             matches = getattr(s, "prefetched_matches", [])
-            match_count = len(matches)
+            matched_movies = []
+            for match_obj in matches:
+                if not match_obj.movie:
+                    continue
+                m_obj = match_obj.movie
+                reactions = list(match_obj.reactions.all())
+                my_reaction = next((r.reaction for r in reactions if r.user_id == user.id), None)
+                partner_reaction = (
+                    next((r.reaction for r in reactions if r.user_id == partner_id), None)
+                    if partner_id is not None
+                    else None
+                )
+                matched_movies.append({
+                    "match_id": match_obj.id,
+                    "movie_id": m_obj.id,
+                    "movie_title": m_obj.title,
+                    "poster_url": f"https://image.tmdb.org/t/p/w780{m_obj.poster_path}" if m_obj.poster_path else None,
+                    "rating": m_obj.rating,
+                    "release_year": m_obj.release_date.year if m_obj.release_date else None,
+                    "my_reaction": my_reaction,
+                    "partner_reaction": partner_reaction,
+                })
 
             top_match = None
-            if matches and matches[0].movie:
-                best = matches[0].movie
-                poster_url = f"https://image.tmdb.org/t/p/w780{best.poster_path}" if best.poster_path else None
+            if matched_movies:
+                first_m = matched_movies[0]
                 top_match = {
-                    "movie_id": best.id,
-                    "movie_title": best.title,
-                    "poster_url": poster_url,
+                    "match_id": first_m["match_id"],
+                    "movie_id": first_m["movie_id"],
+                    "movie_title": first_m["movie_title"],
+                    "poster_url": first_m["poster_url"],
+                    "my_reaction": first_m["my_reaction"],
+                    "partner_reaction": first_m["partner_reaction"],
                 }
 
             from .services.affinity import calculate_session_statistics
@@ -3722,6 +3850,7 @@ class SessionHistoryView(APIView):
                 "swipe_count": swipe_count,
                 "affinity_percent": affinity_percent,
                 "top_match": top_match,
+                "matched_movies": matched_movies,
                 "ended_at": s.ended_at.isoformat() if s.ended_at else None,
                 "created_at": s.created_at.isoformat() if s.created_at else "",
             })
@@ -3729,6 +3858,80 @@ class SessionHistoryView(APIView):
         return Response(
             {"success": True, "history": history},
             status=status.HTTP_200_OK
+        )
+
+
+class MatchReactionView(APIView):
+    """
+    Create, update, or clear the authenticated room participant's post-watch
+    reaction on an individual matched movie.
+    """
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    _VALID_REACTIONS = {
+        MatchReaction.LOVED,
+        MatchReaction.GOOD,
+        MatchReaction.SKIP,
+    }
+
+    def post(self, request, match_id):
+        try:
+            match = (
+                Match.objects.select_related("session", "movie")
+                .prefetch_related("reactions")
+                .get(id=match_id)
+            )
+        except Match.DoesNotExist:
+            return Response(
+                {"success": False, "error": "Match not found"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        user = request.user
+        session = match.session
+        if user.id not in (session.host_id, session.guest_id):
+            return Response(
+                {"success": False, "error": "You are not a participant in this room"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        raw_reaction = request.data.get("reaction")
+        if raw_reaction is None or raw_reaction == "":
+            MatchReaction.objects.filter(match=match, user=user).delete()
+            my_reaction = None
+        elif isinstance(raw_reaction, str) and raw_reaction.strip().lower() in self._VALID_REACTIONS:
+            clean_reaction = raw_reaction.strip().lower()
+            MatchReaction.objects.update_or_create(
+                match=match,
+                user=user,
+                defaults={"reaction": clean_reaction},
+            )
+            my_reaction = clean_reaction
+        else:
+            return Response(
+                {"success": False, "error": "Invalid reaction. Choose 'loved', 'good', or 'skip'."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        partner_id = None
+        if session.host_id != session.guest_id:
+            partner_id = session.guest_id if user.id == session.host_id else session.host_id
+
+        partner_reaction = None
+        if partner_id is not None:
+            partner_obj = MatchReaction.objects.filter(match=match, user_id=partner_id).first()
+            partner_reaction = partner_obj.reaction if partner_obj else None
+
+        return Response(
+            {
+                "success": True,
+                "match_id": match.id,
+                "movie_id": match.movie_id,
+                "my_reaction": my_reaction,
+                "partner_reaction": partner_reaction,
+            },
+            status=status.HTTP_200_OK,
         )
 
 
@@ -3759,6 +3962,7 @@ class WatchlistView(APIView):
         qs = (
             WatchlistItem.objects.filter(user=request.user)
             .select_related("movie", "session")
+            .prefetch_related("movie__genres")
             .order_by("-added_at")
         )
 
@@ -3776,6 +3980,10 @@ class WatchlistView(APIView):
                 ),
                 "rating": item.movie.rating,
                 "release_year": item.movie.release_date.year if item.movie.release_date else None,
+                "runtime": item.movie.runtime,
+                "original_language": item.movie.original_language,
+                "genres": [g.name for g in item.movie.genres.all()],
+                "is_eligible": bool(item.movie.recommendable and item.movie.display_ready),
                 "trailer_url": (
                     f"https://www.youtube.com/watch?v={item.movie.trailer_key}"
                     if item.movie.trailer_key else None
@@ -4059,6 +4267,7 @@ class DiscoverView(APIView):
             get_now_playing_movies,
             get_upcoming_movies,
             search_movies,
+            search_person_movies,
             discover_movies,
             get_genres_map,
             format_tmdb_movie,
@@ -4073,46 +4282,14 @@ class DiscoverView(APIView):
                 raw_data, source = search_movies(query=search, page=page)
                 # When filters are combined with search, filter search results accordingly
                 if target_tmdb_ids or (language and language != "all") or (era and era != "any") or (min_rating and str(min_rating) != "any"):
-                    filtered_results = []
-                    results_list = raw_data.get("results", [])
-                    t_set = set(target_tmdb_ids)
-                    for item in results_list:
-                        if not isinstance(item, dict):
-                            continue
-                        if t_set:
-                            item_gids = set(item.get("genre_ids", []))
-                            if "|" in str(genre):
-                                if not item_gids.intersection(t_set):
-                                    continue
-                            else:
-                                if not t_set.issubset(item_gids):
-                                    continue
-                        if language and language != "all" and item.get("original_language") != language:
-                            continue
-                        if min_rating and str(min_rating) != "any":
-                            try:
-                                if float(item.get("vote_average", 0)) < float(min_rating):
-                                    continue
-                            except (ValueError, TypeError):
-                                pass
-                        if era and era != "any":
-                            era_lower = str(era).lower()
-                            rdate = item.get("release_date", "")
-                            ryear = int(rdate[:4]) if rdate and len(rdate) >= 4 and rdate[:4].isdigit() else None
-                            if ryear is not None:
-                                if era_lower in ("before_1990", "pre_1990") and ryear >= 1990:
-                                    continue
-                                elif era_lower == "recent" and ryear < 2020:
-                                    continue
-                                elif era_lower == "2010s" and not (2010 <= ryear <= 2019):
-                                    continue
-                                elif era_lower == "2000s" and not (2000 <= ryear <= 2009):
-                                    continue
-                                elif era_lower == "90s" and not (1990 <= ryear <= 1999):
-                                    continue
-                                elif era_lower == "classic" and ryear >= 1990:
-                                    continue
-                        filtered_results.append(item)
+                    filtered_results = self._filter_tmdb_results(
+                        raw_data.get("results", []),
+                        target_tmdb_ids=target_tmdb_ids,
+                        genre=genre,
+                        language=language,
+                        min_rating=min_rating,
+                        era=era,
+                    )
                     raw_data["results"] = filtered_results
                     raw_data["total_results"] = len(filtered_results)
             elif category == "trending":
@@ -4175,6 +4352,53 @@ class DiscoverView(APIView):
                         continue
                     filtered_results.append(item)
                 results = filtered_results
+
+            if search and not results:
+                local_response = self._local_fallback(request, page)
+                if (
+                    local_response.status_code == status.HTTP_200_OK
+                    and isinstance(local_response.data, dict)
+                    and local_response.data.get("movies")
+                ):
+                    return local_response
+
+                try:
+                    person_raw_data, person_source = search_person_movies(query=search, page=page)
+                except Exception:
+                    person_raw_data, person_source = None, source
+
+                if isinstance(person_raw_data, dict) and person_raw_data.get("results"):
+                    has_active_filters = bool(
+                        target_tmdb_ids
+                        or (language and language != "all")
+                        or (era and era != "any")
+                        or (min_rating and str(min_rating) != "any")
+                    )
+                    filtered_person = (
+                        self._filter_tmdb_results(
+                            person_raw_data.get("results", []),
+                            target_tmdb_ids=target_tmdb_ids,
+                            genre=genre,
+                            language=language,
+                            min_rating=min_rating,
+                            era=era,
+                        )
+                        if has_active_filters
+                        else [r for r in person_raw_data.get("results", []) if isinstance(r, dict)]
+                    )
+                    if filtered_person:
+                        raw_data = {
+                            **person_raw_data,
+                            "results": filtered_person,
+                            "total_results": (
+                                len(filtered_person)
+                                if has_active_filters
+                                else int(person_raw_data.get("total_results", len(filtered_person)))
+                            ),
+                        }
+                        source = person_source
+                        results = filtered_person
+
             tmdb_ids = [item["id"] for item in results if isinstance(item, dict) and item.get("id")]
 
             # Map existing local IDs
@@ -4231,6 +4455,58 @@ class DiscoverView(APIView):
         except Exception as e:
             logger.warning("TMDB dynamic discovery fallback to local database: %s", SecretRedactionFilter.redact_text(e))
             return self._local_fallback(request, page)
+
+    @staticmethod
+    def _filter_tmdb_results(
+        results_list,
+        *,
+        target_tmdb_ids=None,
+        genre=None,
+        language=None,
+        min_rating=None,
+        era=None,
+    ):
+        """Filter raw TMDB result items against active genre, language, rating, and era constraints."""
+        filtered_results = []
+        t_set = set(target_tmdb_ids or [])
+        for item in results_list or []:
+            if not isinstance(item, dict):
+                continue
+            if t_set:
+                item_gids = set(item.get("genre_ids", []))
+                if "|" in str(genre):
+                    if not item_gids.intersection(t_set):
+                        continue
+                else:
+                    if not t_set.issubset(item_gids):
+                        continue
+            if language and language != "all" and item.get("original_language") != language:
+                continue
+            if min_rating and str(min_rating) != "any":
+                try:
+                    if float(item.get("vote_average", 0)) < float(min_rating):
+                        continue
+                except (ValueError, TypeError):
+                    pass
+            if era and era != "any":
+                era_lower = str(era).lower()
+                rdate = item.get("release_date", "")
+                ryear = int(rdate[:4]) if rdate and len(rdate) >= 4 and rdate[:4].isdigit() else None
+                if ryear is not None:
+                    if era_lower in ("before_1990", "pre_1990", "classic") and ryear >= 1990:
+                        continue
+                    elif era_lower == "recent" and ryear < 2020:
+                        continue
+                    elif era_lower == "2010s" and not (2010 <= ryear <= 2019):
+                        continue
+                    elif era_lower == "2000s" and not (2000 <= ryear <= 2009):
+                        continue
+                    elif era_lower == "90s" and not (1990 <= ryear <= 1999):
+                        continue
+                elif era_lower != "any":
+                    continue
+            filtered_results.append(item)
+        return filtered_results
 
     def _local_fallback(self, request, page):
         """
@@ -4314,12 +4590,12 @@ class DiscoverView(APIView):
                     for gq in genre_queries:
                         qs = qs.filter(gq)
 
-        if search:
-            qs = qs.filter(
-                models.Q(title__icontains=search) | models.Q(overview__icontains=search)
-            )
-
-        qs = qs.distinct().order_by("-rating", "-vote_count", "-id")
+        from core.services.catalogue_search import apply_local_catalogue_search
+        qs = apply_local_catalogue_search(
+            qs.distinct(),
+            search,
+            order_fields=("-rating", "-vote_count", "-id"),
+        )
 
         page_size = 20
         total_count = qs.count()
@@ -5003,6 +5279,103 @@ class SessionResetPreferencesView(APIView):
             transaction.on_commit(notify)
 
         return Response({"success": True, "message": "Taste parameters reset successfully."}, status=status.HTTP_200_OK)
+
+
+class AnalyticsAcquisitionView(APIView):
+    """
+    Persist first-touch non-identifying acquisition attribution for the current user.
+    POST /api/analytics/acquisition/
+    """
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        if _is_analytics_opted_out(request):
+            return Response({"success": True, "recorded": False, "opted_out": True}, status=status.HTTP_200_OK)
+        payload = request.data if isinstance(request.data, dict) else {}
+        try:
+            from core.services.attribution import record_first_touch_acquisition
+            result = record_first_touch_acquisition(request.user, payload)
+            return Response({"success": True, **result}, status=status.HTTP_200_OK)
+        except Exception as e:
+            logger.warning("Non-fatal acquisition attribution error: %s", e)
+            return Response({"success": False, "recorded": False}, status=status.HTTP_200_OK)
+
+
+class SessionInvitationCreateView(APIView):
+    """
+    Register a backend-linked invitation for a room share action.
+    Supports multiple distinct invitations per room across share channels.
+    POST /api/sessions/<session_id>/invitations/
+    """
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, session_id):
+        if _is_analytics_opted_out(request):
+            return Response({"success": True, "recorded": False, "opted_out": True}, status=status.HTTP_200_OK)
+        payload = request.data if isinstance(request.data, dict) else {}
+        session = Session.objects.filter(id=session_id).first()
+        if not session:
+            return Response({"success": False, "error": "Session not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        if request.user not in (session.host, session.guest):
+            return Response({"success": False, "error": "Not allowed"}, status=status.HTTP_403_FORBIDDEN)
+
+        try:
+            from core.services.attribution import create_session_invitation
+            inv = create_session_invitation(
+                session=session,
+                creator=request.user,
+                channel=payload.get("channel") or "other",
+                client_invite_id=payload.get("invite_id"),
+            )
+            return Response(
+                {
+                    "success": True,
+                    "invite_id": inv.invite_id,
+                    "channel": inv.channel,
+                    "room_ref": str(inv.room_ref),
+                },
+                status=status.HTTP_201_CREATED,
+            )
+        except Exception as e:
+            logger.warning("Failed to record session invitation for session=%s: %s", session_id, e)
+            return Response({"success": False, "error": "Unable to record invitation"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class AnalyticsInviteOpenView(APIView):
+    """
+    Record that a non-identifying invite link was opened without leaking PII or room info.
+    POST /api/analytics/invites/<invite_id>/open/
+    """
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request, invite_id):
+        if _is_analytics_opted_out(request):
+            return Response({"success": True, "valid": False, "opted_out": True}, status=status.HTTP_200_OK)
+        try:
+            from core.services.attribution import record_invitation_opened
+            result = record_invitation_opened(invite_id)
+            return Response({"success": True, **result}, status=status.HTTP_200_OK)
+        except Exception as e:
+            logger.warning("Non-fatal invite open tracking error: %s", e)
+            return Response({"success": True, "valid": False}, status=status.HTTP_200_OK)
+
+
+class AnalyticsKFactorSummaryView(APIView):
+    """
+    Staff-only summary returning K-factor, invite conversion, and quality-adjusted K-factor metrics.
+    GET /api/analytics/k-factor/
+    """
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAdminUser]
+
+    def get(self, request):
+        from core.services.attribution import compute_k_factor_metrics
+        metrics = compute_k_factor_metrics()
+        return Response({"success": True, **metrics}, status=status.HTTP_200_OK)
 
 
 

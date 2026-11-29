@@ -59,7 +59,7 @@ export const AuthRecoveryPrompt: React.FC<AuthRecoveryPromptProps> = ({
         window.location.reload();
       }
     } catch {
-      setErrorMessage("Failed to start a new session. Please try again.");
+      setErrorMessage("Couldn't start a new guest account. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -121,7 +121,7 @@ export const AuthRecoveryPrompt: React.FC<AuthRecoveryPromptProps> = ({
         )}
         <h2 className="font-editorial text-2xl font-semibold tracking-tight text-foreground mb-1.5">Session Expired</h2>
         <p className="text-xs sm:text-sm text-foreground-secondary mb-6 leading-relaxed">
-          Your session could not be authenticated. You can restore your previous journal using a
+          Your session could not be authenticated. You can recover your previous account using a
           recovery code, or start completely fresh.
         </p>
 
@@ -138,9 +138,9 @@ export const AuthRecoveryPrompt: React.FC<AuthRecoveryPromptProps> = ({
           <div className="flex flex-col gap-3">
             <button
               onClick={() => setShowRestoreForm(true)}
-              className="w-full h-12 rounded-full bg-primary hover:bg-primary-hover text-surface font-semibold text-sm transition-colors text-center cursor-pointer shadow-xs"
+              className="w-full h-12 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-sm transition-colors text-center cursor-pointer shadow-xs"
             >
-              Restore Journal
+              Restore Account
             </button>
             <button
               onClick={handleStartFresh}
@@ -183,7 +183,7 @@ export const AuthRecoveryPrompt: React.FC<AuthRecoveryPromptProps> = ({
               <button
                 type="submit"
                 disabled={loading}
-                className="flex-1 h-11 rounded-xl bg-primary hover:bg-primary-hover text-surface text-xs font-semibold uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
+                className="flex-1 h-11 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-semibold uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
               >
                 {loading ? "Restoring..." : "Submit Code"}
               </button>

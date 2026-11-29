@@ -7,8 +7,8 @@ interface CinematicLoaderProps {
 }
 
 export default function CinematicLoader({
-  message = "Curating Film Selection",
-  submessage = "Synchronizing with global cinematic archive...",
+  message = "Loading movies",
+  submessage = "Finding matches for your room…",
   fullScreen = true,
 }: CinematicLoaderProps) {
   return (

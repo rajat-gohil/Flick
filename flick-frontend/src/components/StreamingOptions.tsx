@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { apiRequest } from "../lib/api";
+import { safeExternalUrl } from "../lib/safeUrl";
 
 /* ============================
    TYPES
@@ -35,7 +36,7 @@ type StreamingData = {
 function ProviderLogo({ provider }: { provider: Provider }) {
   const [imgError, setImgError] = useState(false);
   const displayName = provider.name || provider.provider_name || "Provider";
-  const targetUrl = provider.url || provider.link;
+  const targetUrl = safeExternalUrl(provider.url || provider.link);
 
   const content = (
     <div className="flex flex-col items-center gap-1.5 w-[64px] group cursor-pointer transition-transform hover:-translate-y-0.5">
@@ -53,7 +54,7 @@ function ProviderLogo({ provider }: { provider: Provider }) {
           </span>
         )}
       </div>
-      <span className="text-[10px] text-foreground-secondary group-hover:text-foreground text-center leading-tight line-clamp-2 max-w-[60px] font-sans">
+      <span className="text-[11px] text-foreground-secondary group-hover:text-foreground text-center leading-tight line-clamp-2 max-w-[64px] font-sans">
         {displayName}
       </span>
     </div>
@@ -66,7 +67,7 @@ function ProviderLogo({ provider }: { provider: Provider }) {
         target="_blank"
         rel="noopener noreferrer"
         title={`View ${displayName} availability`}
-        className="focus:outline-hidden"
+        className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         {content}
       </a>
@@ -85,6 +86,15 @@ function ProviderLogo({ provider }: { provider: Provider }) {
    In-flight GET requests are deduplicated centrally by apiRequest()
 ============================ */
 
+type StreamingApiResponse = {
+  success?: boolean;
+  error?: string;
+  link?: string | null;
+  region?: string;
+  attribution?: string;
+  providers?: Provider[];
+};
+
 const streamingCache = new Map<string, { data: StreamingData; timestamp: number }>();
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5-minute memory cache
 
@@ -102,6 +112,7 @@ export default function StreamingOptions({
   const [data, setData] = useState<StreamingData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retrySeq, setRetrySeq] = useState(0);
 
   const notifyProviders = useCallback(
     (grouped: StreamingData) => {
@@ -121,28 +132,32 @@ export default function StreamingOptions({
     [onProvidersLoaded]
   );
 
-  const fetchProviders = useCallback(() => {
+  useEffect(() => {
     let cancelled = false;
     const cacheKey = `${movieId}-${region || "default"}`;
 
-    // Fast-path: Check memory cache
-    const cached = streamingCache.get(cacheKey);
-    if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
-      setData(cached.data);
-      setLoading(false);
-      setError(null);
-      notifyProviders(cached.data);
-      return () => {};
-    }
+    const run = async () => {
+      const cached = streamingCache.get(cacheKey);
+      if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS && retrySeq === 0) {
+        if (!cancelled) {
+          setData(cached.data);
+          setLoading(false);
+          setError(null);
+          notifyProviders(cached.data);
+        }
+        return;
+      }
 
-    setLoading(true);
-    setError(null);
+      if (!cancelled) {
+        setLoading(true);
+        setError(null);
+      }
 
-    const query = region ? `?region=${encodeURIComponent(region)}` : "";
-
-    // In-flight GET deduplication is handled centrally by apiRequest()
-    apiRequest(`/api/movies/${movieId}/streaming-options/${query}`)
-      .then((res: any) => {
+      const query = region ? `?region=${encodeURIComponent(region)}` : "";
+      try {
+        const res = (await apiRequest(
+          `/api/movies/${movieId}/streaming-options/${query}`
+        )) as StreamingApiResponse | null;
         if (cancelled) return;
         if (!res || !res.success) {
           setError(res?.error || "Unable to load streaming options");
@@ -175,23 +190,26 @@ export default function StreamingOptions({
         setData(grouped);
         notifyProviders(grouped);
         setLoading(false);
-      })
-      .catch((err: any) => {
+      } catch (err: unknown) {
         if (!cancelled) {
-          setError(err?.message || "Failed to connect to streaming provider directory");
+          const msg =
+            err instanceof Error ? err.message : "Failed to connect to streaming provider directory";
+          setError(msg || "Failed to connect to streaming provider directory");
           setLoading(false);
         }
-      });
+      }
+    };
+
+    void run();
 
     return () => {
       cancelled = true;
     };
-  }, [movieId, region, notifyProviders]);
+  }, [movieId, region, retrySeq, notifyProviders]);
 
-  useEffect(() => {
-    const cleanup = fetchProviders();
-    return cleanup;
-  }, [fetchProviders]);
+  const handleRetry = () => {
+    setRetrySeq((n) => n + 1);
+  };
 
   /* ── 1. Loading State ── */
   if (loading) {
@@ -216,7 +234,7 @@ export default function StreamingOptions({
           </span>
         </div>
         <button
-          onClick={fetchProviders}
+          onClick={handleRetry}
           className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-surface border border-border hover:border-primary text-[11px] font-semibold text-primary transition-colors cursor-pointer"
         >
           <span className="material-symbols-outlined text-[13px]">refresh</span>
@@ -245,17 +263,20 @@ export default function StreamingOptions({
             {movieTitle ? ` for "${movieTitle}"` : ""}.
           </span>
         </div>
-        {data?.link && (
-          <a
-            href={data.link}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-[11px] text-primary hover:underline inline-flex items-center gap-1 mt-1 font-sans"
-          >
-            Check TMDB / JustWatch directory
-            <span className="material-symbols-outlined text-[12px]">open_in_new</span>
-          </a>
-        )}
+        {(() => {
+          const safeDirectoryUrl = safeExternalUrl(data?.link);
+          return safeDirectoryUrl ? (
+            <a
+              href={safeDirectoryUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[11px] text-primary hover:underline inline-flex items-center gap-1 mt-1 font-sans rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              Check TMDB / JustWatch directory
+              <span aria-hidden="true" className="material-symbols-outlined text-[12px]">open_in_new</span>
+            </a>
+          ) : null;
+        })()}
       </div>
     );
   }
@@ -273,7 +294,7 @@ export default function StreamingOptions({
         <div>
           <div className="flex items-center gap-1.5 mb-2">
             <span className="material-symbols-outlined text-primary text-[14px]">check_circle</span>
-            <span className="text-[10px] font-semibold text-primary uppercase tracking-widest font-sans">
+            <span className="text-xs font-semibold text-primary font-sans">
               Stream Subscription
             </span>
           </div>
@@ -290,7 +311,7 @@ export default function StreamingOptions({
         <div>
           <div className="flex items-center gap-1.5 mb-2">
             <span className="material-symbols-outlined text-foreground-secondary text-[14px]">play_circle</span>
-            <span className="text-[10px] font-semibold text-foreground-secondary uppercase tracking-widest font-sans">
+            <span className="text-xs font-semibold text-foreground-secondary font-sans">
               Free with Ads
             </span>
           </div>
@@ -307,7 +328,7 @@ export default function StreamingOptions({
         <div>
           <div className="flex items-center gap-1.5 mb-2">
             <span className="material-symbols-outlined text-foreground-secondary text-[14px]">theaters</span>
-            <span className="text-[10px] font-semibold text-foreground-secondary uppercase tracking-widest font-sans">
+            <span className="text-xs font-semibold text-foreground-secondary font-sans">
               Rent Digital
             </span>
           </div>
@@ -324,7 +345,7 @@ export default function StreamingOptions({
         <div>
           <div className="flex items-center gap-1.5 mb-2">
             <span className="material-symbols-outlined text-foreground-secondary text-[14px]">shopping_bag</span>
-            <span className="text-[10px] font-semibold text-foreground-secondary uppercase tracking-widest font-sans">
+            <span className="text-xs font-semibold text-foreground-secondary font-sans">
               Purchase Digital
             </span>
           </div>
@@ -337,19 +358,22 @@ export default function StreamingOptions({
       )}
 
       {/* TMDB & JustWatch Attribution */}
-      <div className="pt-2 border-t border-border/50 flex items-center justify-between text-[10px] text-foreground-secondary font-sans">
+      <div className="pt-2 border-t border-border/50 flex items-center justify-between text-[11px] text-foreground-secondary font-sans">
         <span>Data provided by JustWatch via TMDB</span>
-        {data.link && (
-          <a
-            href={data.link}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-primary hover:underline inline-flex items-center gap-0.5"
-          >
-            All watch options
-            <span className="material-symbols-outlined text-[11px]">open_in_new</span>
-          </a>
-        )}
+        {(() => {
+          const safeAllOptionsUrl = safeExternalUrl(data.link);
+          return safeAllOptionsUrl ? (
+            <a
+              href={safeAllOptionsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary hover:underline inline-flex items-center gap-0.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              All watch options
+              <span aria-hidden="true" className="material-symbols-outlined text-[11px]">open_in_new</span>
+            </a>
+          ) : null;
+        })()}
       </div>
     </div>
   );

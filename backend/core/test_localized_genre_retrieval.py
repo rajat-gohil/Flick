@@ -237,7 +237,11 @@ class LocalizedGenreRetrievalTests(TestCase):
         """Proves that changing preferences invalidates the unswiped deck manifest."""
         self._create_gujarati_horror_movies(count=16)
         hc = HardConstraints(languages=["gu"], required_genre_ids=[27], min_rating=7.0)
-        pool = CandidateRetrievalService.retrieve_candidates(session=self.session, constraints=hc)
+        pool = CandidateRetrievalService.retrieve_candidates(
+            session=self.session,
+            constraints=hc,
+            auto_replenish=False,
+        )
         ManifestCompilerService.compile_and_persist_manifest(session=self.session, agreement=self.agreement, candidate_pool=pool)
 
         self.agreement.refresh_from_db()

@@ -2,10 +2,12 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiRequest, ApiError } from "../lib/api";
 import { identifyUser, resetAnalyticsIdentity, trackEvent } from "../lib/analytics";
+import { clearAttributionStorage } from "../lib/attribution";
 import { isGuest } from "../lib/auth";
 import { resetAllTours } from "../lib/tutorial";
-import { useAccessibleDialog } from "../lib/useAccessibleDialog";
+import { useAccessibleDialog, useSheetSwipeDismiss } from "../lib/useAccessibleDialog";
 import { useTheme } from "../context/ThemeContext";
+import { usePrefersReducedMotion } from "../lib/motion";
 import CinemaHeader from "../components/CinemaHeader";
 import BottomNav from "../components/BottomNav";
 
@@ -111,8 +113,11 @@ export default function ProfilePage() {
   const [deleteError, setDeleteError] = useState("");
   const [emailVerified, setEmailVerified] = useState<boolean | null>(null);
   const [tutorialsResetNotice, setTutorialsResetNotice] = useState(false);
+  const [profileNotice, setProfileNotice] = useState<{ message: string; tone: "success" | "error" } | null>(null);
   const resetNoticeTimerRef = useRef<number | null>(null);
+  const profileNoticeTimerRef = useRef<number | null>(null);
   const deleteDialogRef = useRef<HTMLDivElement>(null);
+  const shouldReduceMotion = usePrefersReducedMotion();
 
   const closeDeleteModal = useCallback(() => {
     setShowDeleteConfirm(false);
@@ -121,11 +126,26 @@ export default function ProfilePage() {
   }, []);
 
   useAccessibleDialog(showDeleteConfirm, () => !deleteLoading && closeDeleteModal(), deleteDialogRef);
+  const deleteSwipe = useSheetSwipeDismiss(() => !deleteLoading && closeDeleteModal(), shouldReduceMotion || deleteLoading);
+
+  const showNotice = useCallback((message: string, tone: "success" | "error" = "success") => {
+    setProfileNotice({ message, tone });
+    if (profileNoticeTimerRef.current !== null) {
+      window.clearTimeout(profileNoticeTimerRef.current);
+    }
+    profileNoticeTimerRef.current = window.setTimeout(() => {
+      setProfileNotice(null);
+      profileNoticeTimerRef.current = null;
+    }, 2800);
+  }, []);
 
   useEffect(() => {
     return () => {
       if (resetNoticeTimerRef.current !== null) {
         window.clearTimeout(resetNoticeTimerRef.current);
+      }
+      if (profileNoticeTimerRef.current !== null) {
+        window.clearTimeout(profileNoticeTimerRef.current);
       }
     };
   }, []);
@@ -146,9 +166,9 @@ export default function ProfilePage() {
           } catch {
             // Ignore storage access errors
           }
-          identifyUser(response.user.id, {
+          identifyUser(response.user.analytics_id ?? null, {
             is_guest: safeIsGuest(),
-            username: response.user.username,
+            analytics_id: response.user.analytics_id,
           });
         }
         if (response.user.display_name) {
@@ -203,6 +223,7 @@ export default function ProfilePage() {
         localStorage.setItem("display_name", newDisplayName.trim());
         setEditingDisplayName(false);
         setError("");
+        showNotice("Name updated");
       } else {
         setError(response.error || "Failed to update display name");
       }
@@ -225,6 +246,7 @@ export default function ProfilePage() {
       if (response.success) {
         setUser(prev => (prev ? { ...prev, username: newUsername.trim() } : prev));
         setEditing(false); setError("");
+        showNotice("Handle updated");
       } else {
         setError(response.error || "Failed to update username");
       }
@@ -258,9 +280,12 @@ export default function ProfilePage() {
       if (response.avatar_url) {
         setAvatarPreview(response.avatar_url);
         setUser(prev => (prev ? { ...prev, avatar_url: response.avatar_url } : prev));
+        showNotice("Photo updated");
+      } else {
+        showNotice("Could not update photo", "error");
       }
     } catch {
-      /* silent */
+      showNotice("Could not update photo", "error");
     } finally {
       setAvatarLoading(false);
     }
@@ -278,6 +303,7 @@ export default function ProfilePage() {
         ["auth_token", "username", "display_name", "email", "user_id"].forEach(k =>
           localStorage.removeItem(k)
         );
+        clearAttributionStorage();
         resetAnalyticsIdentity();
         navigate("/", { replace: true });
       } else {
@@ -303,7 +329,7 @@ export default function ProfilePage() {
       <div className="bg-background font-sans text-foreground min-h-screen flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <div className="size-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-          <p className="text-foreground-secondary text-xs uppercase tracking-widest font-semibold">Loading Member Dossier...</p>
+          <p className="text-foreground-secondary text-sm font-medium">Loading profile…</p>
         </div>
       </div>
     );
@@ -319,7 +345,7 @@ export default function ProfilePage() {
       {/* Editorial Header */}
       <CinemaHeader
         current="profile"
-        title="Member Profile"
+        title="Profile"
         onBack={() => navigate(-1)}
       />
 
@@ -369,11 +395,11 @@ export default function ProfilePage() {
                 className="w-full rounded-xl border border-border bg-surface text-foreground placeholder:text-foreground-secondary/75 text-center text-sm font-semibold h-11 px-4 focus-visible:outline-2 focus-visible:outline-focus focus:ring-2 focus:ring-primary"
               />
               {error && <p role="alert" className="text-xs text-error">{error}</p>}
-              <div className="flex gap-2 w-full">
+            <div className="flex gap-2 w-full">
                 <button
                   type="button"
                   onClick={() => { setEditing(false); setNewUsername(user?.username ?? ""); setError(""); }}
-                  className="flex-1 min-h-11 sm:min-h-9 rounded-lg border border-border text-foreground text-sm font-semibold hover:bg-surface-secondary transition-colors cursor-pointer"
+                  className="flex-1 min-h-11 sm:min-h-9 rounded-lg border border-border text-foreground text-sm font-semibold hover:bg-surface-secondary active:scale-[0.98] transition-all cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -381,7 +407,7 @@ export default function ProfilePage() {
                   type="button"
                   onClick={handleSaveUsername}
                   disabled={saveLoading}
-                  className="flex-1 min-h-11 sm:min-h-9 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold uppercase tracking-wider transition-colors disabled:opacity-60 flex items-center justify-center cursor-pointer"
+                  className="flex-1 min-h-11 sm:min-h-9 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold active:scale-[0.98] transition-all disabled:opacity-60 flex items-center justify-center cursor-pointer"
                 >
                   {saveLoading ? <span className="size-3.5 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" /> : "Save"}
                 </button>
@@ -403,7 +429,7 @@ export default function ProfilePage() {
                 <button
                   type="button"
                   onClick={() => { setEditingDisplayName(false); setNewDisplayName(user?.display_name ?? ""); setError(""); }}
-                  className="flex-1 min-h-11 sm:min-h-9 rounded-lg border border-border text-foreground text-sm font-semibold hover:bg-surface-secondary transition-colors cursor-pointer"
+                  className="flex-1 min-h-11 sm:min-h-9 rounded-lg border border-border text-foreground text-sm font-semibold hover:bg-surface-secondary active:scale-[0.98] transition-all cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -411,7 +437,7 @@ export default function ProfilePage() {
                   type="button"
                   onClick={handleSaveDisplayName}
                   disabled={displayNameLoading}
-                  className="flex-1 min-h-11 sm:min-h-9 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold uppercase tracking-wider transition-colors disabled:opacity-60 flex items-center justify-center cursor-pointer"
+                  className="flex-1 min-h-11 sm:min-h-9 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold active:scale-[0.98] transition-all disabled:opacity-60 flex items-center justify-center cursor-pointer"
                 >
                   {displayNameLoading ? <span className="size-3.5 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" /> : "Save"}
                 </button>
@@ -423,7 +449,7 @@ export default function ProfilePage() {
                 {user?.display_name || user?.username || "—"}
               </p>
               <p className="text-sm text-foreground-secondary text-center">@{user?.username} · {user?.email}</p>
-              {joinDate && <p className="text-xs text-foreground-secondary mt-0.5 uppercase tracking-wider">Member since {joinDate}</p>}
+              {joinDate && <p className="text-xs text-foreground-secondary mt-0.5">Member since {joinDate}</p>}
               <div className="flex items-center gap-2 mt-2">
                 <button
                   type="button"
@@ -443,13 +469,30 @@ export default function ProfilePage() {
               </div>
             </div>
           )}
+
+          {profileNotice && (
+            <div
+              role="status"
+              aria-live="polite"
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border ${
+                profileNotice.tone === "error"
+                  ? "bg-error/10 border-error/25 text-error"
+                  : "bg-primary/10 border-primary/25 text-primary"
+              }`}
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-[14px]">
+                {profileNotice.tone === "error" ? "error_outline" : "check_circle"}
+              </span>
+              <span>{profileNotice.message}</span>
+            </div>
+          )}
         </div>
 
         {/* Stats */}
         <div className="grid grid-cols-2 gap-3 py-4">
           <div className="flex flex-col gap-0.5 rounded-xl bg-surface border border-border p-4 items-center text-center shadow-xs">
             <p className="font-editorial text-2xl font-bold text-primary">{user?.total_matches ?? "—"}</p>
-            <p className="text-foreground-secondary text-xs font-semibold uppercase tracking-widest">Consensus</p>
+            <p className="text-foreground-secondary text-xs font-medium">Matches</p>
           </div>
           <div className="flex flex-col gap-0.5 rounded-xl bg-surface border border-border p-4 items-center text-center shadow-xs">
             <p className="font-editorial text-2xl font-bold text-primary">
@@ -457,7 +500,7 @@ export default function ProfilePage() {
                 ? user.total_swiped >= 1000 ? `${(user.total_swiped / 1000).toFixed(1)}k` : user.total_swiped
                 : "—"}
             </p>
-            <p className="text-foreground-secondary text-xs font-semibold uppercase tracking-widest">Reviewed</p>
+            <p className="text-foreground-secondary text-xs font-medium">Swiped</p>
           </div>
         </div>
 
@@ -469,16 +512,16 @@ export default function ProfilePage() {
                 workspace_premium
               </span>
               <div>
-                <p className="text-sm font-semibold text-foreground">Guest Member Journal</p>
+                <p className="text-sm font-semibold text-foreground">Guest Account</p>
                 <p className="text-xs text-foreground-secondary mt-0.5 leading-snug">
-                  Claim your journal with email and password to access on any browser.
+                  Add an email and password to keep your saves and sign in from any device.
                 </p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => navigate("/convert")}
-              className="shrink-0 min-h-11 sm:min-h-9 px-4 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold uppercase tracking-wider transition-colors shadow-2xs flex items-center gap-1.5 cursor-pointer"
+              className="shrink-0 min-h-11 sm:min-h-9 px-4 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold active:scale-[0.98] transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
             >
               <span>Upgrade</span>
               <span className="material-symbols-outlined text-[15px]">arrow_forward</span>
@@ -489,7 +532,7 @@ export default function ProfilePage() {
         {/* Menu Items */}
         <div className="flex flex-col gap-2 pt-1">
           <MenuItem icon="history" label="Screening Archives" onClick={() => navigate("/sessions?tab=history")} />
-          <MenuItem icon="bookmark" label="Personal Watchlist" onClick={() => navigate("/watchlist")} />
+          <MenuItem icon="bookmark" label="Watchlist" onClick={() => navigate("/watchlist")} />
           <MenuItem icon="person" label="Account Security & Access" onClick={() => navigate("/account-settings")} />
           <MenuItem icon="notifications" label="Notification Preferences" onClick={() => navigate("/notifications-settings")} />
           <ThemeToggleItem isDark={isDark} onToggle={toggleTheme} />
@@ -510,7 +553,7 @@ export default function ProfilePage() {
                   check_circle
                 </span>
                 <p className="text-xs font-medium text-foreground leading-snug">
-                  Tutorials reset — visit Home or a Screening to view them again.
+                  Tutorials reset — visit Home or a Room to view them again.
                 </p>
               </div>
               <button
@@ -579,14 +622,21 @@ export default function ProfilePage() {
                 aria-modal="true"
                 aria-labelledby="delete-account-dialog-title"
                 tabIndex={-1}
-                className="w-full max-w-sm bg-surface border border-error/30 rounded-3xl p-6 flex flex-col gap-4 shadow-2xl"
+                style={deleteSwipe.dragOffsetY > 0 ? { transform: `translateY(${deleteSwipe.dragOffsetY}px)` } : undefined}
+                className="w-full max-w-sm bg-surface border border-error/30 rounded-t-3xl sm:rounded-3xl p-6 flex flex-col gap-4 shadow-2xl"
                 onClick={e => e.stopPropagation()}
               >
+                <div
+                  {...deleteSwipe.handleProps}
+                  className="sm:hidden flex justify-center -mt-2 py-1.5 -mx-6 px-6 touch-none cursor-grab active:cursor-grabbing"
+                >
+                  <div className="w-10 h-1 rounded-full bg-border" aria-hidden="true" />
+                </div>
                 <div className="flex flex-col items-center text-center gap-2">
                   <span className="material-symbols-outlined text-error text-3xl">delete_forever</span>
                   <h2 id="delete-account-dialog-title" className="font-editorial text-xl font-bold text-foreground">Delete Account?</h2>
                   <p className="text-sm text-foreground-secondary leading-relaxed">
-                    This permanently deletes your account, screening history, and saved watchlist items. This action cannot be undone.
+                    This permanently deletes your account, rooms, matches, and Watchlist. This action cannot be undone.
                   </p>
                 </div>
 
@@ -616,10 +666,10 @@ export default function ProfilePage() {
                     type="button"
                     onClick={handleDeleteAccount}
                     disabled={deleteLoading}
-                    className="flex-1 min-h-11 rounded-xl bg-error hover:opacity-90 text-surface text-sm font-semibold uppercase tracking-wider transition-colors disabled:opacity-60 flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="flex-1 min-h-11 rounded-xl bg-error hover:opacity-90 text-white dark:text-[#0A0D0B] text-sm font-semibold active:scale-[0.98] transition-all disabled:opacity-60 flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     {deleteLoading ? (
-                      <span className="size-4 border-2 border-surface border-t-transparent rounded-full animate-spin" />
+                      <span className="size-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                     ) : (
                       "Confirm Delete"
                     )}

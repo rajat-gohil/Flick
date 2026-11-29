@@ -3,10 +3,12 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence, type Variants } from "framer-motion";
 import { apiRequest, ApiError } from "../lib/api";
 import { identifyUser, resetAnalyticsIdentity, trackEvent } from "../lib/analytics";
+import { isAnalyticsOptedOut } from "../lib/analyticsPrivacy";
 import { isGuest, isLoggedIn } from "../lib/auth";
-import { hasSeenTour, markTourFinished, type TourIdentityInput } from "../lib/tutorial";
+import { markTourFinished, type TourIdentityInput } from "../lib/tutorial";
 import CinemaHeader from "../components/CinemaHeader";
 import BottomNav from "../components/BottomNav";
+import AmbientPosterBackdrop, { AmbientCardBackdrop } from "../components/AmbientPosterBackdrop";
 import SpotlightTour, { type SpotlightTourStep } from "../components/SpotlightTour";
 import CinemaAdmissionTicket from "../components/CinemaAdmissionTicket";
 import CinemaSalonPass from "../components/CinemaSalonPass";
@@ -16,6 +18,7 @@ import { ActionButton } from "../components/motion/ActionButton";
 import { IconTransition } from "../components/motion/IconTransition";
 import { useKeyedActionStatus, useActionStatus } from "../lib/motion";
 import { usePrefersReducedMotion } from "../lib/motion";
+import { useAccessibleDialog, useSheetSwipeDismiss } from "../lib/useAccessibleDialog";
 
 const homeStaggerContainer: Variants = {
   initial: {},
@@ -44,7 +47,7 @@ const HOME_TOUR_STEPS: SpotlightTourStep[] = [
     id: "welcome",
     title: "Welcome to Flick",
     description:
-      "Discover hand-picked films solo or launch a live screening room to swipe and find mutual matches with a partner.",
+      "Pick a movie on your own in seconds, or start a room to swipe and match with a friend.",
     icon: "theaters",
     placement: "center",
     nextLabel: "Start Tour",
@@ -52,9 +55,9 @@ const HOME_TOUR_STEPS: SpotlightTourStep[] = [
   {
     id: "launch-deck",
     target: '[data-tour="home-launch-deck"]',
-    title: "Launch a Screening Deck",
+    title: "Start a Room",
     description:
-      "Pick your cinema tradition, languages, and genres, then share the room code or invite link to screen together.",
+      "Pick genres and languages — or tap Quick Start — then share the room code or invite link.",
     icon: "confirmation_number",
   },
   {
@@ -62,7 +65,7 @@ const HOME_TOUR_STEPS: SpotlightTourStep[] = [
     target: '[data-tour="home-join-code"]',
     title: "Join with a Room Code",
     description:
-      "Have a 6-character code from a partner? Enter it here to jump straight into their live screening deck.",
+      "Have a 6-character code from a friend? Enter it here to join their room.",
     icon: "meeting_room",
   },
   {
@@ -72,9 +75,9 @@ const HOME_TOUR_STEPS: SpotlightTourStep[] = [
       '[data-tour="home-curator"]',
       '[data-tour="home-explore-catalogue"]',
     ],
-    title: "Curator's Selection & Catalogue",
+    title: "Featured Movie & Browse",
     description:
-      "Browse hand-picked spotlights, inspect film details or save to your watchlist, and explore the full archive.",
+      "Check out the featured pick, inspect details, save to your Watchlist, or browse all movies.",
     icon: "auto_awesome",
   },
   {
@@ -82,7 +85,7 @@ const HOME_TOUR_STEPS: SpotlightTourStep[] = [
     target: ['[data-tour="nav-mobile"]', '[data-tour="nav-desktop"]'],
     title: "Navigate the App",
     description:
-      "Jump between Screenings (rooms & history), Archive (browse & filter), Watchlist (saved titles), and Profile (taste & settings).",
+      "Switch between Home, Rooms, Browse, Watchlist, and Profile.",
     icon: "explore",
     nextLabel: "Finish",
   },
@@ -169,27 +172,17 @@ export default function HomePage() {
   const [joinError, setJoinError] = useState("");
   const [recentSessions, setRecentSessions] = useState<RecentSession[]>([]);
 
-  // Curator's Selection State
+  // Featured Movie State
   const [curatorMovie, setCuratorMovie] = useState<Movie | null>(null);
   const [curatorShelf, setCuratorShelf] = useState<Movie[]>([]);
   const [curatorLoading, setCuratorLoading] = useState(true);
-  const [curatorConfidence, setCuratorConfidence] = useState<string | null>(null);
   const [curatorError, setCuratorError] = useState(false);
   const [spotlightImgError, setSpotlightImgError] = useState(false);
   const curatorFetchInFlightRef = useRef(false);
   const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
   const [watchlistIds, setWatchlistIds] = useState<Set<number>>(new Set());
-  const [stampedMovieId, setStampedMovieId] = useState<number | null>(null);
-  const stampedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const watchlistAction = useKeyedActionStatus<number>({ errorDurationMs: 0 });
   const pendingWatchlistRef = useRef<Set<number>>(new Set());
-  useEffect(() => {
-    return () => {
-      if (stampedTimerRef.current !== null) {
-        clearTimeout(stampedTimerRef.current);
-      }
-    };
-  }, []);
 
   // Account Activation State
   const [profileUser, setProfileUser] = useState<{
@@ -199,9 +192,9 @@ export default function HomePage() {
     email?: string;
     email_verified?: boolean;
     is_guest?: boolean;
+    analytics_id?: string;
     recovery_code?: string;
   } | null>(null);
-  const [profileResolved, setProfileResolved] = useState<boolean>(() => !safeIsLoggedIn());
   const [homeTourOpen, setHomeTourOpen] = useState(false);
   const homeTourDismissedRef = useRef(false);
   const homeTourStepRef = useRef<{ index: number; id: string }>({ index: 0, id: "welcome" });
@@ -214,7 +207,6 @@ export default function HomePage() {
   useEffect(() => {
     let active = true;
     if (!safeIsLoggedIn()) {
-      setProfileResolved(true);
       return;
     }
     apiRequest("/api/users/profile/")
@@ -224,9 +216,9 @@ export default function HomePage() {
           setProfileUser(res.user);
           if (res.user.id !== undefined && res.user.id !== null) {
             safeStorageSet("user_id", String(res.user.id));
-            identifyUser(res.user.id, {
+            identifyUser(res.user.analytics_id ?? null, {
               is_guest: Boolean(res.user.is_guest),
-              username: res.user.username,
+              analytics_id: res.user.analytics_id,
             });
           }
           if (res.user.is_guest === false) {
@@ -234,12 +226,7 @@ export default function HomePage() {
           }
         }
       })
-      .catch(() => {})
-      .finally(() => {
-        if (active) {
-          setProfileResolved(true);
-        }
-      });
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -252,13 +239,6 @@ export default function HomePage() {
     }),
     [profileUser?.id, profileUser?.username]
   );
-
-  useEffect(() => {
-    if (!profileResolved || homeTourDismissedRef.current) return;
-    if (!hasSeenTour("home", tourIdentity)) {
-      setHomeTourOpen(true);
-    }
-  }, [profileResolved, tourIdentity]);
 
   const handleCompleteHomeTour = () => {
     homeTourDismissedRef.current = true;
@@ -281,7 +261,9 @@ export default function HomePage() {
   // An account is unactivated ONLY if it is an unconverted guest account.
   // When profile is fetched from backend, profileUser.is_guest is authoritative.
   const isGuestAccount = profileUser ? Boolean(profileUser.is_guest) : safeIsGuest();
-  const isAccountUnactivated = safeIsLoggedIn() && isGuestAccount;
+  // isAccountUnactivated drives the activation modal (banner UI was removed; modal kept for profile page trigger)
+  const _isAccountUnactivated = safeIsLoggedIn() && isGuestAccount;
+  void _isAccountUnactivated; // suppress unused-var; modal still referenced via showActivationModal
 
   /* ── Load recent sessions ── */
   useEffect(() => {
@@ -329,8 +311,6 @@ export default function HomePage() {
         : Array.isArray(data)
         ? data
         : [];
-      const confidence = data?.confidence || list[0]?.explanation?.confidence || null;
-      setCuratorConfidence(confidence);
 
       if (list.length > 0) {
         const spotlight = list[0];
@@ -340,10 +320,8 @@ export default function HomePage() {
           list.filter((m: Movie) => (m.id || m.tmdb_id) !== (spotlight.id || spotlight.tmdb_id)).slice(0, 5)
         );
       } else {
-        // If empty list, fallback to discover top_rated with cold start status
         const fallback: DiscoverApiResponse = await apiRequest("/api/discover/?category=top_rated&page=1");
         const fallbackList = Array.isArray(fallback?.movies) ? fallback.movies : [];
-        setCuratorConfidence("COLD_START");
         if (fallbackList.length > 0) {
           setCuratorMovie(fallbackList[0]);
           setCuratorShelf(fallbackList.slice(1, 6));
@@ -353,11 +331,10 @@ export default function HomePage() {
         }
       }
     } catch (err) {
-      console.error("[HomePage] Error loading curators selection, falling back to top_rated:", err);
+      console.error("[HomePage] Error loading featured movie, falling back to top_rated:", err);
       try {
         const fallback: DiscoverApiResponse = await apiRequest("/api/discover/?category=top_rated&page=1");
         const list = Array.isArray(fallback?.movies) ? fallback.movies : [];
-        setCuratorConfidence("COLD_START");
         if (list.length > 0) {
           setCuratorMovie(list[0]);
           setCuratorShelf(list.slice(1, 6));
@@ -366,7 +343,7 @@ export default function HomePage() {
           setCuratorShelf([]);
         }
       } catch (errFallback) {
-        console.error("[HomePage] Error loading curator fallback:", errFallback);
+        console.error("[HomePage] Error loading featured fallback:", errFallback);
         setCuratorMovie(null);
         setCuratorShelf([]);
         setCuratorError(true);
@@ -381,7 +358,7 @@ export default function HomePage() {
     loadCuratorSelection();
   }, [loadCuratorSelection]);
 
-  /* ── Watchlist Toggle with Post-Confirmation Stamp Feedback ── */
+  /* ── Watchlist Toggle ── */
   const handleToggleWatchlist = async (movie: Movie) => {
     const targetId = movie.id || movie.tmdb_id;
     if (pendingWatchlistRef.current.has(targetId)) return;
@@ -400,7 +377,7 @@ export default function HomePage() {
         watchlistAction.setConfirmed(targetId);
         trackEvent("watchlist_removed", { movie_id: targetId, source: "home" });
       } catch {
-        watchlistAction.setError(targetId, "Couldn't update watchlist. Please try again.");
+        watchlistAction.setError(targetId, "Couldn't update Watchlist. Please try again.");
       } finally {
         pendingWatchlistRef.current.delete(targetId);
       }
@@ -418,18 +395,9 @@ export default function HomePage() {
         });
         setWatchlistIds((prev) => new Set(prev).add(targetId));
         watchlistAction.setConfirmed(targetId);
-        // Trigger ticket-stamp visual feedback only after server confirmation
-        if (stampedTimerRef.current !== null) {
-          clearTimeout(stampedTimerRef.current);
-        }
-        setStampedMovieId(targetId);
-        stampedTimerRef.current = setTimeout(() => {
-          setStampedMovieId(null);
-          stampedTimerRef.current = null;
-        }, 1600);
         trackEvent("watchlist_added", { movie_id: targetId, source: "home" });
       } catch {
-        watchlistAction.setError(targetId, "Couldn't save film to watchlist. Please try again.");
+        watchlistAction.setError(targetId, "Couldn't save movie to Watchlist. Please try again.");
       } finally {
         pendingWatchlistRef.current.delete(targetId);
       }
@@ -444,11 +412,26 @@ export default function HomePage() {
     setJoinError("");
     setJoinLoading(true);
     try {
+      const optedOut = isAnalyticsOptedOut();
       const data = await apiRequest("/api/sessions/join/", {
         method: "POST",
-        body: JSON.stringify({ code }),
+        body: JSON.stringify(
+          optedOut ? { code } : { code, join_method: "manual_code" }
+        ),
       });
-      trackEvent("session_joined", { session_id: data.session_id });
+      const attr = data?.analytics_attribution;
+      if (!data?.already_joined) {
+        trackEvent("invite_joined", {
+          join_method: attr?.join_method || "manual_code",
+          channel: attr?.channel || "copy_code",
+          ...(attr?.room_ref || data?.room_ref
+            ? { room_ref: attr?.room_ref || data?.room_ref }
+            : {}),
+          ...(typeof attr?.is_new_user === "boolean"
+            ? { is_new_user: attr.is_new_user }
+            : {}),
+        });
+      }
       if (data.user_preferences_set) {
         navigate(`/session/${data.session_id}`);
       } else {
@@ -469,7 +452,11 @@ export default function HomePage() {
         }
       }
       setJoinError(message);
-      trackEvent("session_join_failed", { source: "home_code", reason: message });
+      trackEvent("invite_join_failed", {
+        join_method: "manual_code",
+        channel: "copy_code",
+        reason: message,
+      });
     } finally {
       setJoinLoading(false);
     }
@@ -488,611 +475,451 @@ export default function HomePage() {
   }
 
   const isReduced = usePrefersReducedMotion();
+  const activationDialogRef = useRef<HTMLDivElement>(null);
+  useAccessibleDialog(showActivationModal, () => setShowActivationModal(false), activationDialogRef);
+  const activationSwipe = useSheetSwipeDismiss(() => setShowActivationModal(false), isReduced);
 
   /* ============================
      RENDER
   ============================ */
 
   return (
-    <div className="bg-background font-sans text-foreground min-h-screen min-h-[100dvh] flex flex-col antialiased selection:bg-primary/20 selection:text-foreground">
+    <div className="relative bg-background font-sans text-foreground min-h-screen min-h-[100dvh] flex flex-col antialiased selection:bg-primary/20 selection:text-foreground">
+      <AmbientPosterBackdrop />
+
       {/* ── Top Editorial Navigation ── */}
       <CinemaHeader current="home" />
 
-      {/* ── Account Activation Reminder Banner ── */}
-      {isAccountUnactivated && (
-        <aside
-          aria-label="Account Activation Notice"
-          onClick={() => setShowActivationModal(true)}
-          className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 cursor-pointer group"
-        >
-          <div className="w-full rounded-2xl border border-primary/35 bg-surface/90 hover:bg-surface border-l-4 border-l-primary backdrop-blur-md p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all duration-200 shadow-sm hover:shadow-md">
-            <div className="flex items-start gap-3.5">
-              <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0 mt-0.5">
-                <span className="material-symbols-outlined text-[22px]">
-                  shield_lock
-                </span>
-              </div>
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="inline-block size-2 rounded-full bg-primary animate-pulse" />
-                  <span className="text-[10px] font-mono uppercase tracking-widest font-semibold text-primary">
-                    Guest Session · Action Required
-                  </span>
-                </div>
-                <h2 className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
-                  Your Flick account is not activated
-                </h2>
-                <p className="text-xs text-foreground-secondary mt-0.5 leading-relaxed">
-                  You are browsing on a temporary guest session. Activate your account to permanently save your watchlist, matches, and taste profile across devices.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 sm:self-center shrink-0">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowActivationModal(true);
-                }}
-                className="min-h-11 sm:min-h-9 w-full sm:w-auto px-4 rounded-xl bg-primary hover:bg-primary-hover text-surface text-xs font-semibold uppercase tracking-wider transition-colors shadow-2xs flex items-center justify-center gap-1.5 touch-manipulation"
-              >
-                <span>Complete Activation</span>
-                <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
-              </button>
-            </div>
-          </div>
-        </aside>
-      )}
-
       {/* ── Main Content Container ── */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 md:py-12 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:pb-16">
+      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 md:py-10 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:pb-16">
         <motion.div
           variants={isReduced ? undefined : homeStaggerContainer}
           initial={isReduced ? false : "initial"}
           animate="animate"
-          className="space-y-11 sm:space-y-14 md:space-y-20"
+          className="space-y-12 sm:space-y-16"
         >
           {/* ══════════════════════════════════════════════════════
-              SECTION A — THE INTERACTIVE SALON ENTRANCE
+              SECTION A — PRIMARY ACTIONS
           ══════════════════════════════════════════════════════ */}
           <motion.div variants={isReduced ? undefined : homeSectionItem}>
-            <section aria-labelledby="salon-entrance-heading" className="space-y-8 lg:space-y-10">
-              {/* Grand Narrative Broadside Header */}
-              <div className="space-y-4 max-w-3xl">
-                {/* Salon Eyebrow */}
-                <div className="flex items-center gap-2.5">
-                  <span className="inline-block size-2 rounded-full bg-primary animate-pulse" />
-                  <span className="text-[11px] font-semibold uppercase tracking-widest text-primary font-mono">
-                    {userDisplayName ? `Salon No. 4 · Welcome, ${userDisplayName}` : "Salon No. 4 · Private Cinema Society"}
-                  </span>
-                  <span className="text-[10px] text-foreground-secondary/50 font-mono hidden sm:inline">
-                    — Est. 2026
-                  </span>
+            <section aria-labelledby="salon-entrance-heading" className="space-y-5 lg:space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div className="space-y-1 max-w-2xl">
+                  {userDisplayName && (
+                    <p className="text-sm font-medium text-primary">
+                      Welcome, {userDisplayName}
+                    </p>
+                  )}
+                  <h1
+                    id="salon-entrance-heading"
+                    className="font-editorial text-3xl sm:text-4xl md:text-5xl font-semibold text-foreground tracking-tight leading-[1.12]"
+                  >
+                    What are we watching?
+                  </h1>
                 </div>
 
-                {/* Main Headline */}
-                <h1
-                  id="salon-entrance-heading"
-                  className="font-editorial text-3xl sm:text-4xl md:text-5xl lg:text-[3.25rem] font-semibold text-foreground tracking-tight leading-[1.12]"
+                <button
+                  type="button"
+                  onClick={() => setHomeTourOpen(true)}
+                  className="self-start sm:self-auto inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full border border-border bg-surface hover:bg-surface-secondary active:scale-[0.98] text-xs sm:text-sm font-medium text-foreground-secondary hover:text-foreground transition-all cursor-pointer shrink-0"
                 >
-                  Good films. Unexpected discoveries. <span className="italic font-normal text-primary">Better company.</span>
-                </h1>
-
-                {/* Supporting Lead Copy */}
-                <p className="text-foreground-secondary text-sm sm:text-base leading-relaxed max-w-2xl">
-                  Find something genuinely worth watching—or find someone to watch it with. Step beyond generic algorithms into an independent cinema library built for curious cinephiles.
-                </p>
+                  <span aria-hidden="true" className="material-symbols-outlined text-[16px]">help</span>
+                  <span>Quick guide</span>
+                </button>
               </div>
 
-              {/* Two Physical Cinema Entrance Artifacts (Matched Height & Alignment) */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
-                {/* Left: The Admission Ticket (Primary Route) */}
-                <div className="lg:col-span-7 flex">
+              {/* Primary Two-Card Visual Split + Compact Room Code Bar */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                {/* Pick a movie alone — Elevated Surface + Fanned Poster Stack */}
+                <div className="lg:col-span-6 relative overflow-hidden rounded-2xl border border-border bg-surface hover:border-border/90 p-6 sm:p-7 flex flex-col justify-between gap-6 shadow-sm hover:shadow-md transition-all group">
+                  <AmbientCardBackdrop
+                    src="/card-bg-solo.jpg"
+                    variant="split"
+                    objectPosition="object-[72%_32%]"
+                  />
+                  <div className="flex items-start justify-between gap-3 sm:gap-4 relative z-10">
+                    <div className="space-y-2 min-w-0 flex-1 max-w-xs">
+                      <div className="inline-flex size-10 items-center justify-center rounded-xl bg-surface-secondary text-foreground border border-border/60 mb-1">
+                        <span aria-hidden="true" className="material-symbols-outlined text-[22px]">
+                          style
+                        </span>
+                      </div>
+                      <h2 className="font-editorial text-2xl sm:text-[1.75rem] font-semibold text-foreground tracking-tight leading-snug">
+                        Pick a movie alone
+                      </h2>
+                      <p className="text-sm text-foreground-secondary leading-relaxed">
+                        Swipe 10 picks and decide fast.
+                      </p>
+                    </div>
+
+                    {/* Fanned Live Movie Posters Preview */}
+                    {(() => {
+                      const seen = new Set<number | string>();
+                      const previewPosters = [curatorMovie, ...curatorShelf]
+                        .filter((m): m is Movie => {
+                          if (!m?.poster_url) return false;
+                          const key = m.id || m.tmdb_id || m.title;
+                          if (seen.has(key)) return false;
+                          seen.add(key);
+                          return true;
+                        })
+                        .slice(0, 3);
+                      if (previewPosters.length === 0) return null;
+                      return (
+                        <div
+                          aria-hidden="true"
+                          className="flex items-center justify-end relative h-24 w-24 sm:h-28 sm:w-32 shrink-0 pr-0.5 sm:pr-1 pt-1"
+                        >
+                          {previewPosters.map((m, idx) => {
+                            const rotations = [
+                              "-rotate-6 -translate-x-5 sm:-translate-x-8 translate-y-1",
+                              "rotate-0 z-10",
+                              "rotate-6 translate-x-4 sm:translate-x-7 translate-y-1",
+                            ];
+                            return (
+                              <div
+                                key={`preview-${m.id || m.tmdb_id || m.title}-${idx}`}
+                                className={`absolute right-3.5 sm:right-5 w-12 sm:w-16 aspect-[2/3] rounded-lg overflow-hidden border border-border shadow-md bg-surface-secondary transition-transform duration-300 group-hover:scale-105 ${rotations[idx] || ""}`}
+                              >
+                                <img
+                                  src={m.poster_url || ""}
+                                  alt=""
+                                  className="w-full h-full object-cover"
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  <div className="relative z-10 flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => navigate("/solo-quick-pick")}
+                      className="min-h-11 px-6 rounded-full bg-foreground hover:bg-foreground/90 text-surface text-sm font-semibold transition-all active:scale-[0.98] cursor-pointer inline-flex items-center justify-center gap-2 shadow-xs"
+                    >
+                      <span>Pick a Movie</span>
+                      <span aria-hidden="true" className="material-symbols-outlined text-[18px]">arrow_forward</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Watch with a friend — Deep Forest Card */}
+                <div className="lg:col-span-6 flex">
                   <CinemaAdmissionTicket
                     onLaunch={() => navigate("/session/create")}
                     onExplore={() => navigate("/discover?view=catalogue")}
                     className="w-full h-full"
                   />
                 </div>
-
-                {/* Right: The Salon Entry Pass (Room Code Route) */}
-                <div className="lg:col-span-5 relative flex">
-                  <CinemaSalonPass
-                    joinCode={joinCode}
-                    setJoinCode={setJoinCode}
-                    onJoin={handleJoinSession}
-                    loading={joinLoading}
-                    error={joinError}
-                    className="w-full h-full"
-                  />
-                </div>
               </div>
+
+              {/* Join with a room code */}
+              <CinemaSalonPass
+                joinCode={joinCode}
+                setJoinCode={setJoinCode}
+                onJoin={handleJoinSession}
+                loading={joinLoading}
+                error={joinError}
+              />
             </section>
           </motion.div>
 
           {/* ══════════════════════════════════════════════════════
-              SECTION B — THE CURATOR'S SELECTION
+              SECTION B — FEATURED MOVIE
           ══════════════════════════════════════════════════════ */}
           <motion.div variants={isReduced ? undefined : homeSectionItem}>
-            <section aria-labelledby="curator-heading" className="space-y-6">
-          <div
-            data-tour="home-curator"
-            className="flex items-end justify-between gap-3 border-b border-border/60 pb-3"
-          >
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-1">
-                <span className="text-[10px] font-mono uppercase tracking-widest text-primary font-semibold">
-                  {curatorConfidence === "COLD_START" || curatorMovie?.explanation?.confidence === "COLD_START"
-                    ? "EDITORIAL SELECTION"
-                    : "CURATORIAL ESSENTIAL"}
-                </span>
-                <span className="text-[10px] text-foreground-secondary">
-                  {curatorConfidence === "COLD_START" || curatorMovie?.explanation?.confidence === "COLD_START"
-                    ? "· Highly rated in the Flick collection"
-                    : "· Editorial Spotlight"}
-                </span>
-              </div>
-              <h2 id="curator-heading" className="font-editorial text-2xl sm:text-3xl font-semibold text-foreground leading-tight">
-                The Curator's Selection
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate("/discover?view=catalogue")}
-              className="shrink-0 whitespace-nowrap min-h-11 sm:min-h-9 inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-primary hover:underline group touch-manipulation"
-            >
-              Full Archive
-              <span className="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform">
-                arrow_forward
-              </span>
-            </button>
-          </div>
-
-          {curatorLoading ? (
-            <div className="rounded-2xl border border-border bg-surface p-8 animate-pulse h-80 flex items-center justify-center">
-              <span className="text-xs text-foreground-secondary font-mono tracking-widest uppercase">
-                Consulting the Archive Index...
-              </span>
-            </div>
-          ) : curatorMovie ? (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-              
-              {/* Primary Feature Card with Smooth Crossfade */}
-              <div className="lg:col-span-8 relative">
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={curatorMovie.id || curatorMovie.tmdb_id || curatorMovie.title}
-                    initial={isReduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={isReduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
-                    transition={{
-                      duration: 0.22,
-                      ease: [0.16, 1, 0.3, 1],
-                    }}
-                    data-tour="home-curator-feature"
-                    className="rounded-2xl border border-border/80 bg-surface shadow-sm overflow-hidden flex flex-col md:flex-row relative group h-full"
-                  >
-                
-                {/* Poster / Cinematic Still */}
-                <div className="md:w-5/12 bg-surface-secondary relative aspect-[2/3] md:aspect-auto overflow-hidden">
-                  {!spotlightImgError && curatorMovie.poster_url ? (
-                    <img
-                      src={curatorMovie.poster_url}
-                      alt={curatorMovie.title}
-                      className={`w-full h-full object-cover object-center transition-transform duration-500 ease-out ${
-                        isReduced ? "" : "group-hover:scale-[1.02]"
-                      }`}
-                      onError={() => setSpotlightImgError(true)}
-                    />
-                  ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center bg-surface-secondary text-foreground-secondary p-4 text-center">
-                      <span className="material-symbols-outlined text-4xl mb-1">movie</span>
-                      <span className="text-xs font-editorial font-semibold text-foreground/80 line-clamp-2">{curatorMovie.title}</span>
-                    </div>
-                  )}
-                  {/* Subtle Grain Overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent md:hidden" />
-                </div>
-
-                {/* Feature Editorial Details */}
-                <div className="md:w-7/12 p-6 sm:p-8 flex flex-col justify-between space-y-5 relative">
-                  
-                  {/* Ticket Stamp Feedback Animation */}
-                  <AnimatePresence>
-                    {stampedMovieId === (curatorMovie.id || curatorMovie.tmdb_id) && (
-                      <motion.div
-                        initial={isReduced ? { opacity: 0 } : { scale: 1.8, opacity: 0, rotate: -15 }}
-                        animate={isReduced ? { opacity: 1 } : { scale: 1, opacity: 1, rotate: -4 }}
-                        exit={{ opacity: 0, transition: { duration: 0.25 } }}
-                        className="absolute top-4 right-4 z-20 px-3 py-1.5 rounded border-2 border-primary bg-surface/95 text-primary font-mono text-[11px] font-bold tracking-widest uppercase shadow-md flex items-center gap-1.5"
-                      >
-                        <span className="material-symbols-outlined text-[14px]">bookmark_added</span>
-                        STAMPED · WATCHLIST
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      {curatorMovie.release_year && (
-                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-surface-secondary text-foreground-secondary border border-border">
-                          {curatorMovie.release_year}
-                        </span>
-                      )}
-                      {curatorMovie.rating && (
-                        <span className="text-[11px] font-mono font-medium text-primary flex items-center gap-1">
-                          <span className="material-symbols-outlined text-[13px]" style={{ fontVariationSettings: "'FILL' 1" }}>
-                            star
-                          </span>
-                          {curatorMovie.rating.toFixed(1)}
-                        </span>
-                      )}
-                      {curatorMovie.original_language && (
-                        <span className="text-[11px] font-mono uppercase text-foreground-secondary/70">
-                          [{curatorMovie.original_language}]
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 className="font-editorial text-2xl sm:text-3xl font-semibold text-foreground tracking-tight leading-snug">
-                      {curatorMovie.title}
-                    </h3>
-
-                    {/* Grounded Curatorial Explanation or Honest Cold-Start Label */}
-                    {curatorConfidence === "COLD_START" || curatorMovie.explanation?.confidence === "COLD_START" ? (
-                      <div className="border-l-2 border-primary/50 pl-3.5 py-0.5 text-xs text-foreground-secondary leading-relaxed flex items-start gap-2.5">
-                        <span className="material-symbols-outlined text-[18px] text-primary shrink-0 mt-0.5">verified</span>
-                        <div>
-                          <p className="font-semibold text-foreground text-xs">Editorial Selection: Highly rated in the Flick collection</p>
-                          <p className="text-[11px] text-foreground-secondary mt-0.5">
-                            Personalized recommendations adapt as you rate and review films.
-                          </p>
-                        </div>
-                      </div>
-                    ) : curatorMovie.explanation?.reason ? (
-                      <div className="border-l-2 border-primary/50 pl-3.5 py-0.5 text-xs text-foreground leading-relaxed space-y-1.5">
-                        <div className="flex items-start gap-2">
-                          <span className="material-symbols-outlined text-[16px] text-primary shrink-0 mt-0.5" style={{ fontVariationSettings: "'FILL' 1" }}>
-                            auto_awesome
-                          </span>
-                          <p className="italic text-foreground font-serif leading-snug">
-                            "{curatorMovie.explanation.reason}"
-                          </p>
-                        </div>
-                        {curatorMovie.explanation.confidence && curatorMovie.explanation.confidence !== "COLD_START" && (
-                          <div className="flex items-center gap-1.5 text-[10px] font-mono text-primary font-semibold uppercase tracking-wider pl-6">
-                            <span className="size-1.5 rounded-full bg-primary inline-block" />
-                            <span>Curator Match · {curatorMovie.explanation.confidence} Confidence</span>
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="border-l-2 border-border pl-3.5 py-0.5 text-[11px] text-foreground-secondary leading-relaxed italic">
-                        "A distinguished piece of cinema preserved in our collection that rewards patient contemplation."
-                      </div>
-                    )}
-
-                    {/* Matched Signals Tags */}
-                    {curatorMovie.explanation?.matched_signals && curatorMovie.explanation.matched_signals.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-0.5">
-                        <span className="text-[10px] font-mono uppercase tracking-wider text-foreground-secondary/70">Matched Signals:</span>
-                        {curatorMovie.explanation.matched_signals.map((signal, idx) => (
-                          <span
-                            key={idx}
-                            className="text-primary text-[10px] font-mono font-medium"
-                          >
-                            #{signal}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    <p className="text-xs text-foreground-secondary line-clamp-3 leading-relaxed">
-                      {curatorMovie.overview || "An exceptional narrative crafted with deliberate framing and profound resonance."}
-                    </p>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="pt-2 flex flex-wrap items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedMovie(curatorMovie)}
-                      className="h-10 px-4 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs uppercase tracking-wider transition-colors flex items-center gap-1.5 active:scale-95 shadow-2xs"
-                    >
-                      <span className="material-symbols-outlined text-[16px]">info</span>
-                      Examine Details
-                    </button>
-
-                    <ActionButton
-                      status={watchlistAction.getStatus(curatorMovie.id || curatorMovie.tmdb_id)}
-                      onClick={() => handleToggleWatchlist(curatorMovie)}
-                      confirmedClassName="ring-1 ring-primary/40"
-                      errorClassName="border-error/60 bg-error/10 text-error"
-                      className={`min-h-11 sm:min-h-10 px-4 rounded-xl border text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer ${
-                        watchlistIds.has(curatorMovie.id || curatorMovie.tmdb_id)
-                          ? "border-primary bg-primary/10 text-primary"
-                          : "border-border hover:border-primary/40 bg-surface text-foreground"
-                      }`}
-                    >
-                      <IconTransition
-                        iconKey={`${watchlistAction.getStatus(curatorMovie.id || curatorMovie.tmdb_id)}-${watchlistIds.has(curatorMovie.id || curatorMovie.tmdb_id)}`}
-                        sizeClassName="size-4"
-                      >
-                        {watchlistAction.getStatus(curatorMovie.id || curatorMovie.tmdb_id) === "pending" ? (
-                          <span className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                        ) : (
-                          <span className="material-symbols-outlined text-[16px]">
-                            {watchlistAction.getStatus(curatorMovie.id || curatorMovie.tmdb_id) === "error"
-                              ? "error_outline"
-                              : watchlistIds.has(curatorMovie.id || curatorMovie.tmdb_id)
-                              ? "bookmark_added"
-                              : "bookmark"}
-                          </span>
-                        )}
-                      </IconTransition>
-                      <span>
-                        {watchlistAction.getStatus(curatorMovie.id || curatorMovie.tmdb_id) === "pending"
-                          ? "Saving…"
-                          : watchlistAction.getStatus(curatorMovie.id || curatorMovie.tmdb_id) === "error"
-                          ? "Retry"
-                          : watchlistIds.has(curatorMovie.id || curatorMovie.tmdb_id)
-                          ? "In Watchlist"
-                          : "Save to Watchlist"}
-                      </span>
-                    </ActionButton>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        navigate("/session/create", {
-                          state: { preseedMovie: curatorMovie },
-                        })
-                      }
-                      className="min-h-11 sm:min-h-10 px-3.5 rounded-xl border border-border hover:border-primary/40 text-foreground-secondary hover:text-foreground text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs"
-                      title="Start a collaborative matching session with this title"
-                    >
-                      <span className="material-symbols-outlined text-[16px]">groups</span>
-                      Match with Partner
-                    </button>
-                  </div>
-                  {watchlistAction.errorState?.key === (curatorMovie.id || curatorMovie.tmdb_id) && (
-                    <p role="alert" className="text-xs font-medium text-error">
-                      {watchlistAction.errorState.message}
-                    </p>
-                  )}
-
-                </div>
-              </motion.div>
-            </AnimatePresence>
-          </div>
-
-              {/* Secondary Shelf / Curator's Notebook */}
-              <div className="lg:col-span-4 rounded-2xl border border-border/80 bg-surface p-5 flex flex-col justify-between space-y-4">
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <h4 className="font-editorial text-base font-semibold text-foreground">Curator's Notebook</h4>
-                    <span className="text-[10px] font-mono text-foreground-secondary/70 uppercase">Alternate Picks</span>
-                  </div>
-                  <p className="text-[11px] text-foreground-secondary mb-3 leading-relaxed">
-                    Other distinguished titles currently under active review in the salon.
-                  </p>
-
-                  <div className="space-y-2.5">
-                    {curatorShelf.length === 0 ? (
-                      <div className="py-6 px-3 rounded-xl border border-dashed border-border text-center space-y-1">
-                        <span className="material-symbols-outlined text-lg text-foreground-secondary/60">movie_edit</span>
-                        <p className="text-[11px] text-foreground-secondary font-medium">
-                          No alternate selections currently queued.
-                        </p>
-                      </div>
-                    ) : (
-                      curatorShelf.map((m) => {
-                      const id = m.id || m.tmdb_id;
-                      const isSelected = curatorMovie && (curatorMovie.id || curatorMovie.tmdb_id) === id;
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          onClick={() => {
-                            setSpotlightImgError(false);
-                            setCuratorMovie(m);
-                          }}
-                          className={`w-full text-left flex items-center gap-3 p-2 rounded-xl border transition-all cursor-pointer group ${
-                            isSelected
-                              ? "border-primary/70 bg-primary/10 shadow-2xs"
-                              : "border-border/60 hover:border-primary/50 bg-surface-secondary/40 hover:bg-surface-secondary"
-                          }`}
-                        >
-                          <div className="size-12 rounded-lg bg-surface-secondary overflow-hidden shrink-0 border border-border">
-                            {m.poster_url ? (
-                              <img src={m.poster_url} alt={m.title} className="w-full h-full object-cover" />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center text-foreground-secondary text-xs">
-                                🎬
-                              </div>
-                            )}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <h5 className="font-editorial text-xs font-semibold text-foreground truncate group-hover:text-primary transition-colors">
-                              {m.title}
-                            </h5>
-                            <div className="flex items-center gap-2 mt-0.5 text-[10px] text-foreground-secondary">
-                              <span>{m.release_year || "Film"}</span>
-                              {m.rating && (
-                                <span className="text-primary font-mono">★ {m.rating.toFixed(1)}</span>
-                              )}
-                              {m.explanation?.matched_signals && m.explanation.matched_signals.length > 0 && (
-                                <span className="text-primary font-mono truncate max-w-[110px]">
-                                  · #{m.explanation.matched_signals[0]}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          <span className="material-symbols-outlined text-[16px] text-foreground-secondary group-hover:text-primary transition-colors">
-                            swap_horiz
-                          </span>
-                        </button>
-                      );
-                    }))}
-                  </div>
-                </div>
-
-                <div className="pt-2 border-t border-border/40 text-center">
-                  <button
-                    type="button"
-                    onClick={() => navigate("/discover?view=catalogue")}
-                    className="text-[11px] font-semibold uppercase tracking-wider text-primary hover:underline"
-                  >
-                    Browse Complete Catalogue →
-                  </button>
-                </div>
-              </div>
-
-            </div>
-          ) : (
-            <div
-              data-testid="curator-fallback-card"
-              data-state={curatorError ? "error" : "empty"}
-              className="rounded-2xl border border-border bg-surface p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5 shadow-2xs"
-            >
-              <div className="flex items-start gap-4">
-                <div className="size-11 rounded-xl bg-primary/10 border border-primary/25 flex items-center justify-center text-primary shrink-0">
-                  <span className="material-symbols-outlined text-[22px]">movie_filter</span>
-                </div>
-                <div className="space-y-1">
-                  <h3 className="font-editorial text-lg sm:text-xl font-semibold text-foreground">
-                    Today's selection is temporarily unavailable
-                  </h3>
-                  <p className="text-xs sm:text-sm text-foreground-secondary leading-relaxed max-w-lg">
-                    We couldn't load a featured spotlight right now. You can retry loading it or browse the full film archive.
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => loadCuratorSelection()}
-                  disabled={curatorLoading}
-                  className="min-h-11 sm:min-h-10 px-4 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-                >
-                  <span className="material-symbols-outlined text-[16px]">refresh</span>
-                  <span>{curatorLoading ? "Retrying…" : "Retry"}</span>
-                </button>
+            <section aria-labelledby="curator-heading" className="space-y-5">
+              <div
+                data-tour="home-curator"
+                className="flex items-end justify-between gap-3 border-b border-border/60 pb-3"
+              >
+                <h2 id="curator-heading" className="font-editorial text-2xl sm:text-3xl font-semibold text-foreground leading-tight">
+                  Featured Movie
+                </h2>
                 <button
                   type="button"
                   onClick={() => navigate("/discover?view=catalogue")}
-                  className="min-h-11 sm:min-h-10 px-4 rounded-xl border border-border bg-surface-secondary/70 hover:bg-surface-secondary text-foreground text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="shrink-0 whitespace-nowrap min-h-11 sm:min-h-9 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline active:scale-[0.98] transition-transform group cursor-pointer"
                 >
-                  <span>Full Archive</span>
-                  <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
-                </button>
-              </div>
-            </div>
-          )}
-            </section>
-          </motion.div>
-
-          {/* ══════════════════════════════════════════════════════
-              SECTION C — THE CINEMATIC LIBRARY
-          ══════════════════════════════════════════════════════ */}
-          <motion.div variants={isReduced ? undefined : homeSectionItem}>
-            <section aria-labelledby="library-heading" className="space-y-6">
-          <div className="flex items-end justify-between border-b border-border/60 pb-3">
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-[10px] font-mono uppercase tracking-widest text-primary font-semibold">
-                  ORGANIZED ARCHIVE
-                </span>
-                <span className="text-[10px] text-foreground-secondary">· Filtered Collections</span>
-              </div>
-              <h2 id="library-heading" className="font-editorial text-2xl sm:text-3xl font-semibold text-foreground">
-                The Cinematic Library
-              </h2>
-            </div>
-            <p className="text-xs text-foreground-secondary hidden sm:block max-w-xs text-right">
-              Curated archive shelves mapped directly into our discovery engine.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-            {[
-              {
-                id: "classic",
-                tag: "CAT. CLASSIC",
-                title: "The Classic Vault",
-                description: "Timeless celluloid preserved across golden eras prior to 1990.",
-                icon: "history_edu",
-                path: "/discover?era=classic&min_rating=7.5",
-                badge: "Pre-1990 Archive",
-              },
-              {
-                id: "nineties",
-                tag: "CAT. 1990S",
-                title: "The Nineties Wave",
-                description: "Independent film rebellion, auteur voices, and era-defining narratives.",
-                icon: "movie_filter",
-                path: "/discover?era=90s",
-                badge: "Indie Resurgence",
-              },
-              {
-                id: "international",
-                tag: "CAT. INTL",
-                title: "World Cinema",
-                description: "Stories that travelled further than their borders. Subtitled mastery.",
-                icon: "public",
-                path: "/discover?category=top_rated",
-                badge: "Global Voices",
-              },
-              {
-                id: "noir",
-                tag: "CAT. NOIR",
-                title: "Noir & Mystery",
-                description: "Shadows, trenchcoats, high-stakes puzzles, and psychological ambiguity.",
-                icon: "visibility",
-                path: "/discover?genre=9648",
-                badge: "Atmospheric",
-              },
-            ].map((shelf) => (
-              <button
-                key={shelf.id}
-                type="button"
-                onClick={() => navigate(shelf.path)}
-                className="w-full text-left group relative rounded-2xl border border-border/80 hover:border-primary/60 bg-surface hover:bg-surface-secondary/40 p-5 sm:p-6 transition-all duration-300 cursor-pointer flex flex-col justify-between shadow-2xs hover:shadow-md"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="text-[10px] font-mono font-semibold tracking-widest text-primary bg-primary/10 px-2 py-0.5 rounded border border-primary/20">
-                      {shelf.tag}
-                    </span>
-                    <span className="material-symbols-outlined text-[20px] text-foreground-secondary group-hover:text-primary transition-colors">
-                      {shelf.icon}
-                    </span>
-                  </div>
-
-                  <h3 className="font-editorial text-lg font-semibold text-foreground group-hover:text-primary transition-colors mb-2">
-                    {shelf.title}
-                  </h3>
-
-                  <p className="text-xs text-foreground-secondary leading-relaxed mb-4">
-                    {shelf.description}
-                  </p>
-                </div>
-
-                <div className="pt-3 border-t border-border/40 flex items-center justify-between text-[11px] font-medium text-foreground-secondary">
-                  <span>{shelf.badge}</span>
-                  <span className="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform text-primary">
+                  <span>Browse Movies</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform">
                     arrow_forward
                   </span>
+                </button>
+              </div>
+
+              {curatorLoading ? (
+                <div className="rounded-3xl border border-border bg-surface p-8 animate-pulse h-64 flex items-center justify-center">
+                  <span className="text-sm text-foreground-secondary">
+                    Loading featured movie…
+                  </span>
                 </div>
-              </button>
-            ))}
-          </div>
+              ) : curatorMovie ? (
+                <div className="space-y-6">
+                  {/* Atmospheric Full-Bleed Backdrop Showcase */}
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.div
+                      key={curatorMovie.id || curatorMovie.tmdb_id || curatorMovie.title}
+                      initial={isReduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={isReduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
+                      transition={{
+                        duration: 0.22,
+                        ease: [0.16, 1, 0.3, 1],
+                      }}
+                      data-tour="home-curator-feature"
+                      className="relative rounded-3xl overflow-hidden apple-showcase-surface text-white shadow-lg ring-1 ring-inset ring-white/12 group"
+                    >
+                      {/* Diffused film still backdrop */}
+                      {!spotlightImgError && (curatorMovie.backdrop_url || curatorMovie.poster_url) && (
+                        <img
+                          src={curatorMovie.backdrop_url || curatorMovie.poster_url || ""}
+                          alt=""
+                          aria-hidden="true"
+                          className="absolute inset-0 w-full h-full object-cover object-center opacity-35 scale-105 blur-[2px]"
+                        />
+                      )}
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-gradient-to-r from-[#080C09]/95 via-[#0B110C]/82 to-[#0D1610]/58"
+                      />
+
+                      <div className="relative z-10 p-5 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center gap-6 sm:gap-8">
+                        {/* Framed Crisp Poster (controlled proportion, never giant height) */}
+                        <div className="w-36 sm:w-44 md:w-48 aspect-[2/3] rounded-2xl overflow-hidden bg-[#131A15] ring-1 ring-white/20 shadow-2xl shrink-0 mx-auto sm:mx-0">
+                          {!spotlightImgError && curatorMovie.poster_url ? (
+                            <img
+                              src={curatorMovie.poster_url}
+                              alt={curatorMovie.title}
+                              className={`w-full h-full object-cover object-center transition-transform duration-500 ease-out ${
+                                isReduced ? "" : "group-hover:scale-[1.03]"
+                              }`}
+                              onError={() => setSpotlightImgError(true)}
+                            />
+                          ) : (
+                            <div className="w-full h-full flex flex-col items-center justify-center text-white/70 p-4 text-center">
+                              <span aria-hidden="true" className="material-symbols-outlined text-4xl mb-1">movie</span>
+                              <span className="text-xs font-editorial font-semibold line-clamp-2">{curatorMovie.title}</span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Showcase Details & Actions */}
+                        <div className="flex-1 min-w-0 space-y-4">
+                          <div className="space-y-2">
+                            <div className="flex flex-wrap items-center gap-2.5 text-sm text-white/75">
+                              {curatorMovie.release_year && (
+                                <span className="font-medium">{curatorMovie.release_year}</span>
+                              )}
+                              {curatorMovie.rating && (
+                                <>
+                                  {curatorMovie.release_year && <span aria-hidden="true">·</span>}
+                                  <span className="font-semibold text-[#F4B942] inline-flex items-center gap-1">
+                                    <span aria-hidden="true" className="material-symbols-outlined text-[15px]" style={{ fontVariationSettings: "'FILL' 1" }}>
+                                      star
+                                    </span>
+                                    {curatorMovie.rating.toFixed(1)}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+
+                            <h3 className="font-editorial text-2xl sm:text-3xl md:text-4xl font-semibold text-white tracking-tight leading-tight">
+                              {curatorMovie.title}
+                            </h3>
+
+                            {curatorMovie.explanation?.reason?.trim() && curatorMovie.explanation?.confidence !== "COLD_START" && (
+                              <p className="text-sm text-[#7AD19A] font-medium leading-snug">
+                                {curatorMovie.explanation.reason.trim()}
+                              </p>
+                            )}
+
+                            {curatorMovie.overview && (
+                              <p className="text-sm text-white/80 line-clamp-3 leading-relaxed max-w-2xl">
+                                {curatorMovie.overview}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="pt-1 flex flex-wrap items-center gap-2.5">
+                            <ActionButton
+                              status={watchlistAction.getStatus(curatorMovie.id || curatorMovie.tmdb_id)}
+                              onClick={() => handleToggleWatchlist(curatorMovie)}
+                              confirmedClassName="ring-1 ring-[#7AD19A]/60"
+                              errorClassName="border-error/60 bg-error/25 text-white"
+                              className={`min-h-11 sm:min-h-10 px-4 rounded-full border text-sm font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
+                                watchlistIds.has(curatorMovie.id || curatorMovie.tmdb_id)
+                                  ? "border-[#7AD19A]/60 bg-[#6FA77E]/25 text-[#A7E6BE]"
+                                  : "border-white/25 hover:border-white/50 bg-white/10 hover:bg-white/15 text-white"
+                              }`}
+                            >
+                              <IconTransition
+                                iconKey={`${watchlistAction.getStatus(curatorMovie.id || curatorMovie.tmdb_id)}-${watchlistIds.has(curatorMovie.id || curatorMovie.tmdb_id)}`}
+                                sizeClassName="size-4"
+                              >
+                                {watchlistAction.getStatus(curatorMovie.id || curatorMovie.tmdb_id) === "pending" ? (
+                                  <span className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                                ) : (
+                                  <span className="material-symbols-outlined text-[16px]">
+                                    {watchlistAction.getStatus(curatorMovie.id || curatorMovie.tmdb_id) === "error"
+                                      ? "error_outline"
+                                      : watchlistIds.has(curatorMovie.id || curatorMovie.tmdb_id)
+                                      ? "bookmark_added"
+                                      : "bookmark"}
+                                  </span>
+                                )}
+                              </IconTransition>
+                              <span>
+                                {watchlistAction.getStatus(curatorMovie.id || curatorMovie.tmdb_id) === "pending"
+                                  ? "Saving…"
+                                  : watchlistAction.getStatus(curatorMovie.id || curatorMovie.tmdb_id) === "error"
+                                  ? "Retry"
+                                  : watchlistIds.has(curatorMovie.id || curatorMovie.tmdb_id)
+                                  ? "In Watchlist"
+                                  : "Add to Watchlist"}
+                              </span>
+                            </ActionButton>
+
+                            <button
+                              type="button"
+                              onClick={() => setSelectedMovie(curatorMovie)}
+                              className="min-h-11 sm:min-h-10 px-4 rounded-full border border-white/25 bg-white/10 hover:bg-white/18 active:scale-[0.98] text-white font-medium text-sm transition-all flex items-center gap-1.5 cursor-pointer"
+                            >
+                              Details
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                navigate("/session/create", {
+                                  state: { preseedMovie: curatorMovie },
+                                })
+                              }
+                              className="min-h-11 sm:min-h-10 px-5 rounded-full bg-white hover:bg-white/90 active:scale-[0.98] text-[#0B100C] text-sm font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+                            >
+                              <span>Match with a friend</span>
+                            </button>
+                          </div>
+                          {watchlistAction.errorState?.key === (curatorMovie.id || curatorMovie.tmdb_id) && (
+                            <p role="alert" className="text-xs font-medium text-rose-200">
+                              {watchlistAction.errorState.message}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </motion.div>
+                  </AnimatePresence>
+
+                  {/* More Picks — Horizontal Poster Strip */}
+                  {curatorShelf.length > 0 && (
+                    <div className="space-y-3">
+                      <h4 className="text-sm font-semibold text-foreground-secondary">
+                        More picks
+                      </h4>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5 sm:gap-4">
+                        {curatorShelf.map((m, idx) => {
+                          const id = m.id || m.tmdb_id;
+                          const isSelected = curatorMovie && (curatorMovie.id || curatorMovie.tmdb_id) === id;
+                          return (
+                            <button
+                              key={`more-pick-${id}-${idx}`}
+                              type="button"
+                              aria-pressed={Boolean(isSelected)}
+                              onClick={() => {
+                                setSpotlightImgError(false);
+                                setCuratorMovie(m);
+                              }}
+                              className="text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-2xl active:scale-[0.98] transition-transform"
+                            >
+                              <div
+                                className={`aspect-[2/3] w-full rounded-2xl overflow-hidden bg-surface-secondary border transition-all shadow-xs ${
+                                  isSelected
+                                    ? "ring-2 ring-primary ring-offset-2 ring-offset-background border-primary shadow-md"
+                                    : "border-border group-hover:border-primary/50 group-hover:shadow-md"
+                                }`}
+                              >
+                                {m.poster_url ? (
+                                  <img
+                                    src={m.poster_url}
+                                    alt={m.title}
+                                    loading="lazy"
+                                    className={`w-full h-full object-cover transition-transform duration-300 ${
+                                      isReduced ? "" : "group-hover:scale-[1.03]"
+                                    }`}
+                                  />
+                                ) : (
+                                  <div className="w-full h-full flex items-center justify-center text-foreground-secondary">
+                                    <span aria-hidden="true" className="material-symbols-outlined text-2xl">movie</span>
+                                  </div>
+                                )}
+                              </div>
+                              <div className="mt-2 px-0.5">
+                                <h5 className={`font-editorial text-sm font-semibold truncate transition-colors ${isSelected ? "text-primary" : "text-foreground group-hover:text-primary"}`}>
+                                  {m.title}
+                                </h5>
+                                <div className="flex items-center gap-1.5 text-xs text-foreground-secondary mt-0.5">
+                                  <span>{m.release_year || "Movie"}</span>
+                                  {m.rating && (
+                                    <>
+                                      <span aria-hidden="true">·</span>
+                                      <span className="font-medium text-foreground inline-flex items-center gap-0.5">
+                                        <span aria-hidden="true" className="text-rating">★</span>
+                                        {m.rating.toFixed(1)}
+                                      </span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div
+                  data-testid="curator-fallback-card"
+                  data-state={curatorError ? "error" : "empty"}
+                  className="rounded-2xl border border-border bg-surface p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5 shadow-xs"
+                >
+                  <div className="space-y-1">
+                    <h3 className="font-editorial text-lg sm:text-xl font-semibold text-foreground">
+                      Featured movie is temporarily unavailable
+                    </h3>
+                    <p className="text-sm text-foreground-secondary leading-relaxed max-w-lg">
+                      Couldn&apos;t load today&apos;s featured pick. Try again or browse all movies.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => loadCuratorSelection()}
+                      disabled={curatorLoading}
+                      className="min-h-11 sm:min-h-10 px-5 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold active:scale-[0.98] transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    >
+                      <span aria-hidden="true" className="material-symbols-outlined text-[16px]">refresh</span>
+                      <span>{curatorLoading ? "Retrying…" : "Retry"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate("/discover?view=catalogue")}
+                      className="min-h-11 sm:min-h-10 px-5 rounded-full border border-border bg-background hover:bg-surface-secondary text-foreground text-sm font-medium transition-colors flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>Browse Movies</span>
+                      <span aria-hidden="true" className="material-symbols-outlined text-[16px]">arrow_forward</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </section>
           </motion.div>
 
           {/* ══════════════════════════════════════════════════════
-              SECTION D — THE CURATOR'S DOUBLE FEATURE
+              SECTION C — DOUBLE FEATURE
           ══════════════════════════════════════════════════════ */}
           <motion.div variants={isReduced ? undefined : homeSectionItem}>
             <CuratorsDoubleFeature
@@ -1119,154 +946,112 @@ export default function HomePage() {
           </motion.div>
 
           {/* ══════════════════════════════════════════════════════
-              SECTION E — THE SCREENING ROOM INVITATION
+              SECTION D — RECENT ROOMS
           ══════════════════════════════════════════════════════ */}
           <motion.div variants={isReduced ? undefined : homeSectionItem}>
-            <section aria-labelledby="screening-invitation-heading">
-          <div
-            data-testid="collaborative-screening-card"
-            className="rounded-3xl border border-primary/25 bg-surface text-foreground p-6 sm:p-10 shadow-xl relative overflow-hidden"
-          >
-            
-            {/* Theatrical Vignette Ambient Gradient & Breathing Glow */}
-            {!isReduced ? (
-              <motion.div
-                animate={{
-                  opacity: [0.18, 0.35, 0.18],
-                  scale: [0.99, 1.02, 0.99],
-                }}
-                transition={{
-                  duration: 4.8,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                }}
-                className="absolute inset-0 bg-radial from-primary/20 via-primary/5 to-transparent pointer-events-none"
-              />
-            ) : null}
-            <div className="absolute inset-0 bg-radial from-primary/10 via-transparent to-surface-secondary/60 pointer-events-none" />
-
-            <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              
-              <div className="lg:col-span-7 space-y-4">
-                <span className="text-[10px] font-mono tracking-widest uppercase text-primary font-semibold">
-                  COLLABORATIVE SCREENING
-                </span>
-                <h2
-                  id="screening-invitation-heading"
-                  className="font-editorial text-2xl sm:text-3xl md:text-4xl font-semibold tracking-tight leading-snug text-foreground"
-                >
-                  The best films are better shared.
+            <section aria-labelledby="recent-rooms-heading" className="space-y-4">
+              <div className="flex items-end justify-between gap-3 border-b border-border/60 pb-3">
+                <h2 id="recent-rooms-heading" className="font-editorial text-2xl sm:text-3xl font-semibold text-foreground">
+                  Recent Rooms
                 </h2>
-                <p className="text-foreground-secondary text-xs sm:text-sm leading-relaxed max-w-lg">
-                  Gather your co-viewer. Step into the Screening Room to privately rate curated titles and let Flick discover your mutual cinema matches.
-                </p>
-
-                <div className="pt-3 flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => navigate("/session/create")}
-                    className="h-12 px-6 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs uppercase tracking-wider transition-all active:scale-95 shadow-md flex items-center gap-2 cursor-pointer"
-                  >
-                    <span className="material-symbols-outlined text-[18px]">style</span>
-                    Start New Screening Deck
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate("/sessions")}
-                    className="h-12 px-5 rounded-xl border border-border bg-surface-secondary/70 hover:bg-surface-secondary text-foreground font-semibold text-xs uppercase tracking-wider transition-colors flex items-center gap-2 cursor-pointer"
-                  >
-                    <span className="material-symbols-outlined text-[18px]">history</span>
-                    View Session Archives
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate("/sessions")}
+                  className="shrink-0 whitespace-nowrap min-h-11 sm:min-h-9 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline group cursor-pointer"
+                >
+                  <span>All Rooms</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform">
+                    arrow_forward
+                  </span>
+                </button>
               </div>
 
-              {/* Recent Activity List Inside The Screening Room */}
-              <div className="lg:col-span-5 bg-surface-secondary/60 rounded-2xl border border-border/80 p-5 space-y-3.5">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-editorial text-sm font-semibold text-foreground">Recent Screenings</h3>
-                  {recentSessions.length > 0 && (
-                    <span className="text-[10px] font-mono text-foreground-secondary">
-                      {recentSessions.length} recorded
-                    </span>
-                  )}
-                </div>
-
-                {recentSessions.length > 0 ? (
-                  <div className="space-y-2">
-                    {recentSessions.slice(0, 3).map((s) => (
-                      <div
-                        key={s.id}
-                        onClick={() => navigate(s.ended ? `/sessions` : `/session/${s.id}`)}
-                        className="p-3 rounded-xl bg-surface border border-border hover:border-primary/50 transition-colors cursor-pointer flex items-center justify-between"
-                      >
-                        <div className="flex items-center gap-3 min-w-0 pr-3">
-                          {s.participants && s.participants.length > 0 && (
-                            <div className="flex -space-x-1.5 shrink-0">
-                              {s.participants.slice(0, 2).map((p, i) => (
-                                <AvatarPlaceholder key={i} initials={p.initials} />
-                              ))}
-                            </div>
-                          )}
-                          <div className="min-w-0">
-                            <p className="font-editorial text-xs font-semibold text-foreground truncate">{s.name}</p>
-                            <div className="flex items-center gap-2 mt-1 text-[10px] text-foreground-secondary">
-                              <span>{s.date}</span>
-                              <span>·</span>
-                              <span className="text-primary font-medium">{s.matches} Consensus Matches</span>
-                            </div>
+              {recentSessions.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  {recentSessions.slice(0, 3).map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => navigate(s.ended ? `/sessions` : `/session/${s.id}`)}
+                      className="w-full text-left p-4 rounded-2xl bg-surface border border-border hover:border-primary/50 hover:shadow-sm active:scale-[0.99] transition-all cursor-pointer flex items-center justify-between group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 pr-3">
+                        {s.participants && s.participants.length > 0 && (
+                          <div className="flex -space-x-1.5 shrink-0">
+                            {s.participants.slice(0, 2).map((p, i) => (
+                              <AvatarPlaceholder key={i} initials={p.initials} />
+                            ))}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="font-editorial text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">{s.name}</p>
+                          <div className="flex items-center gap-2 mt-1 text-xs text-foreground-secondary">
+                            <span>{s.date}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-primary font-medium">
+                              {s.matches} {s.matches === 1 ? "Match" : "Matches"}
+                            </span>
                           </div>
                         </div>
-                        <span className="material-symbols-outlined text-foreground-secondary text-sm">
-                          {s.ended ? "check_circle" : "arrow_forward"}
-                        </span>
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="py-6 text-center text-xs text-foreground-secondary">
-                    No active screenings yet. Launch your first deck above.
-                  </div>
-                )}
-              </div>
-
-            </div>
-          </div>
+                      <span aria-hidden="true" className="material-symbols-outlined text-foreground-secondary text-sm shrink-0 group-hover:translate-x-0.5 transition-transform">
+                        {s.ended ? "check_circle" : "arrow_forward"}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-border bg-surface p-6 text-center text-sm text-foreground-secondary">
+                  No rooms yet. Start one above!
+                </div>
+              )}
             </section>
           </motion.div>
 
-          {/* ══════════════════════════════════════════════════════
-              SECTION F — CLOSING NOTES
-          ══════════════════════════════════════════════════════ */}
+          {/* Footer */}
           <motion.div variants={isReduced ? undefined : homeSectionItem}>
             <footer className="pt-8 border-t border-border/60 text-center space-y-3">
-              <p className="font-editorial text-xl sm:text-2xl text-foreground font-medium italic">
-                "That's enough browsing. Time for a film."
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs text-foreground-secondary pt-2">
-                <button type="button" onClick={() => navigate("/discover?view=catalogue")} className="hover:text-foreground transition-colors">
-                  Catalogue
+              <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 text-xs sm:text-sm text-foreground-secondary">
+                <button
+                  type="button"
+                  onClick={() => navigate("/discover?view=catalogue")}
+                  className="min-h-11 sm:min-h-9 inline-flex items-center px-2 rounded-md hover:text-foreground transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  Browse Movies
                 </button>
-                <span>·</span>
-                <button type="button" onClick={() => navigate("/watchlist")} className="hover:text-foreground transition-colors">
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => navigate("/watchlist")}
+                  className="min-h-11 sm:min-h-9 inline-flex items-center px-2 rounded-md hover:text-foreground transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
                   Watchlist
                 </button>
-                <span>·</span>
-                <button type="button" onClick={() => navigate("/sessions")} className="hover:text-foreground transition-colors">
-                  Screening Archives
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => navigate("/sessions")}
+                  className="min-h-11 sm:min-h-9 inline-flex items-center px-2 rounded-md hover:text-foreground transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  Rooms
                 </button>
-                <span>·</span>
-                <button type="button" onClick={() => navigate("/profile")} className="hover:text-foreground transition-colors">
-                  Salon Preferences
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => navigate("/profile")}
+                  className="min-h-11 sm:min-h-9 inline-flex items-center px-2 rounded-md hover:text-foreground transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  Profile
                 </button>
-                <span>·</span>
-                <button type="button" onClick={handleLogout} className="text-error/80 hover:text-error transition-colors">
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="min-h-11 sm:min-h-9 inline-flex items-center px-2 rounded-md text-error/80 hover:text-error transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
                   Sign Out
                 </button>
               </div>
-              <p className="text-[10px] text-foreground-secondary/50 font-mono pt-2">
-                Flick Independent Cinema Club · Curated Celluloid & Collaborative Discovery
-              </p>
             </footer>
           </motion.div>
         </motion.div>
@@ -1291,15 +1076,25 @@ export default function HomePage() {
       {/* ── Activation Steps Modal ── */}
       {showActivationModal && (
         <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-black/80 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => setShowActivationModal(false)}
         >
           <div
+            ref={activationDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={isGuestAccount ? "Activate Your Flick Account" : "Activate Full Privileges"}
+            tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-lg bg-surface border border-border rounded-3xl p-6 sm:p-8 flex flex-col gap-6 shadow-2xl text-foreground max-h-[90vh] overflow-y-auto"
+            style={activationSwipe.dragOffsetY > 0 ? { transform: `translateY(${activationSwipe.dragOffsetY}px)` } : undefined}
+            className="relative w-full max-w-lg bg-surface border border-border rounded-t-3xl sm:rounded-3xl p-6 sm:p-8 flex flex-col gap-6 shadow-2xl text-foreground max-h-[90vh] overflow-y-auto"
           >
+            <div
+              {...activationSwipe.handleProps}
+              className="sm:hidden flex justify-center -mt-3 py-1.5 -mx-6 px-6 touch-none cursor-grab active:cursor-grabbing"
+            >
+              <div className="w-10 h-1 rounded-full bg-border" aria-hidden="true" />
+            </div>
             {/* Close button */}
             <button
               type="button"
@@ -1318,9 +1113,9 @@ export default function HomePage() {
                 </span>
               </div>
               <div>
-                <span className="text-xs font-mono uppercase tracking-widest text-primary font-semibold">
-                  {isGuestAccount ? "Guest Session Activation" : "Email Verification Steps"}
-                </span>
+                <p className="text-xs text-primary font-semibold">
+                  {isGuestAccount ? "Guest Account Setup" : "Email Verification"}
+                </p>
                 <h2 className="font-editorial text-2xl font-bold text-foreground mt-0.5">
                   {isGuestAccount ? "Activate Your Flick Account" : "Activate Full Privileges"}
                 </h2>
@@ -1337,10 +1132,10 @@ export default function HomePage() {
                 {/* Step 1 */}
                 <div className="p-4 rounded-2xl bg-surface-secondary/60 border border-border/70 space-y-2.5">
                   <div className="flex items-center gap-2.5">
-                    <span className="size-6 rounded-full bg-primary text-surface text-xs font-bold flex items-center justify-center">1</span>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">Save Your Master Recovery Code</h3>
+                    <span className="size-6 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">1</span>
+                    <h3 className="text-sm font-semibold text-foreground">Save Your Recovery Key</h3>
                   </div>
-                  <p className="text-[11px] text-foreground-secondary leading-relaxed pl-8.5">
+                  <p className="text-xs text-foreground-secondary leading-relaxed pl-8.5">
                     This 16-character code is currently the only key to this session. Store it safely before clearing your browser cookies.
                   </p>
                   {/* Recovery Code Display */}
@@ -1367,7 +1162,7 @@ export default function HomePage() {
                       }}
                       confirmedClassName="border-primary/50 bg-primary/10 text-primary"
                       errorClassName="border-error/60 bg-error/10 text-error"
-                      className="min-h-11 sm:min-h-9 px-2.5 rounded-lg bg-surface-secondary hover:bg-primary hover:text-surface border border-border text-[11px] font-semibold flex items-center gap-1 transition-colors shrink-0 cursor-pointer"
+                      className="min-h-11 sm:min-h-9 px-2.5 rounded-lg bg-surface-secondary hover:bg-primary hover:text-primary-foreground border border-border text-xs font-semibold flex items-center gap-1 transition-colors shrink-0 cursor-pointer"
                     >
                       <IconTransition iconKey={activationCopy.status} sizeClassName="size-3.5">
                         <span className="material-symbols-outlined text-[14px]">
@@ -1388,7 +1183,7 @@ export default function HomePage() {
                     </ActionButton>
                   </div>
                   {activationCopy.errorMessage && (
-                    <p role="alert" className="ml-8.5 text-[11px] font-medium text-error">
+                    <p role="alert" className="ml-8.5 text-xs font-medium text-error">
                       {activationCopy.errorMessage}
                     </p>
                   )}
@@ -1397,10 +1192,10 @@ export default function HomePage() {
                 {/* Step 2 */}
                 <div className="p-4 rounded-2xl bg-surface-secondary/60 border border-border/70 space-y-2">
                   <div className="flex items-center gap-2.5">
-                    <span className="size-6 rounded-full bg-primary text-surface text-xs font-bold flex items-center justify-center">2</span>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">Add Your Email & Password</h3>
+                    <span className="size-6 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">2</span>
+                    <h3 className="text-sm font-semibold text-foreground">Add Your Email & Password</h3>
                   </div>
-                  <p className="text-[11px] text-foreground-secondary leading-relaxed pl-8.5">
+                  <p className="text-xs text-foreground-secondary leading-relaxed pl-8.5">
                     Link your email and choose a password. All your existing movie swipes, watchlist entries, and taste signals will be 100% preserved.
                   </p>
                 </div>
@@ -1408,10 +1203,10 @@ export default function HomePage() {
                 {/* Step 3 */}
                 <div className="p-4 rounded-2xl bg-surface-secondary/60 border border-border/70 space-y-2">
                   <div className="flex items-center gap-2.5">
-                    <span className="size-6 rounded-full bg-primary text-surface text-xs font-bold flex items-center justify-center">3</span>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">Sign In from Any Device</h3>
+                    <span className="size-6 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">3</span>
+                    <h3 className="text-sm font-semibold text-foreground">Sign In from Any Device</h3>
                   </div>
-                  <p className="text-[11px] text-foreground-secondary leading-relaxed pl-8.5">
+                  <p className="text-xs text-foreground-secondary leading-relaxed pl-8.5">
                     Once activated, log into Flick on your phone, tablet, or smart TV with your email anytime.
                   </p>
                 </div>
@@ -1424,7 +1219,7 @@ export default function HomePage() {
                       setShowActivationModal(false);
                       navigate("/convert");
                     }}
-                    className="flex-1 h-11 rounded-xl bg-primary hover:bg-primary-hover text-surface text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs transition-colors"
+                    className="flex-1 h-11 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold flex items-center justify-center gap-2 shadow-xs transition-all active:scale-[0.98] cursor-pointer"
                   >
                     <span>Activate Account Now</span>
                     <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
@@ -1435,7 +1230,7 @@ export default function HomePage() {
                       setShowActivationModal(false);
                       navigate("/account-settings");
                     }}
-                    className="h-11 px-4 rounded-xl border border-border text-foreground hover:bg-surface-secondary text-xs font-semibold transition-colors"
+                    className="h-11 px-4 rounded-full border border-border text-foreground hover:bg-surface-secondary text-sm font-medium transition-colors cursor-pointer"
                   >
                     View in Settings
                   </button>
@@ -1446,30 +1241,30 @@ export default function HomePage() {
                 {/* Email Verification Steps */}
                 <div className="p-4 rounded-2xl bg-surface-secondary/60 border border-border/70 space-y-2">
                   <div className="flex items-center gap-2.5">
-                    <span className="size-6 rounded-full bg-primary text-surface text-xs font-bold flex items-center justify-center">1</span>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">Check Your Email Inbox</h3>
+                    <span className="size-6 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">1</span>
+                    <h3 className="text-sm font-semibold text-foreground">Check Your Email Inbox</h3>
                   </div>
-                  <p className="text-[11px] text-foreground-secondary leading-relaxed pl-8.5">
+                  <p className="text-xs text-foreground-secondary leading-relaxed pl-8.5">
                     We sent a verification link to <strong className="text-foreground">{profileUser?.email}</strong>.
                   </p>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-surface-secondary/60 border border-border/70 space-y-2">
                   <div className="flex items-center gap-2.5">
-                    <span className="size-6 rounded-full bg-primary text-surface text-xs font-bold flex items-center justify-center">2</span>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">Click the Verification Link</h3>
+                    <span className="size-6 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">2</span>
+                    <h3 className="text-sm font-semibold text-foreground">Click the Verification Link</h3>
                   </div>
-                  <p className="text-[11px] text-foreground-secondary leading-relaxed pl-8.5">
+                  <p className="text-xs text-foreground-secondary leading-relaxed pl-8.5">
                     Tap the button in the email to instantly confirm your email and activate your account.
                   </p>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-surface-secondary/60 border border-border/70 space-y-2">
                   <div className="flex items-center gap-2.5">
-                    <span className="size-6 rounded-full bg-primary text-surface text-xs font-bold flex items-center justify-center">3</span>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">Didn't Receive the Email?</h3>
+                    <span className="size-6 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">3</span>
+                    <h3 className="text-sm font-semibold text-foreground">Didn't Receive the Email?</h3>
                   </div>
-                  <p className="text-[11px] text-foreground-secondary leading-relaxed pl-8.5">
+                  <p className="text-xs text-foreground-secondary leading-relaxed pl-8.5">
                     Check your spam/promotions folder or click the button below to send a new verification link.
                   </p>
                 </div>
@@ -1493,7 +1288,7 @@ export default function HomePage() {
                       finally { setResendingVerification(false); }
                     }}
                     disabled={resendingVerification}
-                    className="flex-1 h-11 rounded-xl bg-primary hover:bg-primary-hover text-surface text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs transition-colors disabled:opacity-50"
+                    className="flex-1 h-11 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold flex items-center justify-center gap-2 shadow-xs transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer"
                   >
                     <span>{resendingVerification ? "Sending…" : "Resend Verification Email"}</span>
                   </button>
@@ -1503,7 +1298,7 @@ export default function HomePage() {
                       setShowActivationModal(false);
                       navigate("/verify-email");
                     }}
-                    className="h-11 px-4 rounded-xl border border-border text-foreground hover:bg-surface-secondary text-xs font-semibold transition-colors"
+                    className="h-11 px-4 rounded-full border border-border text-foreground hover:bg-surface-secondary text-sm font-medium transition-colors cursor-pointer"
                   >
                     Verify Page
                   </button>

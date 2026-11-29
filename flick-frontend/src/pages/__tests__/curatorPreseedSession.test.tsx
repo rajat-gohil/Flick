@@ -72,15 +72,15 @@ describe("Curator Selection Pre-seeded Session Creation", () => {
       expect(screen.getByText("PLV42X")).not.toBeNull();
     });
 
-    expect(screen.getByText(/Curator's Spotlight Active/i)).not.toBeNull();
+    expect(screen.getByText(/is queued first in your room/i)).not.toBeNull();
     expect(screen.getByText(/Past Lives/i)).not.toBeNull();
-    expect(screen.getByText("Screening Ready")).not.toBeNull();
-    expect(screen.getByText(/Enter Screening Deck/i)).not.toBeNull();
+    expect(screen.getByText("Room Ready")).not.toBeNull();
+    expect(screen.getByText(/Start Swiping/i)).not.toBeNull();
 
     // Verify it did NOT show manual questionnaire steps
     expect(screen.queryByText(/Step 1 of 3/i)).toBeNull();
     expect(screen.queryByText(/Step 2 of 3/i)).toBeNull();
-    expect(screen.queryByText(/What cinema tradition\?/i)).toBeNull();
+    expect(screen.queryByText(/What kind of movies\?/i)).toBeNull();
 
     expect(apiRequestSpy).toHaveBeenCalledWith("/api/sessions/create/", expect.anything());
     expect(apiRequestSpy).toHaveBeenCalledWith("/api/sessions/genre/", expect.anything());

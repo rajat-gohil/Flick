@@ -4,6 +4,11 @@ import { motion, AnimatePresence } from "framer-motion";
 import { apiRequest } from "../lib/api";
 import { trackEvent } from "../lib/analytics";
 import {
+  buildInviteShareUrl,
+  createOpaqueInviteId,
+  registerAndTrackInviteShare,
+} from "../lib/attribution";
+import {
   DURATION,
   EASING,
   MASK_REVEAL,
@@ -179,7 +184,14 @@ export default function CreateSessionPage() {
     prioritizedMovieIds?: number[];
     preseedMovie?: PreseedMovie;
     preseedMovies?: PreseedMovie[];
+    watchlistSource?: {
+      count: number;
+      unavailableCount?: number;
+      under100Only?: boolean;
+    };
   } | null;
+
+  const watchlistSource = locationState?.watchlistSource;
 
   const rawPreseed = useMemo(() => {
     if (locationState?.preseedMovies && locationState.preseedMovies.length > 0) {
@@ -209,6 +221,7 @@ export default function CreateSessionPage() {
   const [selectedProviders, setSelectedProviders] = useState<string[]>([]);
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [sessionCode, setSessionCode] = useState<string | null>(null);
+  const [roomRef, setRoomRef] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const shouldReduceMotion = usePrefersReducedMotion();
@@ -222,6 +235,7 @@ export default function CreateSessionPage() {
   const [preseededTitles] = useState<string[]>(() =>
     rawPreseed.map((m) => m.title).filter(Boolean) as string[]
   );
+  const [unavailablePrioritizedCount, setUnavailablePrioritizedCount] = useState(0);
   const autoCreatedRef = useRef(false);
   const isCreatingRef = useRef(false);
 
@@ -324,6 +338,7 @@ export default function CreateSessionPage() {
         setSelectedGenreIds(effectiveGenreIds);
         setSessionId(sessionData.id);
         setSessionCode(sessionData.code);
+        setRoomRef(sessionData.room_ref || null);
         setStep("created");
 
         trackEvent("session_created_from_curator", {
@@ -331,11 +346,11 @@ export default function CreateSessionPage() {
           languages: effectiveLangs,
           genres_count: effectiveGenreIds.length,
           preseeded_movies_count: pids.length,
-          session_id: sessionData.id,
+          ...(sessionData.room_ref ? { room_ref: sessionData.room_ref } : {}),
         });
       } catch (err) {
         console.error("[CreateSessionPage] Auto-init failed, falling back to manual:", err);
-        setError("Unable to auto-create session. Please choose your preferences manually.");
+        setError("Couldn't auto-create this room. Pick your preferences below.");
       } finally {
         setAutoCreating(false);
       }
@@ -363,7 +378,7 @@ export default function CreateSessionPage() {
         body: JSON.stringify({}),
       });
 
-      await apiRequest("/api/sessions/genre/", {
+      const genreRes = await apiRequest("/api/sessions/genre/", {
         method: "POST",
         body: JSON.stringify({
           genre_ids: selectedGenreIds,
@@ -378,8 +393,15 @@ export default function CreateSessionPage() {
         }),
       });
 
+      setUnavailablePrioritizedCount(
+        typeof genreRes?.unavailable_prioritized_count === "number"
+          ? genreRes.unavailable_prioritized_count
+          : 0
+      );
+
       setSessionId(sessionData.id);
       setSessionCode(sessionData.code);
+      setRoomRef(sessionData.room_ref || null);
       createAction.setConfirmed();
       setShareExpanded(false);
       setStep("created");
@@ -396,11 +418,82 @@ export default function CreateSessionPage() {
         streaming_providers: selectedProviderNames,
         streaming_provider_ids: selectedProviders.map((p) => Number(p)),
         streaming_providers_count: selectedProviders.length,
-        session_id: sessionData.id,
+        ...(sessionData.room_ref ? { room_ref: sessionData.room_ref } : {}),
       });
     } catch {
-      createAction.setError("Failed to create session. Please try again.");
-      setError("Failed to create session. Please try again.");
+      createAction.setError("Couldn't create room. Please try again.");
+      setError("Couldn't create room. Please try again.");
+    } finally {
+      isCreatingRef.current = false;
+      setIsLoading(false);
+    }
+  }
+
+  async function quickStartSession() {
+    if (isCreatingRef.current) return;
+    isCreatingRef.current = true;
+    setIsLoading(true);
+    setError("");
+    createAction.setPending();
+    try {
+      const defaultIndustry: Industry = "mixed";
+      const defaultLanguages = ["en", "hi"];
+      let quickGenreIds = [7, 4, 1]; // Drama, Comedy, Action canonical fallbacks
+      try {
+        const gRes = await apiRequest(`/api/genres/?industry=${defaultIndustry}`);
+        if (Array.isArray(gRes?.genres) && gRes.genres.length > 0) {
+          const preferredNames = new Set(["drama", "comedy", "action", "thriller", "romance"]);
+          const matchedIds = (gRes.genres as Genre[])
+            .filter((g) => preferredNames.has(g.name.toLowerCase()))
+            .slice(0, 3)
+            .map((g) => g.id);
+          quickGenreIds =
+            matchedIds.length > 0
+              ? matchedIds
+              : (gRes.genres as Genre[]).slice(0, 3).map((g) => g.id);
+        }
+      } catch {
+        // Fallback to default canonical IDs above
+      }
+
+      const sessionData = await apiRequest("/api/sessions/create/", {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+
+      await apiRequest("/api/sessions/genre/", {
+        method: "POST",
+        body: JSON.stringify({
+          genre_ids: quickGenreIds,
+          genre_id: quickGenreIds[0],
+          session_id: sessionData.id,
+          industry: defaultIndustry,
+          languages: defaultLanguages,
+          streaming_provider_ids: [],
+        }),
+      });
+
+      setIndustry(defaultIndustry);
+      setSelectedLanguages(defaultLanguages);
+      setSelectedGenreIds(quickGenreIds);
+      setSessionId(sessionData.id);
+      setSessionCode(sessionData.code);
+      setRoomRef(sessionData.room_ref || null);
+      createAction.setConfirmed();
+      setShareExpanded(false);
+      setStep("created");
+
+      trackEvent("session_created", {
+        industry: defaultIndustry,
+        genres_count: quickGenreIds.length,
+        languages: defaultLanguages,
+        languages_count: defaultLanguages.length,
+        quick_start: true,
+        ...(sessionData.room_ref ? { room_ref: sessionData.room_ref } : {}),
+      });
+    } catch {
+      createAction.setError("Couldn't start room. Please try again.");
+      setError("Couldn't start room. Please try again.");
     } finally {
       isCreatingRef.current = false;
       setIsLoading(false);
@@ -455,7 +548,11 @@ export default function CreateSessionPage() {
       }
       await navigator.clipboard.writeText(sessionCode);
       codeCopy.setConfirmed();
-      trackEvent("invite_code_copied", { session_id: sessionId });
+      registerAndTrackInviteShare({
+        sessionId,
+        roomRef,
+        channel: "copy_code",
+      });
     } catch {
       codeCopy.setError("Couldn't copy code automatically — select the code to copy.");
     }
@@ -463,14 +560,21 @@ export default function CreateSessionPage() {
 
   const handleCopyLink = async () => {
     if (!inviteLink) return;
+    const inviteId = createOpaqueInviteId();
+    const trackedUrl = buildInviteShareUrl(inviteLink, inviteId, "copy_link");
     linkCopy.setPending();
     try {
       if (!navigator.clipboard?.writeText) {
         throw new Error("Clipboard unavailable");
       }
-      await navigator.clipboard.writeText(inviteLink);
+      await navigator.clipboard.writeText(trackedUrl);
       linkCopy.setConfirmed();
-      trackEvent("invite_link_copied", { session_id: sessionId });
+      registerAndTrackInviteShare({
+        sessionId,
+        roomRef,
+        channel: "copy_link",
+        inviteId,
+      });
     } catch {
       linkCopy.setError("Couldn't copy invite link — select the link field to copy.");
     }
@@ -478,15 +582,22 @@ export default function CreateSessionPage() {
 
   const handleShare = async () => {
     if (!sessionCode) return;
-    const shareData = {
-      title: "Join my film discovery session on Flick",
-      text: `Join my film session with code ${sessionCode}!`,
-      url: inviteLink,
-    };
     if (navigator.share) {
+      const inviteId = createOpaqueInviteId();
+      const trackedUrl = buildInviteShareUrl(inviteLink, inviteId, "web_share");
+      const shareData = {
+        title: "Join my movie room on Flick",
+        text: `Join my Flick room with code ${sessionCode}!`,
+        url: trackedUrl,
+      };
       try {
         await navigator.share(shareData);
-        trackEvent("invite_link_copied", { session_id: sessionId, method: "web_share" });
+        registerAndTrackInviteShare({
+          sessionId,
+          roomRef,
+          channel: "web_share",
+          inviteId,
+        });
       } catch {
         handleCopyLink();
       }
@@ -499,10 +610,10 @@ export default function CreateSessionPage() {
     step === "industry" ? 33 : step === "language" ? 66 : 100;
 
   const STEP_TITLES: Record<typeof step, string> = {
-    industry: "Industry Curation",
-    language: "Language Distribution",
-    genre: "Genre Selection",
-    created: "Session Ready",
+    industry: "Choose Industry",
+    language: "Choose Languages",
+    genre: "Choose Genres",
+    created: "Room Created",
   };
 
   /* ============================
@@ -515,7 +626,7 @@ export default function CreateSessionPage() {
       {/* ── GLOBAL CINEMA HEADER ── */}
       <CinemaHeader
         current="sessions"
-        title={autoCreating ? "Screening Setup" : STEP_TITLES[step]}
+        title={autoCreating ? "Setting Up Room" : STEP_TITLES[step]}
         onBack={step === "created" ? () => navigate("/home") : step !== "industry" ? handleBack : () => navigate("/home")}
         rightAction={
           (!autoCreating && (step === "genre" || step === "language")) ? (
@@ -529,7 +640,7 @@ export default function CreateSessionPage() {
         }
       />
 
-      <div className="w-full max-w-xl mx-auto flex-1 flex flex-col px-4 sm:px-6 py-4 pb-44 md:pb-28">
+      <div className="w-full max-w-xl mx-auto flex-1 flex flex-col px-4 sm:px-6 py-4 pb-48 md:pb-28">
 
         {/* ── AUTO-CREATING ATMOSPHERIC LOADER ── */}
         {autoCreating && (
@@ -538,11 +649,11 @@ export default function CreateSessionPage() {
               <span className="material-symbols-outlined text-[36px] animate-pulse">theaters</span>
               <div className="absolute inset-0 rounded-full border border-primary/40 animate-ping" style={{ animationDuration: "2.4s" }} />
             </div>
-            <span className="text-[10px] font-semibold uppercase tracking-widest text-primary mb-1 block">
-              Screening Room Initializing
+            <span className="text-xs font-semibold text-primary mb-1 block">
+              Setting up your room
             </span>
             <h2 className="font-editorial text-2xl sm:text-3xl font-semibold tracking-tight text-foreground mb-2">
-              Curating Screening Deck
+              Picking your movies
             </h2>
             <p className="text-xs text-foreground-secondary max-w-sm mx-auto leading-relaxed">
               Prioritizing {preseededTitles.map((t, idx) => (
@@ -562,16 +673,16 @@ export default function CreateSessionPage() {
                 {STEP_TITLES[step]}
               </h2>
               <p className="text-xs text-foreground-secondary mt-0.5">
-                {step === "industry" && "Step 1 of 3 · Choose your cinema catalogue scope"}
+                {step === "industry" && "Step 1 of 3 · Pick the kind of movies you want"}
                 {step === "language" && "Step 2 of 3 · Select preferred streaming languages"}
-                {step === "genre" && "Step 3 of 3 · Choose genres for matching"}
-                {step === "created" && "Session is configured and awaiting participants"}
+                {step === "genre" && "Step 3 of 3 · Pick genres to match"}
+                {step === "created" && "Share the code below so your friend can join"}
               </p>
             </div>
             {(step === "genre" || step === "language") && (
               <button
                 onClick={handleClear}
-                className="text-primary hover:text-primary-hover text-xs font-semibold uppercase tracking-wider transition-colors px-3 py-1.5 rounded-lg border border-primary/30 hover:bg-primary/10"
+                className="text-primary hover:text-primary-hover text-xs font-semibold transition-colors px-3 py-1.5 rounded-lg border border-primary/30 hover:bg-primary/10 cursor-pointer"
               >
                 Clear All
               </button>
@@ -580,9 +691,23 @@ export default function CreateSessionPage() {
         )}
 
         {!autoCreating && prioritizedMovieIds && prioritizedMovieIds.length > 0 && step !== "created" && (
-          <div className="mb-4 px-3 py-2 rounded-xl border border-primary/30 bg-primary/10 flex items-center gap-2 text-xs text-primary font-mono tracking-wide">
-            <span className="material-symbols-outlined text-[16px]">theaters</span>
-            <span>Double Feature Active · Selected films prioritized in screening deck</span>
+          <div className="mb-4 px-3.5 py-2.5 rounded-xl border border-primary/30 bg-primary/10 flex items-start gap-2.5 text-xs text-primary font-medium leading-relaxed">
+            <span aria-hidden="true" className="material-symbols-outlined text-[16px] shrink-0 mt-0.5">
+              {watchlistSource ? "bookmark" : "theaters"}
+            </span>
+            <span>
+              {watchlistSource ? (
+                <>
+                  Watchlist Room: prioritizing {watchlistSource.count} unwatched movie
+                  {watchlistSource.count === 1 ? "" : "s"} first. Titles outside your chosen industry, languages, or genres—or unavailable for matching—will be skipped automatically.
+                  {watchlistSource.unavailableCount && watchlistSource.unavailableCount > 0
+                    ? ` (${watchlistSource.unavailableCount} unavailable saved title${watchlistSource.unavailableCount === 1 ? "" : "s"} already excluded.)`
+                    : ""}
+                </>
+              ) : (
+                "Double Feature: selected movies will appear first in your room"
+              )}
+            </span>
           </div>
         )}
 
@@ -616,15 +741,42 @@ export default function CreateSessionPage() {
       ══════════════════════════════════ */}
       {!autoCreating && step === "industry" && (
         <main className="flex-1 overflow-y-auto pb-28 md:pb-10">
-          <div className="pt-2 pb-5 text-center">
+          {/* Quick Start Option (Sensible Defaults) */}
+          <div className="mb-5 rounded-2xl border border-primary/35 bg-primary/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-sm sm:text-base font-semibold text-foreground">
+                Quick Start
+              </p>
+              <p className="text-xs sm:text-sm text-foreground-secondary mt-0.5">
+                Start immediately with English &amp; Hindi popular genres, or customize below.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={quickStartSession}
+              disabled={isLoading}
+              className="min-h-11 px-5 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold transition-colors disabled:opacity-60 shrink-0 cursor-pointer flex items-center justify-center gap-2 shadow-xs"
+            >
+              {isLoading ? (
+                <span className="size-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <>
+                  <span aria-hidden="true" className="material-symbols-outlined text-[18px]">bolt</span>
+                  <span>Quick Start</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          <div className="pt-1 pb-5 text-center">
             <div className="size-14 sm:size-16 rounded-2xl bg-surface-secondary border border-border flex items-center justify-center mx-auto mb-3.5 shadow-xs">
               <span className="material-symbols-outlined text-primary text-[28px] sm:text-[32px]">theaters</span>
             </div>
-            <h1 className="font-editorial text-2xl sm:text-3xl font-normal leading-tight mb-1 text-foreground">
-              What cinema tradition?
+            <h1 className="font-editorial text-2xl sm:text-3xl font-normal leading-tight mb-1.5 text-foreground">
+              What kind of movies?
             </h1>
-            <p className="text-foreground-secondary text-xs sm:text-sm">
-              Select the catalogue scope for this matching session
+            <p className="text-foreground-secondary text-sm">
+              Or set your preferences step by step
             </p>
           </div>
 
@@ -637,7 +789,7 @@ export default function CreateSessionPage() {
                   onClick={() => { setIndustry(opt.value); setError(""); }}
                   className={`w-full flex items-center gap-4 p-4 rounded-xl border text-left transition-all ${
                     isSelected
-                      ? "border-primary bg-primary/10 shadow-xs"
+                      ? "border-primary bg-primary/10 ring-2 ring-primary/20 shadow-xs"
                       : "border-border bg-surface hover:border-primary/50"
                   }`}
                 >
@@ -753,10 +905,10 @@ export default function CreateSessionPage() {
         <div className="flex-1 overflow-y-auto pb-28 md:pb-10">
           <div className="pt-2 pb-2">
             <h1 className="font-editorial text-2xl sm:text-3xl font-normal leading-tight text-foreground mb-1">
-              Select Film Genres
+              Select Movie Genres
             </h1>
             <p className="text-foreground-secondary text-xs sm:text-sm">
-              Choose one or more — movies matching any category will appear in the deck
+              Choose one or more — matching movies will appear in your room
             </p>
           </div>
 
@@ -868,11 +1020,25 @@ export default function CreateSessionPage() {
             <div className="size-16 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center mx-auto mb-3 text-primary">
               <span className="material-symbols-outlined text-[36px]">theaters</span>
             </div>
-            <h1 className="font-editorial text-3xl font-normal text-foreground">Screening Ready</h1>
+            <h1 className="font-editorial text-3xl font-normal text-foreground">Room Ready</h1>
             <p className="text-xs text-foreground-secondary mt-1">
-              Invite your partner using the code below
+              Invite your friend using the code below
             </p>
           </div>
+
+          {/* Watchlist Prioritization Callout Banner */}
+          {preseededTitles.length === 0 && watchlistSource && (
+            <div className="mb-5 p-3.5 rounded-xl bg-primary/10 border border-primary/25 flex items-start justify-center gap-2.5 text-xs text-primary text-center shadow-2xs leading-relaxed">
+              <span className="material-symbols-outlined text-[18px] text-primary shrink-0 mt-0.5">bookmark</span>
+              <span>
+                Up to {Math.max(0, watchlistSource.count - unavailablePrioritizedCount)} Watchlist movie
+                {watchlistSource.count - unavailablePrioritizedCount === 1 ? "" : "s"} queued first for this room
+                {unavailablePrioritizedCount > 0 || (watchlistSource.unavailableCount ?? 0) > 0
+                  ? ` (${unavailablePrioritizedCount + (watchlistSource.unavailableCount ?? 0)} unavailable title${unavailablePrioritizedCount + (watchlistSource.unavailableCount ?? 0) === 1 ? "" : "s"} skipped).`
+                  : " (any titles outside your chosen filters will be skipped automatically)."}
+              </span>
+            </div>
+          )}
 
           {/* Pre-seeded Title Callout Banner */}
           {preseededTitles.length > 0 && (
@@ -880,8 +1046,8 @@ export default function CreateSessionPage() {
               <span className="material-symbols-outlined text-[18px] text-primary shrink-0">verified</span>
               <span>
                 {preseededTitles.length === 1
-                  ? `Curator's Spotlight Active · "${preseededTitles[0]}" is prioritized as Card #1 in your screening deck.`
-                  : `Double Feature Active · "${preseededTitles[0]}" & "${preseededTitles[1]}" are prioritized as Cards #1 & #2 in your screening deck.`}
+                  ? `"${preseededTitles[0]}" is queued first in your room.`
+                  : `"${preseededTitles[0]}" & "${preseededTitles[1]}" are queued first in your room.`}
               </span>
             </div>
           )}
@@ -900,16 +1066,26 @@ export default function CreateSessionPage() {
             >
             <div className="h-1 w-full bg-primary/40 absolute top-0 left-0" />
 
-            <p className="text-xs font-semibold text-foreground-secondary uppercase tracking-widest mb-3">
-              Session Code
+            <p className="text-xs font-semibold text-foreground-secondary mb-3">
+              Room Code
             </p>
 
             <button
               onClick={handleCopyCode}
               title="Click to copy code"
-              className="text-4xl sm:text-5xl font-mono font-black tracking-[0.2em] text-foreground mb-4 bg-surface-secondary py-3 px-6 rounded-xl border border-border hover:border-primary/50 transition-colors"
+              className={`relative text-4xl sm:text-5xl font-mono font-black tracking-[0.2em] text-foreground mb-4 py-3 px-6 rounded-xl border transition-all active:scale-[0.98] cursor-pointer ${
+                codeCopy.status === "confirmed"
+                  ? "bg-primary/10 border-primary/50"
+                  : "bg-surface-secondary border-border hover:border-primary/50"
+              }`}
             >
               {sessionCode}
+              {codeCopy.status === "confirmed" && (
+                <span className="ml-3 inline-flex items-center gap-1 align-middle text-xs font-sans font-semibold tracking-normal text-primary">
+                  <span aria-hidden="true" className="material-symbols-outlined text-[16px]">check</span>
+                  Copied
+                </span>
+              )}
             </button>
 
             <div className="grid grid-cols-2 gap-2.5 w-full mb-2.5">
@@ -973,10 +1149,18 @@ export default function CreateSessionPage() {
                       type="button"
                       onClick={() => {
                         if (!inviteLink) return;
+                        const inviteId = createOpaqueInviteId();
+                        const trackedUrl = buildInviteShareUrl(inviteLink, inviteId, "whatsapp");
                         const text = encodeURIComponent(
-                          `🎬 Join my movie night on Flick! Swipe together to match on what to watch in 3 minutes:\n${inviteLink}`
+                          `🎬 Join my movie night on Flick! Swipe together to match on what to watch in 3 minutes:\n${trackedUrl}`
                         );
                         window.open(`https://api.whatsapp.com/send?text=${text}`, "_blank", "noopener,noreferrer");
+                        registerAndTrackInviteShare({
+                          sessionId,
+                          roomRef,
+                          channel: "whatsapp",
+                          inviteId,
+                        });
                       }}
                       className="w-full min-h-11 h-11 bg-[#25D366]/15 hover:bg-[#25D366]/25 border border-[#25D366]/40 text-[#25D366] font-semibold text-xs rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs active:scale-[0.99]"
                     >
@@ -989,7 +1173,7 @@ export default function CreateSessionPage() {
                       className="w-full min-h-11 h-11 bg-surface-secondary hover:bg-surface border border-border text-foreground font-semibold text-xs rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.99]"
                     >
                       <span className="material-symbols-outlined text-[16px]">ios_share</span>
-                      <span>{typeof navigator !== "undefined" && typeof navigator.share === "function" ? "Share via Device" : "Copy Screening Link"}</span>
+                      <span>{typeof navigator !== "undefined" && typeof navigator.share === "function" ? "Share via Device" : "Copy Room Link"}</span>
                     </button>
                   </div>
                 </motion.div>
@@ -1000,12 +1184,12 @@ export default function CreateSessionPage() {
 
           {/* Invite link direct row */}
           <div className="mb-4">
-            <p className="text-xs text-foreground-secondary text-center mb-2">Or send direct screening link:</p>
+            <p className="text-xs text-foreground-secondary text-center mb-2">Or send direct room link:</p>
             <div className="flex items-center gap-2">
               <input
                 type="text"
                 readOnly
-                aria-label="Screening room invite link"
+                aria-label="Room invite link"
                 value={inviteLink}
                 className="flex-1 min-h-11 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-foreground-secondary font-mono focus-visible:outline-2 focus-visible:outline-focus"
               />
@@ -1052,7 +1236,7 @@ export default function CreateSessionPage() {
               }}
               className="min-h-11 inline-flex items-center justify-center px-3 text-xs text-foreground-secondary hover:text-foreground font-medium underline underline-offset-4 transition-colors cursor-pointer touch-manipulation"
             >
-              Adjust Screening Scope & Filters
+              Change Industry, Languages & Genres
             </button>
           </div>
 
@@ -1061,7 +1245,7 @@ export default function CreateSessionPage() {
             onClick={() => navigate(`/session/${sessionId}`)}
             className="w-full min-h-12 h-12 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-sm tracking-wide transition-colors flex items-center justify-center gap-2 shadow-xs touch-manipulation"
           >
-            <span>Enter Screening Deck</span>
+            <span>Start Swiping</span>
             <span className="material-symbols-outlined text-[18px]">play_arrow</span>
           </button>
         </main>
@@ -1073,7 +1257,7 @@ export default function CreateSessionPage() {
           FIXED BOTTOM BUTTON (Steps 1-3)
       ══════════════════════════════════ */}
       {!autoCreating && step !== "created" && (
-        <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-0 left-0 right-0 z-30 pointer-events-none">
+        <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] md:bottom-0 left-0 right-0 z-30 pointer-events-none">
           <div className="w-full max-w-xl mx-auto px-4 pb-4 pt-3 md:pb-6 bg-gradient-to-t from-background via-background/95 to-transparent pointer-events-auto">
             <motion.button
               type="button"
@@ -1118,13 +1302,13 @@ export default function CreateSessionPage() {
               {isLoading ? (
                 <span className="flex items-center gap-2">
                   <span className="size-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
-                  Preparing Deck…
+                  Setting up your room…
                 </span>
               ) : (
                 <span>
                   {step === "industry" && "Continue to Languages →"}
                   {step === "language" && (selectedLanguages.length > 0 ? `Continue to Genres · ${selectedLanguages.length} language${selectedLanguages.length > 1 ? "s" : ""} →` : "Select at least one language")}
-                  {step === "genre"    && (selectedGenreIds.length > 0 ? `Create Session · ${selectedGenreIds.length} genre${selectedGenreIds.length > 1 ? "s" : ""}` : "Create Session")}
+                  {step === "genre"    && (selectedGenreIds.length > 0 ? `Create Room · ${selectedGenreIds.length} genre${selectedGenreIds.length > 1 ? "s" : ""}` : "Create Room")}
                 </span>
               )}
             </motion.button>

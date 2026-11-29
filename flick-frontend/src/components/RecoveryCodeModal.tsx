@@ -138,8 +138,8 @@ export default function RecoveryCodeModal({
           </span>
           <p className="text-[11px] text-foreground-secondary leading-relaxed">
             {isReplacement
-              ? "This new code replaces your previous recovery code. Once acknowledged, the old code can no longer restore your journal."
-              : "Flick does not store your email or password. This 16-character code is the only way to restore your watchlist and history on another device."}
+              ? "This new code replaces your previous recovery code. Once acknowledged, the old code can no longer recover your account."
+              : "Flick does not store your email or password. This 16-character code is the only way to recover your Watchlist and rooms on another device."}
           </p>
         </div>
 
@@ -152,7 +152,7 @@ export default function RecoveryCodeModal({
             className="mt-0.5 size-4 rounded border-border text-primary focus:ring-primary cursor-pointer accent-primary"
           />
           <span className="text-xs text-foreground font-medium leading-snug">
-            I understand that without this code, I cannot restore my cinema journal if I switch devices.
+            I understand that without this code, I cannot recover my guest account if I switch devices.
           </span>
         </label>
 

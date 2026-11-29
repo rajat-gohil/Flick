@@ -54,7 +54,7 @@ export default function RegisterPage() {
           localStorage.setItem("username", loginData.username);
         }
         apiRequest("/api/auth/send-verification/", { method: "POST" }).catch(() => {});
-        navigate("/username", { state: { email }, replace: true });
+        navigate("/home", { replace: true });
       } else {
         setError("Account created! Please log in to continue.");
         setTimeout(() => navigate("/login", { state: { email } }), 1500);
@@ -78,11 +78,11 @@ export default function RegisterPage() {
 
         {/* Heading */}
         <div className="mt-2 mb-6 text-center">
-          <h1 className="font-editorial text-3xl font-normal leading-tight tracking-tight text-foreground pb-1">
+          <h1 className="font-editorial text-3xl font-normal leading-tight tracking-tight text-foreground pb-1.5">
             Create an Account
           </h1>
-          <p className="text-foreground-secondary text-xs sm:text-sm font-sans max-w-[280px] mx-auto">
-            Join Flick to start discovering curated cinema together.
+          <p className="text-foreground-secondary text-sm font-sans max-w-[300px] mx-auto">
+            Join Flick to save your Watchlist and pick movies together.
           </p>
         </div>
 
@@ -91,7 +91,7 @@ export default function RegisterPage() {
 
           {/* Display Name */}
           <label className="flex flex-col">
-            <span className="text-xs font-semibold uppercase tracking-wider text-foreground-secondary pb-1 ml-0.5">Your Name</span>
+            <span className="text-xs font-semibold text-foreground-secondary pb-1 ml-0.5">Your Name</span>
             <div className="relative flex items-center">
               <span className="material-symbols-outlined absolute left-3.5 text-foreground-secondary text-[18px]">badge</span>
               <input
@@ -107,7 +107,7 @@ export default function RegisterPage() {
 
           {/* Email */}
           <label className="flex flex-col">
-            <span className="text-xs font-semibold uppercase tracking-wider text-foreground-secondary pb-1 ml-0.5">Email</span>
+            <span className="text-xs font-semibold text-foreground-secondary pb-1 ml-0.5">Email</span>
             <div className="relative flex items-center">
               <span className="material-symbols-outlined absolute left-3.5 text-foreground-secondary text-[18px]">mail</span>
               <input
@@ -122,7 +122,7 @@ export default function RegisterPage() {
 
           {/* Password */}
           <label className="flex flex-col">
-            <span className="text-xs font-semibold uppercase tracking-wider text-foreground-secondary pb-1 ml-0.5">Password</span>
+            <span className="text-xs font-semibold text-foreground-secondary pb-1 ml-0.5">Password</span>
             <div className="relative flex w-full items-stretch">
               <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-secondary text-[18px]">lock</span>
               <input
@@ -168,7 +168,7 @@ export default function RegisterPage() {
 
           {/* Confirm password */}
           <label className="flex flex-col">
-            <span className="text-xs font-semibold uppercase tracking-wider text-foreground-secondary pb-1 ml-0.5">Confirm Password</span>
+            <span className="text-xs font-semibold text-foreground-secondary pb-1 ml-0.5">Confirm Password</span>
             <div className="relative flex w-full items-stretch">
               <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-secondary text-[18px]">lock_clock</span>
               <input
@@ -226,7 +226,7 @@ export default function RegisterPage() {
                       {checked && <span className="material-symbols-outlined text-[12px]">check</span>}
                     </div>
                   </div>
-                  <span className="text-foreground-secondary text-xs leading-tight flex-1">
+                  <span className="text-foreground-secondary text-sm leading-snug flex-1">
                     {label}{" "}
                     <a
                       href={href}
@@ -247,7 +247,7 @@ export default function RegisterPage() {
         {/* Error */}
         {error && (
           <div className="mt-3 p-3 bg-error/10 border border-error/20 rounded-xl">
-            <p className="text-xs text-error text-center font-medium">{error}</p>
+            <p className="text-sm text-error text-center font-medium">{error}</p>
           </div>
         )}
 
@@ -263,7 +263,7 @@ export default function RegisterPage() {
               : "Create Account"
             }
           </button>
-          <p className="text-center text-xs text-foreground-secondary">
+          <p className="text-center text-sm text-foreground-secondary">
             Already have an account?{" "}
             <button
               onClick={() => navigate("/login")}

@@ -1,3 +1,5 @@
+import { isAnalyticsOptedOut } from "./analyticsPrivacy";
+
 /**
  * Normalizes and returns the API base URL.
  * In development, defaults to "" (relative URL) so all requests route through
@@ -91,9 +93,9 @@ export function getWsUrl(sessionId: string | number): string {
 
 export class ApiError extends Error {
   status: number;
-  data: any;
+  data: unknown;
 
-  constructor(status: number, data: any, message?: string) {
+  constructor(status: number, data: unknown, message?: string) {
     const resolvedMessage =
       message ||
       ApiError.extractErrorMessage(data) ||
@@ -105,35 +107,36 @@ export class ApiError extends Error {
     Object.setPrototypeOf(this, ApiError.prototype);
   }
 
-  static extractErrorMessage(data: any): string | undefined {
+  static extractErrorMessage(data: unknown): string | undefined {
     if (!data) return undefined;
     if (typeof data === "string") return data;
-    if (typeof data.error === "string") return data.error;
-    if (typeof data.detail === "string") return data.detail;
-    if (typeof data.message === "string") return data.message;
-    if (Array.isArray(data.non_field_errors) && data.non_field_errors.length > 0) {
-      return String(data.non_field_errors[0]);
+    if (typeof data !== "object" || Array.isArray(data)) return undefined;
+    const record = data as Record<string, unknown>;
+    if (typeof record.error === "string") return record.error;
+    if (typeof record.detail === "string") return record.detail;
+    if (typeof record.message === "string") return record.message;
+    if (Array.isArray(record.non_field_errors) && record.non_field_errors.length > 0) {
+      return String(record.non_field_errors[0]);
     }
-    if (data.errors && typeof data.errors === "object") {
-      if (typeof data.errors.detail === "string") return data.errors.detail;
-      if (Array.isArray(data.errors.non_field_errors) && data.errors.non_field_errors.length > 0) {
-        return String(data.errors.non_field_errors[0]);
+    if (record.errors && typeof record.errors === "object" && !Array.isArray(record.errors)) {
+      const errors = record.errors as Record<string, unknown>;
+      if (typeof errors.detail === "string") return errors.detail;
+      if (Array.isArray(errors.non_field_errors) && errors.non_field_errors.length > 0) {
+        return String(errors.non_field_errors[0]);
       }
-      for (const key of Object.keys(data.errors)) {
-        const val = data.errors[key];
+      for (const key of Object.keys(errors)) {
+        const val = errors[key];
         if (Array.isArray(val) && val.length > 0 && typeof val[0] === "string") {
           return `${val[0]}`;
         }
         if (typeof val === "string") return val;
       }
     }
-    if (typeof data === "object") {
-      for (const key of Object.keys(data)) {
-        if (key === "status" || key === "code") continue;
-        const val = data[key];
-        if (Array.isArray(val) && val.length > 0 && typeof val[0] === "string") {
-          return `${val[0]}`;
-        }
+    for (const key of Object.keys(record)) {
+      if (key === "status" || key === "code") continue;
+      const val = record[key];
+      if (Array.isArray(val) && val.length > 0 && typeof val[0] === "string") {
+        return `${val[0]}`;
       }
     }
     return undefined;
@@ -182,10 +185,16 @@ function buildDeduplicationKey(
 ): string {
   const authContext = token ? `auth:${token}` : "anon";
   let customHeaderStr = "";
-  if (customHeaders && typeof customHeaders === "object" && !Array.isArray(customHeaders)) {
-    const keys = Object.keys(customHeaders).sort();
+  if (customHeaders instanceof Headers) {
+    const keys = Array.from(customHeaders.keys()).sort();
     if (keys.length > 0) {
-      customHeaderStr = "::" + keys.map((k) => `${k.toLowerCase()}=${(customHeaders as any)[k]}`).join("&");
+      customHeaderStr = "::" + keys.map((k) => `${k.toLowerCase()}=${customHeaders.get(k) ?? ""}`).join("&");
+    }
+  } else if (customHeaders && typeof customHeaders === "object" && !Array.isArray(customHeaders)) {
+    const headerRecord = customHeaders as Record<string, string>;
+    const keys = Object.keys(headerRecord).sort();
+    if (keys.length > 0) {
+      customHeaderStr = "::" + keys.map((k) => `${k.toLowerCase()}=${headerRecord[k]}`).join("&");
     }
   }
   return `${authContext}::GET::${fullUrl}${customHeaderStr}`;
@@ -199,9 +208,11 @@ export async function apiRequest(
   const method = (options.method || "GET").toUpperCase();
   const isGetRequest = method === "GET";
 
+  const optedOut = isAnalyticsOptedOut();
   const headers: HeadersInit = {
     "Content-Type": "application/json",
     ...(token ? { Authorization: `Token ${token}` } : {}),
+    ...(optedOut ? { "X-Analytics-Opt-Out": "1" } : {}),
     ...(options.headers || {}),
   };
 
@@ -319,6 +330,7 @@ export interface GuestProvisionResponse {
     username: string;
     display_name: string;
     guest_uuid: string;
+    analytics_id?: string;
     is_guest: boolean;
   };
 }
@@ -332,6 +344,7 @@ export interface GuestRecoverResponse {
     username: string;
     display_name: string;
     guest_uuid: string;
+    analytics_id?: string;
     is_guest: boolean;
   };
   handoff_pending: boolean;
@@ -353,6 +366,7 @@ export interface GuestConvertResponse {
     email: string;
     display_name: string;
     guest_uuid: string;
+    analytics_id?: string;
     is_guest: boolean;
   };
 }

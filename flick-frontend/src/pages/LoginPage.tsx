@@ -54,11 +54,11 @@ export default function LoginPage() {
 
         {/* Heading */}
         <div className="mt-2 mb-6 text-center">
-          <h1 className="font-editorial text-3xl font-normal leading-tight tracking-tight text-foreground pb-1">
-            Welcome Back
+          <h1 className="font-editorial text-3xl font-normal leading-tight tracking-tight text-foreground pb-1.5">
+            Sign in to Flick
           </h1>
-          <p className="text-foreground-secondary text-xs sm:text-sm font-sans max-w-[280px] mx-auto">
-            Sign in to continue curating film sessions.
+          <p className="text-foreground-secondary text-sm font-sans max-w-[300px] mx-auto">
+            Access your rooms, matches, and Watchlist.
           </p>
         </div>
 
@@ -67,7 +67,7 @@ export default function LoginPage() {
 
           {/* Email or Username */}
           <label className="flex flex-col">
-            <span className="text-xs font-semibold uppercase tracking-wider text-foreground-secondary pb-1 ml-0.5">Email or Username</span>
+            <span className="text-xs font-medium text-foreground-secondary pb-1.5 ml-0.5">Email or username</span>
             <div className="relative flex items-center">
               <span className="material-symbols-outlined absolute left-3.5 text-foreground-secondary text-[18px]">
                 {isEmail ? "mail" : "person"}
@@ -86,7 +86,7 @@ export default function LoginPage() {
 
           {/* Password */}
           <label className="flex flex-col">
-            <span className="text-xs font-semibold uppercase tracking-wider text-foreground-secondary pb-1 ml-0.5">Password</span>
+            <span className="text-xs font-medium text-foreground-secondary pb-1.5 ml-0.5">Password</span>
             <div className="relative flex w-full items-stretch">
               <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground-secondary text-[18px]">lock</span>
               <input
@@ -115,7 +115,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => navigate("/forgot-password")}
-              className="min-h-11 sm:min-h-9 px-2 text-xs text-primary hover:underline font-medium cursor-pointer"
+              className="min-h-11 sm:min-h-9 px-2 text-sm text-primary hover:underline font-medium cursor-pointer"
             >
               Forgot password?
             </button>
@@ -125,7 +125,7 @@ export default function LoginPage() {
         {/* Error */}
         {error && (
           <div className="mt-3 p-3 bg-error/10 border border-error/20 rounded-xl">
-            <p className="text-xs text-error text-center font-medium">{error}</p>
+            <p className="text-sm text-error text-center font-medium">{error}</p>
           </div>
         )}
 
@@ -141,23 +141,23 @@ export default function LoginPage() {
               : "Sign In"
             }
           </button>
-          <p className="text-center text-xs text-foreground-secondary">
+          <p className="text-center text-sm text-foreground-secondary">
             Don't have an account?{" "}
             <button
               onClick={() => navigate("/register")}
-              className="text-primary font-semibold hover:underline"
+              className="text-primary font-semibold hover:underline cursor-pointer"
             >
-              Register
+              Create an account
             </button>
           </p>
           <div className="pt-2 border-t border-border/50 text-center">
             <button
               type="button"
               onClick={() => navigate("/recover")}
-              className="inline-flex items-center gap-1.5 text-xs text-foreground-secondary hover:text-foreground font-medium transition-colors"
+              className="inline-flex items-center gap-1.5 text-sm text-foreground-secondary hover:text-foreground font-medium transition-colors cursor-pointer"
             >
-              <span className="material-symbols-outlined text-[16px] text-primary">key</span>
-              <span>Restore with Guest Recovery Code</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-primary">key</span>
+              <span>Have a recovery code? Restore account</span>
             </button>
           </div>
         </div>

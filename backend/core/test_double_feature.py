@@ -328,3 +328,92 @@ class ManifestPrioritizationTests(TestCase):
 
         self.assertGreaterEqual(len(manifest), 40)
         self.assertEqual(manifest[0]["movie_id"], 60)
+
+    def test_prioritization_supports_more_than_two_watchlist_movies_without_overwriting(self):
+        extra = []
+        for i in range(45):
+            m, _ = Movie.objects.get_or_create(
+                id=4000 + i,
+                defaults={
+                    "tmdb_id": 50000 + i,
+                    "title": f"Candidate W {i}",
+                    "release_date": "2012-01-01",
+                    "rating": 7.0 + (i % 10) * 0.1,
+                    "poster_path": f"/cw_{i}.jpg",
+                    "recommendable": True,
+                    "display_ready": True,
+                }
+            )
+            extra.append(m)
+
+        m799 = Movie.objects.get(id=799)
+        m366 = Movie.objects.get(id=366)
+        m60 = Movie.objects.get(id=60)
+        requested_ids = [799, 999999999, 366, 60, extra[0].id, extra[1].id]
+        self.session.host_preferences = {"prioritized_movie_ids": requested_ids}
+        self.session.save()
+
+        candidate_pool = CandidatePool(
+            pool_type="normal",
+            candidates=[m799, m366, m60] + extra,
+            total_count=3 + len(extra),
+            local_count=3 + len(extra),
+            replenished_count=0,
+            hard_constraints=HardConstraints(),
+            experience_type="screening",
+        )
+
+        manifest = ManifestCompilerService.compile_and_persist_manifest(
+            session=self.session,
+            agreement=self.agreement,
+            candidate_pool=candidate_pool,
+            force_recompile=True,
+        )
+
+        opening_ids = [card["movie_id"] for card in manifest[:5]]
+        self.assertEqual(opening_ids, [799, 366, 60, extra[0].id, extra[1].id])
+        all_ids = [card["movie_id"] for card in manifest]
+        self.assertEqual(len(all_ids), len(set(all_ids)))
+
+    def test_watchlist_get_exposes_runtime_eligibility_and_pagination_fields(self):
+        user = User.objects.create_user(username="wl_meta_user", password="pw")
+        m_with_runtime = Movie.objects.create(
+            id=5010,
+            tmdb_id=60010,
+            title="Short Film Night",
+            release_date="2020-05-01",
+            rating=7.5,
+            poster_path="/short.jpg",
+            original_language="en",
+            credits_summary={"runtime": 92},
+            recommendable=True,
+            display_ready=True,
+        )
+        m_unknown_runtime = Movie.objects.create(
+            id=5011,
+            tmdb_id=60011,
+            title="Unknown Runtime Film",
+            release_date="2021-05-01",
+            rating=7.1,
+            poster_path="/unk.jpg",
+            recommendable=False,
+            display_ready=True,
+        )
+        WatchlistItem.objects.create(user=user, movie=m_with_runtime)
+        WatchlistItem.objects.create(user=user, movie=m_unknown_runtime)
+
+        client = APIClient()
+        client.force_authenticate(user=user)
+        resp = client.get("/api/watchlist/?limit=1&offset=0")
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp.data["total_count"], 2)
+        self.assertEqual(resp.data["limit"], 1)
+        self.assertEqual(resp.data["offset"], 0)
+        self.assertEqual(len(resp.data["watchlist"]), 1)
+
+        resp_all = client.get("/api/watchlist/")
+        by_id = {row["movie_id"]: row for row in resp_all.data["watchlist"]}
+        self.assertEqual(by_id[5010]["runtime"], 92)
+        self.assertTrue(by_id[5010]["is_eligible"])
+        self.assertIsNone(by_id[5011]["runtime"])
+        self.assertFalse(by_id[5011]["is_eligible"])

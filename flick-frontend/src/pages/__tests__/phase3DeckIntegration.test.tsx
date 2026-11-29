@@ -563,7 +563,7 @@ describe("Phase 3: Frontend Deck Integration & State Machine Contract", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Screening Deck Concluded|Screening Concluded|All.*Reviewed/i)).not.toBeNull();
+      expect(screen.getByText(/You've seen them all|Screening Deck Concluded|All.*Reviewed/i)).not.toBeNull();
     });
   });
 });

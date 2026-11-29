@@ -39,7 +39,7 @@ const QUESTIONS: Question[] = [
   {
     id: "tone",
     title: "What feeling do you want to leave with?",
-    subtitle: "This shapes the entire mood of your session",
+    subtitle: "This shapes the movies in your room",
     layout: "grid",
     multiSelect: true,
     options: [
@@ -54,7 +54,7 @@ const QUESTIONS: Question[] = [
   {
     id: "intensity",
     title: "How heavy do you want to go?",
-    subtitle: "Be honest — nobody wants the wrong film at the wrong time",
+    subtitle: "Be honest — nobody wants the wrong movie at the wrong time",
     layout: "list",
     multiSelect: false,
     options: [
@@ -115,7 +115,7 @@ const QUESTIONS: Question[] = [
     multiSelect: true,
     options: [
       { value: "before_1990", label: "Before 1990",                  icon: { type: "material", value: "history" },      subtitle: "Golden age, new wave, and pre-1990 cinema" },
-      { value: "classic",     label: "Classic cinema (Before 2000)", icon: { type: "material", value: "theaters" },     subtitle: "Timeless films, golden & silver age" },
+      { value: "classic",     label: "Classic cinema (Before 2000)", icon: { type: "material", value: "theaters" },     subtitle: "Timeless movies from earlier eras" },
       { value: "2000s",       label: "2000s",                        icon: { type: "material", value: "album" },        subtitle: "Y2K era, peak blockbusters" },
       { value: "2010s",       label: "2010s",                        icon: { type: "material", value: "devices" },      subtitle: "Streaming era, franchise peak" },
       { value: "recent",      label: "Recent (2020+)",               icon: { type: "material", value: "new_releases" }, subtitle: "Latest releases" },
@@ -125,7 +125,7 @@ const QUESTIONS: Question[] = [
   {
     id: "min_rating",
     title: "Minimum rating?",
-    subtitle: "TMDB score — higher means fewer but better-rated films",
+    subtitle: "TMDB score — higher means fewer, higher-rated movies",
     layout: "list",
     multiSelect: true,
     options: [
@@ -135,7 +135,7 @@ const QUESTIONS: Question[] = [
       { value: "5+",  label: "5.0+",          icon: { type: "material", value: "sentiment_neutral" },           subtitle: "Decent — worth a watch" },
       { value: "6+",  label: "6.0+",          icon: { type: "material", value: "sentiment_satisfied" },         subtitle: "Generally well-received" },
       { value: "7+",  label: "7.0+",          icon: { type: "material", value: "sentiment_very_satisfied" },    subtitle: "Crowd-pleasing, critic-approved" },
-      { value: "8+",  label: "8.0+",          icon: { type: "material", value: "star" },                        subtitle: "Top-tier films only" },
+      { value: "8+",  label: "8.0+",          icon: { type: "material", value: "star" },                        subtitle: "Top-rated movies only" },
     ],
   },
 ];
@@ -431,6 +431,44 @@ export default function PreferencesPage() {
     setError("");
   }
 
+  async function handleSkipWithDefaults() {
+    if (hasSubmitted || isSubmitting) return;
+    setIsSubmitting(true);
+    setError("");
+    try {
+      const defaultPrefs = {
+        mood: [],
+        pace: ["balanced"],
+        vibe: [],
+        era: ["any"],
+        min_rating: ["any"],
+        tone: [],
+        intensity: "any",
+        themes: [],
+        theme_keywords: [],
+        setting: ["anywhere"],
+        setting_keywords: [],
+        narrative: [],
+      };
+      const response = await apiRequest("/api/sessions/preferences/", {
+        method: "POST",
+        body: JSON.stringify({ session_id: Number(id), preferences: defaultPrefs }),
+      });
+      trackEvent("preferences_skipped_defaults", { session_id: Number(id) });
+      try { localStorage.removeItem(`flick_draft_prefs_${id}`); } catch { /* ignore */ }
+      setHasSubmitted(true);
+      setIsSubmitting(false);
+
+      if (response.both_ready) {
+        setPartnerStatus("ready");
+        navigate(`/session/${id}`, { replace: true });
+      }
+    } catch {
+      setError("Couldn't join room. Please try again.");
+      setIsSubmitting(false);
+    }
+  }
+
   async function handleSubmit() {
     if (hasSubmitted) return;
     setIsSubmitting(true);
@@ -451,10 +489,10 @@ export default function PreferencesPage() {
         const score = response.overlap_score ?? 100;
         setCompatibilityScore(score);
         let message = "";
-        if (score >= 70)      message = "Remarkable synergy. Your cinematic appetites are intimately aligned.";
-        else if (score >= 50) message = `Strong mutual resonance (${score}% alignment). A harmonious viewing ahead.`;
-        else if (score >= 30) message = `Complementary tastes (${score}% alignment). Shared ground exists in the subtleties.`;
-        else                  message = `Distinct curiosities (${score}% alignment). Contrast often unearths the most enduring discoveries.`;
+        if (score >= 70)      message = "Great match — lots of movies you'll both enjoy.";
+        else if (score >= 50) message = `Strong overlap (${score}% match) — plenty of great picks ahead.`;
+        else if (score >= 30) message = `Some shared picks (${score}% match) — let's find the winners.`;
+        else                  message = `Different tastes (${score}% match) — we'll find the overlap for you.`;
         setCompatibilityMessage(message);
         setTimeout(() => navigate(`/session/${id}`, { replace: true }), 1500);
       }
@@ -499,15 +537,15 @@ export default function PreferencesPage() {
 
           <div>
             <span className="text-xs font-semibold uppercase tracking-widest text-primary mb-1 block">
-              Curatorial Alignment
+              Almost there
             </span>
             <h1 className="font-editorial text-2xl md:text-3xl font-semibold tracking-tight text-foreground mb-2">
-              {isReady ? "Tastes Aligned" : "Awaiting Partner"}
+              {isReady ? "You're both ready!" : "Waiting for your friend…"}
             </h1>
             <p className="text-foreground-secondary text-sm leading-relaxed max-w-xs mx-auto">
               {isReady
-                ? "Your collaborator has completed their questionnaire. Preparing your screening deck..."
-                : "Waiting for your partner to finish their preferences..."}
+                ? "Your friend has finished. Opening movies…"
+                : "Waiting for your friend to finish their picks…"}
             </p>
           </div>
 
@@ -526,7 +564,7 @@ export default function PreferencesPage() {
           {isReady ? (
             <div className="flex items-center gap-2 text-xs text-primary font-medium tracking-wide">
               <span className="size-2 rounded-full bg-primary animate-pulse" />
-              Opening session deck...
+              Opening room...
             </div>
           ) : (
             <div className="flex gap-2">
@@ -588,12 +626,25 @@ export default function PreferencesPage() {
         </div>
       </div>
 
-      {/* ── Question Heading ── */}
-      <div className="px-6 py-4 text-center">
-        <h1 className="font-editorial text-2xl md:text-3xl font-semibold tracking-tight text-foreground mb-1.5 leading-snug">
+      {/* ── Question Heading + 1-Tap Skip ── */}
+      <div className="px-6 py-4 text-center space-y-2.5">
+        <h1 className="font-editorial text-2xl md:text-3xl font-semibold tracking-tight text-foreground leading-snug">
           {question.title}
         </h1>
         <p className="text-sm text-foreground-secondary max-w-sm mx-auto">{question.subtitle}</p>
+        {currentQuestion === 0 && (
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={handleSkipWithDefaults}
+              disabled={isSubmitting || hasSubmitted}
+              className="min-h-11 px-5 rounded-full bg-primary/15 hover:bg-primary/25 border border-primary/35 text-primary text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+            >
+              <span>Skip &amp; Start Swiping</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-[18px]">bolt</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* ── Options ── */}
@@ -708,16 +759,16 @@ export default function PreferencesPage() {
             type="button"
             onClick={handleNext}
             disabled={isSubmitting || hasSubmitted}
-            className={`py-3.5 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs tracking-wider uppercase transition-all active:scale-[0.98] shadow-sm disabled:opacity-50 flex items-center justify-center gap-2 ${
+            className={`py-3.5 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs tracking-wider uppercase transition-all active:scale-[0.98] shadow-sm disabled:opacity-50 flex items-center justify-center gap-2 ${
               currentQuestion > 0 ? "flex-1" : "w-full"
             }`}
           >
             {isSubmitting ? (
-              <span className="size-4 border-2 border-surface border-t-transparent rounded-full animate-spin" />
+              <span className="size-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
             ) : isLastQuestion ? (
               <>
                 <span className="material-symbols-outlined text-[18px]">auto_awesome</span>
-                Generate Screening Deck
+                Find My Movies
               </>
             ) : (
               <>

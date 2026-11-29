@@ -11,6 +11,9 @@ from core.models import Movie, Session, Swipe, Match, SessionStats, Genre, Watch
 
 class AuthenticationAndPermissionTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.standard_user = User.objects.create_user(
             username="standarduser",
@@ -102,6 +105,9 @@ class AuthenticationAndPermissionTests(TestCase):
 
 class SessionJoiningTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.host = User.objects.create_user(username="hostuser", password="Password123!")
         self.guest = User.objects.create_user(username="guestuser", password="Password123!")
@@ -159,6 +165,9 @@ class SessionJoiningTests(TestCase):
 
 class SwipeAndMatchingTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.host = User.objects.create_user(username="hostuser", password="Password123!")
         self.guest = User.objects.create_user(username="guestuser", password="Password123!")
@@ -320,6 +329,9 @@ class SwipeAndMatchingTests(TestCase):
 
 class ConcurrencyAndAtomicityTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.host = User.objects.create_user(username="hostuser", password="Password123!")
         self.guest = User.objects.create_user(username="guestuser", password="Password123!")
@@ -357,6 +369,9 @@ class ConcurrencyAndAtomicityTests(TestCase):
 
 class SwipeUndoTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.host = User.objects.create_user(username="hostuser", password="Password123!")
         self.guest = User.objects.create_user(username="guestuser", password="Password123!")
@@ -459,6 +474,9 @@ class SwipeUndoTests(TestCase):
 
 class SessionLifecycleTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.host = User.objects.create_user(username="hostuser", password="Password123!")
         self.guest = User.objects.create_user(username="guestuser", password="Password123!")
@@ -499,6 +517,9 @@ class WorkflowEndToEndIntegrationTests(TestCase):
     """
 
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.host = User.objects.create_user(username="host_alice", password="Password123!")
         self.guest = User.objects.create_user(username="guest_bob", password="Password123!")
@@ -652,6 +673,9 @@ class WorkflowEndToEndIntegrationTests(TestCase):
 
 class EmailVerificationTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.user = User.objects.create_user(
             username="verify_user",
@@ -705,6 +729,9 @@ class EmailVerificationTests(TestCase):
 
 class RecentSessionsTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.user1 = User.objects.create_user(username="user1", password="Password123!")
         self.user2 = User.objects.create_user(username="user2", password="Password123!")
@@ -754,6 +781,9 @@ class RecentSessionsTests(TestCase):
 
 class WatchlistTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.user_a = User.objects.create_user(username="user_a", password="Password123!")
         self.user_b = User.objects.create_user(username="user_b", password="Password123!")
@@ -807,6 +837,9 @@ class WatchlistTests(TestCase):
 
 class DiscoverTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
 
         # Patch TMDB to test graceful local catalog fallback when TMDB is unavailable
@@ -891,6 +924,9 @@ class DiscoverTests(TestCase):
 
 class GenreIntegrationTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
 
     def test_genres_returns_options_for_all_industries(self):
@@ -912,6 +948,9 @@ class GenreIntegrationTests(TestCase):
 
 class RecommendationDiscoveryTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.host = User.objects.create_user(username="rechost", email="rechost@example.com", password="password123")
         self.guest = User.objects.create_user(username="recguest", email="recguest@example.com", password="password123")
@@ -1035,6 +1074,9 @@ class RecommendationDiscoveryTests(TestCase):
 
 class SessionHistoryTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.host = User.objects.create_user(username="archivist_host", password="Password123!")
         self.guest = User.objects.create_user(username="archivist_guest", password="Password123!")
@@ -1173,6 +1215,59 @@ class SessionHistoryTests(TestCase):
         history = res.data.get("history", [])
         self.assertEqual(len(history), 1)
         self.assertEqual(history[0]["partner_username"], "")
+
+    def test_match_reaction_lifecycle_permissions_and_multi_match_isolation(self):
+        from django.utils import timezone
+
+        s = Session.objects.create(
+            code="REAC01",
+            host=self.host,
+            guest=self.guest,
+            ended_at=timezone.now(),
+        )
+        m1 = Match.objects.create(session=s, movie=self.movie_classic)
+        m2 = Match.objects.create(session=s, movie=self.movie_modern)
+
+        # Stranger rejected (403)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.stranger_token.key}")
+        res_stranger = self.client.post(f"/api/matches/{m1.id}/reaction/", {"reaction": "loved"}, format="json")
+        self.assertEqual(res_stranger.status_code, 403)
+
+        # Host sets "loved" on m1, then updates to "good"
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.host_token.key}")
+        res_bad = self.client.post(f"/api/matches/{m1.id}/reaction/", {"reaction": "invalid"}, format="json")
+        self.assertEqual(res_bad.status_code, 400)
+
+        res1 = self.client.post(f"/api/matches/{m1.id}/reaction/", {"reaction": "loved"}, format="json")
+        self.assertEqual(res1.status_code, 200)
+        self.assertEqual(res1.data["my_reaction"], "loved")
+        self.assertIsNone(res1.data["partner_reaction"])
+
+        res2 = self.client.post(f"/api/matches/{m1.id}/reaction/", {"reaction": "good"}, format="json")
+        self.assertEqual(res2.status_code, 200)
+        self.assertEqual(res2.data["my_reaction"], "good")
+
+        # Guest sets "skip" on m1, sees host's "good"; m2 stays untouched
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.guest_token.key}")
+        res_guest = self.client.post(f"/api/matches/{m1.id}/reaction/", {"reaction": "skip"}, format="json")
+        self.assertEqual(res_guest.status_code, 200)
+        self.assertEqual(res_guest.data["my_reaction"], "skip")
+        self.assertEqual(res_guest.data["partner_reaction"], "good")
+
+        hist_res = self.client.get("/api/sessions/history/")
+        self.assertEqual(hist_res.status_code, 200)
+        matched_movies = hist_res.data["history"][0]["matched_movies"]
+        by_mid = {item["match_id"]: item for item in matched_movies}
+        self.assertEqual(by_mid[m1.id]["my_reaction"], "skip")
+        self.assertEqual(by_mid[m1.id]["partner_reaction"], "good")
+        self.assertIsNone(by_mid[m2.id]["my_reaction"])
+        self.assertIsNone(by_mid[m2.id]["partner_reaction"])
+
+        # Guest clears reaction (null)
+        res_clear = self.client.post(f"/api/matches/{m1.id}/reaction/", {"reaction": None}, format="json")
+        self.assertEqual(res_clear.status_code, 200)
+        self.assertIsNone(res_clear.data["my_reaction"])
+        self.assertEqual(res_clear.data["partner_reaction"], "good")
 
     def test_session_detail_dynamic_route_remains_functional(self):
         s = Session.objects.create(
@@ -1408,6 +1503,9 @@ class PasswordResetSecurityTests(TestCase):
     """
 
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.user = User.objects.create_user(
             username="resetuser",
@@ -1909,6 +2007,75 @@ class AdminCommandSecurityTests(TestCase):
         self.assertTrue(admin_user.is_superuser)
 
 
+class EndpointAndAdminHardeningTests(TestCase):
+    """Regression tests for admin gating, streaming endpoint auth, and confirm throttling."""
+
+    def test_streaming_options_requires_authentication(self):
+        from unittest.mock import patch
+
+        with patch("core.services.tmdb.get_or_create_movie_from_tmdb") as mock_tmdb:
+            response = self.client.get("/api/movies/12345/streaming-options/?region=IN")
+
+        self.assertEqual(response.status_code, 401)
+        mock_tmdb.assert_not_called()
+
+    def test_streaming_options_rejects_non_positive_movie_id(self):
+        from unittest.mock import patch
+        from rest_framework.authtoken.models import Token
+
+        user = User.objects.create_user(username="streamviewer", password="StrongViewerPassword123!")
+        token, _ = Token.objects.get_or_create(user=user)
+        with patch("core.services.tmdb.get_or_create_movie_from_tmdb") as mock_tmdb:
+            response = self.client.get(
+                "/api/movies/0/streaming-options/?region=IN",
+                HTTP_AUTHORIZATION=f"Token {token.key}",
+            )
+
+        self.assertEqual(response.status_code, 404)
+        mock_tmdb.assert_not_called()
+
+    def test_confirm_endpoints_enforce_password_reset_rate_throttle(self):
+        from core.throttling import PasswordResetRateThrottle
+        from core.views import PasswordResetConfirmView, VerifyEmailConfirmView
+
+        self.assertEqual(PasswordResetConfirmView.throttle_classes, [PasswordResetRateThrottle])
+        self.assertEqual(VerifyEmailConfirmView.throttle_classes, [PasswordResetRateThrottle])
+
+    def test_admin_disabled_returns_404(self):
+        import importlib
+        from django.test import override_settings
+        from django.urls import clear_url_caches
+        import backend.urls
+
+        try:
+            with override_settings(ADMIN_ENABLED=False):
+                clear_url_caches()
+                importlib.reload(backend.urls)
+                response = self.client.get("/admin/")
+            self.assertEqual(response.status_code, 404)
+        finally:
+            clear_url_caches()
+            importlib.reload(backend.urls)
+
+    def test_admin_custom_url_path_mounts_only_custom_prefix(self):
+        import importlib
+        from django.test import override_settings
+        from django.urls import clear_url_caches
+        import backend.urls
+
+        try:
+            with override_settings(ADMIN_ENABLED=True, ADMIN_URL_PATH="internal-ops/"):
+                clear_url_caches()
+                importlib.reload(backend.urls)
+                default_response = self.client.get("/admin/")
+                custom_response = self.client.get("/internal-ops/")
+            self.assertEqual(default_response.status_code, 404)
+            self.assertIn(custom_response.status_code, (200, 302))
+        finally:
+            clear_url_caches()
+            importlib.reload(backend.urls)
+
+
 class AuthenticationLoggingSecurityTests(TestCase):
     """
     SEC-07 Regression Tests:
@@ -2023,6 +2190,9 @@ class PaginationAndResourceLimitTests(TestCase):
     """
 
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.user = User.objects.create_user(username="pageuser", password="Password123!")
         self.token = Token.objects.create(user=self.user)
@@ -2076,6 +2246,9 @@ class SessionQueryOptimizationTests(TestCase):
     """
 
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.host = User.objects.create_user(username="nplus1_host", password="Password123!")
         self.guest = User.objects.create_user(username="nplus1_guest", password="Password123!")
@@ -2120,6 +2293,9 @@ class MatchListFilteringSecurityTests(TestCase):
     """
 
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.alice = User.objects.create_user(username="alice", password="Password123!")
         self.bob = User.objects.create_user(username="bob", password="Password123!")
@@ -2184,6 +2360,9 @@ class SessionCodeCollisionTests(TestCase):
     """
 
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.user = User.objects.create_user(username="coll_user", password="Password123!")
         self.token = Token.objects.create(user=self.user)
@@ -2600,6 +2779,9 @@ class FunctionalAndMobileAuditVerificationTests(TestCase):
     """
 
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.user_a = User.objects.create_user(
             username="usera",
@@ -2780,6 +2962,9 @@ class MotionAndSessionRegressionAuditTests(TestCase):
     re-entrancy protection, and match metadata endpoint resilience.
     """
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.user_a = User.objects.create_user(username="viewer_alpha", password="Password123!")
         self.user_b = User.objects.create_user(username="viewer_beta", password="Password123!")
@@ -2870,6 +3055,9 @@ class CoreUserExperienceRepairTests(TestCase):
     """
 
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.host = User.objects.create_user(username="host_ux", password="password123")
         self.guest = User.objects.create_user(username="guest_ux", password="password123")
@@ -3046,6 +3234,9 @@ class UniversalLocalNetworkDevConfigurationTests(TestCase):
     """
 
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
         self.client = APIClient()
         self.user = User.objects.create_user(username="netuser", password="password123")
         self.token = Token.objects.create(user=self.user)

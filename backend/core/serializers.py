@@ -126,6 +126,7 @@ class SessionDetailSerializer(serializers.ModelSerializer):
     reviewed_count = serializers.SerializerMethodField()
     matched_count = serializers.SerializerMethodField()
     affinity_percent = serializers.SerializerMethodField()
+    room_ref = serializers.SerializerMethodField()
 
     def get_user_role(self, obj):
         request = self.context.get("request")
@@ -222,7 +223,20 @@ class SessionDetailSerializer(serializers.ModelSerializer):
             "reviewed_count",
             "matched_count",
             "affinity_percent",
+            "room_ref",
         ]
+
+    def get_room_ref(self, obj):
+        try:
+            request = self.context.get("request")
+            if request is not None:
+                from core.views import _is_analytics_opted_out
+                if _is_analytics_opted_out(request):
+                    return None
+            from core.services.attribution import get_or_create_room_ref
+            return get_or_create_room_ref(obj)
+        except Exception:
+            return None
 
     def get_genre(self, obj):
         if obj.genre:

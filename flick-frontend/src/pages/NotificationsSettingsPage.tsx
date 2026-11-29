@@ -127,7 +127,7 @@ export default function NotificationsSettingsPage() {
       <CinemaHeader
         current="profile"
         title="Notification Preferences"
-        subtitle="Web & Dispatch Alerts"
+        subtitle="Rooms & Matches"
         onBack={() => {
           if (window.history.length > 1) navigate(-1);
           else navigate("/profile");
@@ -151,7 +151,7 @@ export default function NotificationsSettingsPage() {
                 <p className="text-xs text-foreground-secondary mt-0.5 leading-snug">
                   {pushStatus === "denied"
                     ? "Notifications are blocked in your browser settings."
-                    : "Receive instant match alerts when your partner swipes."}
+                    : "Receive instant match alerts when your friend swipes."}
                 </p>
               </div>
               {pushStatus === "default" && (
@@ -167,27 +167,27 @@ export default function NotificationsSettingsPage() {
           )}
 
           <p className="text-xs font-semibold text-primary uppercase tracking-widest px-1 mb-2 mt-2">
-            Screening Alerts
+            Rooms
           </p>
           <div className="rounded-xl bg-surface border border-border overflow-hidden divide-y divide-border/60 shadow-xs mb-5">
             <NotifRow
               icon="group_add"
-              title="Session Invitations"
-              subtitle="When a screening invite is shared with you"
+              title="Room Invitations"
+              subtitle="When a room invite is shared with you"
               value={prefs.session_invites}
               onChange={(v) => update("session_invites", v)}
             />
             <NotifRow
               icon="favorite"
-              title="Mutual Matches"
-              subtitle="When you and your partner agree on a film"
+              title="Matches"
+              subtitle="When you and your friend agree on a movie"
               value={prefs.match_alerts}
               onChange={(v) => update("match_alerts", v)}
             />
             <NotifRow
               icon="person_add"
-              title="Partner Presence"
-              subtitle="When your partner enters a shared screening room"
+              title="Friend Joined"
+              subtitle="When your friend enters your room"
               value={prefs.partner_joined}
               onChange={(v) => update("partner_joined", v)}
             />
@@ -200,7 +200,7 @@ export default function NotificationsSettingsPage() {
             <NotifRow
               icon="mail"
               title="Weekly Digest"
-              subtitle="Curated roundup of matched titles and cinema picks"
+              subtitle="Roundup of your matches and movie picks"
               value={prefs.weekly_digest}
               onChange={(v) => update("weekly_digest", v)}
             />

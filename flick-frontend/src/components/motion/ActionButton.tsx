@@ -103,6 +103,7 @@ export function ActionButton({
       title={title}
       data-testid={dataTestId}
       data-action-status={status}
+      whileHover={!isDisabled && !shouldReduceMotion ? { y: -0.5 } : undefined}
       whileTap={!isDisabled && !shouldReduceMotion ? ACTION_FEEDBACK.tap : undefined}
       animate={buttonAnimate}
       transition={buttonTransition}
@@ -116,6 +117,16 @@ export function ActionButton({
           animate={{ opacity: 0, scale: 1.08 }}
           transition={{ duration: 0.42, ease: EASING.easeOutCubic }}
           className="pointer-events-none absolute inset-0 rounded-[inherit] ring-2 ring-primary/50"
+        />
+      )}
+      {status === "error" && !shouldReduceMotion && (
+        <motion.span
+          data-testid="action-error-pulse"
+          aria-hidden="true"
+          initial={{ opacity: 0.55, scale: 0.98 }}
+          animate={{ opacity: 0, scale: 1.06 }}
+          transition={{ duration: 0.36, ease: EASING.easeOutCubic }}
+          className="pointer-events-none absolute inset-0 rounded-[inherit] ring-2 ring-error/55"
         />
       )}
       {content}

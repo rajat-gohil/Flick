@@ -48,7 +48,7 @@ describe("CuratorsDoubleFeature Component", () => {
     expect(screen.getByTestId("double-feature-loading")).not.toBeNull();
   });
 
-  it("2. Renders double feature data successfully", async () => {
+  it("2. Renders double feature data cleanly", async () => {
     vi.spyOn(api, "apiRequest").mockResolvedValueOnce(mockDoubleFeatureData);
     render(
       <CuratorsDoubleFeature
@@ -62,14 +62,13 @@ describe("CuratorsDoubleFeature Component", () => {
       expect(screen.getByText("Neo-Noir & Investigation")).not.toBeNull();
     });
 
+    expect(screen.getByText("Double Feature")).not.toBeNull();
     expect(screen.getByText("Zodiac")).not.toBeNull();
     expect(screen.getByText("Se7en")).not.toBeNull();
     expect(screen.getByText(/Two procedural masterclasses from David Fincher/i)).not.toBeNull();
-    expect(screen.getByText("FEATURE NO. 1")).not.toBeNull();
-    expect(screen.getByText("FEATURE NO. 2")).not.toBeNull();
   });
 
-  it("3. Clicking a film card triggers onMovieClick with that movie", async () => {
+  it("3. Clicking a movie card triggers onMovieClick with that movie", async () => {
     vi.spyOn(api, "apiRequest").mockResolvedValueOnce(mockDoubleFeatureData);
     const handleMovieClick = vi.fn();
 
@@ -85,13 +84,13 @@ describe("CuratorsDoubleFeature Component", () => {
       expect(screen.getByText("Zodiac")).not.toBeNull();
     });
 
-    const zodiacCard = screen.getByLabelText("Inspect film: Zodiac");
+    const zodiacCard = screen.getByLabelText("View details for Zodiac");
     fireEvent.click(zodiacCard);
     expect(handleMovieClick).toHaveBeenCalledTimes(1);
     expect(handleMovieClick).toHaveBeenCalledWith(mockDoubleFeatureData.film_1);
   });
 
-  it("4. Clicking 'Screen Double Feature' triggers onScreenDoubleFeature callback", async () => {
+  it("4. Clicking 'Start a Room with Both' triggers onScreenDoubleFeature callback", async () => {
     vi.spyOn(api, "apiRequest").mockResolvedValueOnce(mockDoubleFeatureData);
     const handleScreen = vi.fn();
 
@@ -104,10 +103,10 @@ describe("CuratorsDoubleFeature Component", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Screen Double Feature")).not.toBeNull();
+      expect(screen.getByText("Start a Room with Both")).not.toBeNull();
     });
 
-    fireEvent.click(screen.getByText("Screen Double Feature"));
+    fireEvent.click(screen.getByText("Start a Room with Both"));
     expect(handleScreen).toHaveBeenCalledTimes(1);
     expect(handleScreen).toHaveBeenCalledWith(
       mockDoubleFeatureData.film_1,
@@ -132,14 +131,13 @@ describe("CuratorsDoubleFeature Component", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Save Both to Watchlist")).not.toBeNull();
+      expect(screen.getByText("Add Both to Watchlist")).not.toBeNull();
     });
 
-    const saveButton = screen.getByText("Save Both to Watchlist");
-    fireEvent.click(saveButton);
+    fireEvent.click(screen.getByText("Add Both to Watchlist"));
 
     await waitFor(() => {
-      expect(screen.getByText("Both Saved in Watchlist")).not.toBeNull();
+      expect(screen.getByText("Both in Watchlist")).not.toBeNull();
     });
 
     expect(handleWatchlistUpdated).toHaveBeenCalledWith([799, 366]);
@@ -159,18 +157,18 @@ describe("CuratorsDoubleFeature Component", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Save Both to Watchlist")).not.toBeNull();
+      expect(screen.getByText("Add Both to Watchlist")).not.toBeNull();
     });
 
-    fireEvent.click(screen.getByText("Save Both to Watchlist"));
+    fireEvent.click(screen.getByText("Add Both to Watchlist"));
 
     await waitFor(() => {
       expect(
-        screen.getByText("Network error while adding to watchlist. Please retry.")
+        screen.getByText("Couldn't add movies to Watchlist. Please try again.")
       ).not.toBeNull();
     });
 
-    expect(screen.queryByText("Both Saved in Watchlist")).toBeNull();
+    expect(screen.queryByText("Both in Watchlist")).toBeNull();
   });
 
   it("7. Displays already saved status if both IDs exist in watchlistIds", async () => {
@@ -185,7 +183,7 @@ describe("CuratorsDoubleFeature Component", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Both Saved in Watchlist")).not.toBeNull();
+      expect(screen.getByText("Both in Watchlist")).not.toBeNull();
     });
   });
 
@@ -206,7 +204,7 @@ describe("CuratorsDoubleFeature Component", () => {
       expect(screen.getByTestId("double-feature-error")).not.toBeNull();
     });
 
-    fireEvent.click(screen.getByText("Retry Curatorial Retrieval"));
+    fireEvent.click(screen.getByText("Try Again"));
 
     await waitFor(() => {
       expect(screen.getByText("Neo-Noir & Investigation")).not.toBeNull();

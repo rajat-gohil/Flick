@@ -1,7 +1,14 @@
 import { useEffect, useState, useCallback, useRef, useMemo, forwardRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { apiRequest, getWsUrl } from "../lib/api";
+import { isGuest } from "../lib/auth";
 import { trackEvent } from "../lib/analytics";
+import {
+  buildInviteShareUrl,
+  createOpaqueInviteId,
+  registerAndTrackInviteShare,
+  trackRoomCompletedOnce,
+} from "../lib/attribution";
 import confetti from "canvas-confetti";
 import { motion, AnimatePresence, useMotionValue, useTransform, animate, type Variants, type MotionValue } from "framer-motion";
 import { useAccessibleDialog, useSheetSwipeDismiss } from "../lib/useAccessibleDialog";
@@ -23,7 +30,7 @@ import {
 } from "../lib/motion";
 import { ConstraintExhaustionNoticeModal } from "../components/session/ConstraintExhaustionNoticeModal";
 import { ErrorBoundary } from "../components/ErrorBoundary";
-import { hasSeenTour, markTourFinished, type TourIdentityInput } from "../lib/tutorial";
+import { markTourFinished, type TourIdentityInput } from "../lib/tutorial";
 import SpotlightTour, { type SpotlightTourStep } from "../components/SpotlightTour";
 import { CurtainCallMatchModal } from "../components/session/CurtainCallMatchModal";
 import { ActionButton } from "../components/motion/ActionButton";
@@ -33,6 +40,7 @@ import { BoundedOverscroll } from "../components/motion/BoundedOverscroll";
 import { useActionStatus, useKeyedActionStatus } from "../lib/motion";
 import { sound } from "../lib/sound";
 import { formatRuntime } from "../lib/formatRuntime";
+import { safeExternalUrl } from "../lib/safeUrl";
 
 /* ============================
    TYPES (MATCH BACKEND)
@@ -75,6 +83,7 @@ type Match = {
 type Session = {
   id: number;
   code: string;
+  room_ref?: string | null;
   host_joined: boolean;
   guest_joined: boolean;
   ended: boolean;
@@ -100,7 +109,7 @@ const SESSION_TOUR_STEPS: SpotlightTourStep[] = [
     target: '[data-tour="session-like"]',
     title: "Swipe Right to Like",
     description:
-      "Drag a film card right or tap the heart button to like a film. Mutual likes create an instant match.",
+      "Drag a movie card right or tap the heart button to like a movie. When you both like one, it's a match.",
     icon: "favorite",
     shortcutHint: "→",
     shortcutLabel: "Like",
@@ -111,7 +120,7 @@ const SESSION_TOUR_STEPS: SpotlightTourStep[] = [
     target: '[data-tour="session-pass"]',
     title: "Swipe Left to Pass",
     description:
-      "Drag left or tap × to skip a film for this screening and move on to the next title.",
+      "Drag left or tap × to skip a movie in this room and move on to the next one.",
     icon: "close",
     shortcutHint: "←",
     shortcutLabel: "Pass",
@@ -122,7 +131,7 @@ const SESSION_TOUR_STEPS: SpotlightTourStep[] = [
     target: '[data-tour="session-superlike"]',
     title: "Super-Like Your Top Pick",
     description:
-      "Tap ★ to flag a must-watch film with a priority highlight when you match.",
+      "Tap ★ to flag a must-watch movie with a priority highlight when you match.",
     icon: "star",
     shortcutHint: "↑",
     shortcutLabel: "Super-like",
@@ -136,7 +145,7 @@ const SESSION_TOUR_STEPS: SpotlightTourStep[] = [
       "Tap the movie card's info button for full synopsis and ratings. After swiping, Undo unlocks to recall your last choice.",
     icon: "info",
     shortcutHint: "Space",
-    shortcutLabel: "Film details",
+    shortcutLabel: "Movie details",
     gestureHint: "info-undo",
   },
   {
@@ -144,7 +153,7 @@ const SESSION_TOUR_STEPS: SpotlightTourStep[] = [
     target: '[data-tour="session-header"]',
     title: "Live Matches & Progress",
     description:
-      "Track your partner's live status, adjust taste parameters, and see mutual matches appear in real time.",
+      "Track your friend's live status, adjust taste filters, and see matches appear in real time.",
     icon: "sync",
     nextLabel: "Start Swiping",
   },
@@ -429,7 +438,7 @@ export const MovieSwipeCard = forwardRef<HTMLDivElement, MovieSwipeCardProps>(
                   className="w-1.5 h-2.5 rounded-[1px] border border-white/30 bg-black/60 shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]"
                 />
               ))}
-              <span className="text-[10px] text-white/50 font-mono tracking-widest [writing-mode:vertical-lr] rotate-180 uppercase">
+              <span className="text-[11px] text-white/50 font-mono tracking-wider [writing-mode:vertical-lr] rotate-180 uppercase">
                 35mm safety
               </span>
             </div>
@@ -444,7 +453,7 @@ export const MovieSwipeCard = forwardRef<HTMLDivElement, MovieSwipeCardProps>(
                   className="w-1.5 h-2.5 rounded-[1px] border border-white/30 bg-black/60 shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]"
                 />
               ))}
-              <span className="text-[10px] text-white/50 font-mono tracking-widest [writing-mode:vertical-lr] uppercase">
+              <span className="text-[11px] text-white/50 font-mono tracking-wider [writing-mode:vertical-lr] uppercase">
                 celluloid
               </span>
             </div>
@@ -454,7 +463,7 @@ export const MovieSwipeCard = forwardRef<HTMLDivElement, MovieSwipeCardProps>(
         {/* CONSIDER letterpress deboss stamp */}
         <motion.div
           style={{ opacity: activeReaction === "like" ? 1 : considerOpacity, scale: considerScale, rotate: -14 }}
-          className="absolute top-3 left-3 sm:top-5 sm:left-5 z-30 pointer-events-none px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg border-2 border-emerald-500 bg-emerald-950/85 text-emerald-300 font-editorial font-bold text-[11px] sm:text-xs md:text-sm uppercase tracking-wider shadow-lg backdrop-blur-xs shadow-emerald-950/50 select-none whitespace-nowrap"
+          className="absolute top-3 left-3 sm:top-5 sm:left-5 z-30 pointer-events-none px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg border-2 border-emerald-500 bg-emerald-950/85 text-emerald-300 font-editorial font-bold text-[11px] sm:text-xs md:text-sm uppercase tracking-wider shadow-lg backdrop-blur-xs select-none whitespace-nowrap"
         >
           {renderMode === "full" || renderMode === "reduced" ? "Considered for Screening" : "Consider"}
         </motion.div>
@@ -462,7 +471,7 @@ export const MovieSwipeCard = forwardRef<HTMLDivElement, MovieSwipeCardProps>(
         {/* PASS letterpress deboss stamp */}
         <motion.div
           style={{ opacity: activeReaction === "dislike" ? 1 : passOpacity, scale: passScale, rotate: 14 }}
-          className="absolute top-3 right-3 sm:top-5 sm:right-5 z-30 pointer-events-none px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg border-2 border-rose-500 bg-rose-950/85 text-rose-300 font-editorial font-bold text-[11px] sm:text-xs md:text-sm uppercase tracking-wider shadow-lg backdrop-blur-xs shadow-rose-950/50 select-none whitespace-nowrap"
+          className="absolute top-3 right-3 sm:top-5 sm:right-5 z-30 pointer-events-none px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg border-2 border-rose-500 bg-rose-950/85 text-rose-300 font-editorial font-bold text-[11px] sm:text-xs md:text-sm uppercase tracking-wider shadow-lg backdrop-blur-xs select-none whitespace-nowrap"
         >
           {renderMode === "full" || renderMode === "reduced" ? "Passed to Vault" : "Pass"}
         </motion.div>
@@ -474,7 +483,7 @@ export const MovieSwipeCard = forwardRef<HTMLDivElement, MovieSwipeCardProps>(
             scale: activeReaction === "superlike" ? 1.05 : 0.8,
             rotate: 0,
           }}
-          className="absolute top-3 sm:top-5 left-1/2 -translate-x-1/2 z-30 pointer-events-none px-2.5 sm:px-4 py-0.5 sm:py-1 rounded-lg border-2 border-amber-500 bg-amber-950/90 text-amber-300 font-editorial font-bold text-[10px] sm:text-xs md:text-sm uppercase tracking-wider shadow-[0_0_20px_rgba(245,158,11,0.35)] backdrop-blur-xs transition-all duration-150 whitespace-nowrap select-none"
+          className="absolute top-3 sm:top-5 left-1/2 -translate-x-1/2 z-30 pointer-events-none px-2.5 sm:px-4 py-0.5 sm:py-1 rounded-lg border-2 border-amber-500 bg-amber-950/90 text-amber-300 font-editorial font-bold text-[11px] sm:text-xs md:text-sm uppercase tracking-wider shadow-md backdrop-blur-xs transition-all duration-150 whitespace-nowrap select-none"
         >
           ★ Super-Like · Priority Selection ★
         </motion.div>
@@ -737,6 +746,30 @@ function SessionPageInner() {
   const [partnerDisplayName, setPartnerDisplayName] = useState<string>("");
   const [selectedMatchDetail, setSelectedMatchDetail] = useState<Match | null>(null);
   const [selectedMatchLayoutId, setSelectedMatchLayoutId] = useState<string | null>(null);
+  const [matchConvertDismissed, setMatchConvertDismissed] = useState<boolean>(() => {
+    try {
+      return typeof window !== "undefined" && window.sessionStorage.getItem("flick_match_convert_dismissed") === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  const isGuestAccount = (() => {
+    try {
+      return isGuest();
+    } catch {
+      return false;
+    }
+  })();
+
+  const dismissMatchConvertCard = () => {
+    setMatchConvertDismissed(true);
+    try {
+      window.sessionStorage.setItem("flick_match_convert_dismissed", "true");
+    } catch {
+      /* ignore */
+    }
+  };
 
   // Phase 1 Deck Depth Physics: Shared real-time drag motion value driving stack depth
   const activeCardDragX = useMotionValue(0);
@@ -839,6 +872,7 @@ function SessionPageInner() {
   /* ── Undo ── */
   const [lastSwiped, setLastSwiped] = useState<{movieId:number;index:number}|null>(null);
   const [undoLoading, setUndoLoading] = useState(false);
+  const [checkingPartner, setCheckingPartner] = useState(false);
 
   // Waiting screen state
   const codeCopy = useActionStatus();
@@ -863,7 +897,6 @@ function SessionPageInner() {
 
   /* ── Session Spotlight Tutorial ── */
   const [showSessionTour, setShowSessionTour] = useState(false);
-  const [sessionTourDismissed, setSessionTourDismissed] = useState(false);
   const sessionTourStepRef = useRef<{ index: number; id: string }>({ index: 0, id: "like" });
 
   const sessionUserId =
@@ -874,40 +907,7 @@ function SessionPageInner() {
   );
 
   const activeCardMovie = movies[currentIndex];
-
-  const isDeckReadyForTour = Boolean(
-    (!error || error === "Swipe action could not be recorded.") &&
-    Boolean(session) &&
-    !session?.ended &&
-    !sessionLocked &&
-    !isSessionTerminatedRef.current &&
-    Boolean(session?.host_joined && session?.guest_joined) &&
-    moviesLoaded &&
-    !waitingForPartner &&
-    !showMatch &&
-    !showReQuestionnaire &&
-    !selectedMatchDetail &&
-    !showStreamingSheet &&
-    !showInfoSheet &&
-    !showEndConfirm &&
-    Boolean(activeCardMovie) &&
-    (isManifestDeck
-      ? Boolean(currentDeckCard) && !isDeckCompleted && !isCandidateExhausted
-      : currentIndex < movies.length)
-  );
-
-  const isSessionTourLocked =
-    showSessionTour ||
-    (isDeckReadyForTour &&
-      !sessionTourDismissed &&
-      !hasSeenTour("session", tourIdentity));
-
-  useEffect(() => {
-    if (!isDeckReadyForTour || sessionTourDismissed) return;
-    if (!hasSeenTour("session", tourIdentity)) {
-      setShowSessionTour(true);
-    }
-  }, [isDeckReadyForTour, sessionTourDismissed, tourIdentity]);
+  const isSessionTourLocked = showSessionTour;
 
   useEffect(() => {
     if (showSessionTour && (session?.ended || sessionLocked || showMatch)) {
@@ -916,14 +916,12 @@ function SessionPageInner() {
   }, [showSessionTour, session?.ended, sessionLocked, showMatch]);
 
   const handleSessionTourComplete = useCallback(() => {
-    setSessionTourDismissed(true);
     markTourFinished("session", "completed", tourIdentity);
     trackEvent("tutorial_completed", { tour: "session", session_id: Number(id) || undefined });
     setShowSessionTour(false);
   }, [tourIdentity, id]);
 
   const handleSessionTourSkip = useCallback(() => {
-    setSessionTourDismissed(true);
     markTourFinished("session", "skipped", tourIdentity);
     trackEvent("tutorial_skipped", {
       tour: "session",
@@ -1208,12 +1206,12 @@ function SessionPageInner() {
           trackEvent("deck_load_failed", { session_id: Number(sessionId), status: errorObj.status, reason: "auth_error" });
           return { status: "auth_error" as const, error: errStr, statusCode: errorObj.status };
         }
-        const errStr = errorObj.data?.error || errorObj.message || "Screening deck connection error. Tap retry to reconnect.";
+        const errStr = errorObj.data?.error || errorObj.message || "Couldn't load room movies. Tap retry to reconnect.";
         setDeckError(errStr);
         trackEvent("deck_load_failed", { session_id: Number(sessionId), status: errorObj.status, reason: "request_error" });
         return { status: "retryable_error" as const, error: errStr, statusCode: errorObj.status };
       }
-      const genericError = "Screening deck connection error. Tap retry to reconnect.";
+      const genericError = "Couldn't load room movies. Tap retry to reconnect.";
       setDeckError(genericError);
       trackEvent("deck_load_failed", { session_id: Number(sessionId), reason: "network_error" });
       return { status: "retryable_error" as const, error: genericError };
@@ -1260,6 +1258,7 @@ function SessionPageInner() {
         }
 
         if (s.ended) {
+          const wasTerminated = isSessionTerminatedRef.current;
           isSessionTerminatedRef.current = true;
           setSessionLocked(true);
           if (sReviewed > 0) {
@@ -1269,7 +1268,17 @@ function SessionPageInner() {
             loadMatchHistory();
             loadWatchlist();
             setSummaryLoaded(true);
-            trackEvent("session_summary_loaded", { session_id: s.id });
+            trackEvent("session_summary_loaded", {
+              ...(s.room_ref ? { room_ref: s.room_ref } : {}),
+            });
+            if (!wasTerminated) {
+              trackRoomCompletedOnce({
+                roomRef: s.room_ref || null,
+                matchedCount: sMatched,
+                reviewedCount: sReviewed,
+                endedReason: "ws_ended",
+              });
+            }
           }
           return;
         }
@@ -1630,7 +1639,16 @@ function SessionPageInner() {
               setSessionLocked(true);
               setPartnerStatus("offline");
               setSession((prev) => (prev ? { ...prev, ended: true } : prev));
-              trackEvent("session_ended_ws", { session_id: Number(id) });
+              trackEvent("session_ended_ws", {
+                ...(data.session?.room_ref ? { room_ref: data.session.room_ref } : {}),
+              });
+              if (typeof data.session?.matched_count === "number") {
+                trackRoomCompletedOnce({
+                  roomRef: data.session?.room_ref || null,
+                  matchedCount: data.session.matched_count,
+                  endedReason: "ws_ended",
+                });
+              }
               stopFallbackPolling();
               cleanupSocket(1000);
               loadMatchHistory();
@@ -2092,6 +2110,14 @@ function SessionPageInner() {
         const resReviewed = typeof res?.reviewed_count === "number"
           ? Math.max(res.reviewed_count, resMatched)
           : resMatched;
+        if (!res?.already_ended) {
+          trackRoomCompletedOnce({
+            roomRef: res?.room_ref || session?.room_ref || null,
+            matchedCount: resMatched,
+            reviewedCount: resReviewed,
+            endedReason: "manual_end",
+          });
+        }
         const resAffinity = (typeof res?.affinity_percent === "number" && (typeof res?.reviewed_count !== "number" || res.reviewed_count >= resMatched))
           ? res.affinity_percent
           : (resReviewed > 0 ? Math.min(100, Math.max(0, Math.round((resMatched / resReviewed) * 100))) : 0);
@@ -2445,9 +2471,9 @@ function SessionPageInner() {
         <p className="text-error text-sm font-medium text-center">{error}</p>
         <button
           onClick={() => window.location.reload()}
-          className="mt-2 h-11 px-6 rounded-xl bg-primary hover:bg-primary-hover text-surface text-xs font-semibold tracking-wider uppercase transition-colors"
+          className="mt-2 h-11 px-6 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-semibold tracking-wider uppercase transition-colors"
         >
-          Refresh Session
+          Refresh Room
         </button>
       </div>
     );
@@ -2456,8 +2482,8 @@ function SessionPageInner() {
   if (!session) {
     return (
       <CinematicLoader
-        message="Entering Screening Room"
-        submessage="Connecting to collaborative viewing room..."
+        message="Joining Room"
+        submessage="Loading your shared movies..."
         fullScreen={true}
       />
     );
@@ -2478,28 +2504,25 @@ function SessionPageInner() {
             <span className="material-symbols-outlined text-[32px]">exit_to_app</span>
           </div>
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-widest text-primary mb-1 block">
-              Screening Exited
-            </span>
             <h1 className="font-editorial text-2xl font-semibold tracking-tight text-foreground mb-1.5">
-              You Left the Screening
+              You Left the Room
             </h1>
-            <p className="text-foreground-secondary text-xs leading-relaxed max-w-xs mx-auto">
-              You have stepped out of this screening room. The host's session remains active until they conclude it.
+            <p className="text-foreground-secondary text-sm leading-relaxed max-w-xs mx-auto">
+              The host&apos;s room stays open until they close it.
             </p>
           </div>
           <div className="w-full flex flex-col gap-2.5">
             <button
               onClick={() => navigate("/home", { replace: true })}
-              className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm"
+              className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-sm transition-colors flex items-center justify-center gap-2 shadow-sm cursor-pointer"
             >
               Return Home
             </button>
             <button
               onClick={() => navigate("/sessions", { replace: true })}
-              className="w-full h-11 rounded-xl border border-border bg-surface hover:bg-surface-secondary text-foreground font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2"
+              className="w-full h-11 rounded-xl border border-border bg-surface hover:bg-surface-secondary text-foreground font-medium text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
-              View Screenings
+              View Rooms
             </button>
           </div>
         </div>
@@ -2535,31 +2558,31 @@ function SessionPageInner() {
 
         {/* ── Recap hero ── */}
         <div className="relative px-6 pt-12 pb-8 text-center border-b border-border/60 bg-surface">
-          <span className="text-[11px] font-semibold uppercase tracking-widest text-primary mb-1 block">
+          <span className="text-xs font-semibold text-primary mb-1 block">
             Screening Concluded
           </span>
           <h1 className="font-editorial text-3xl md:text-4xl font-semibold tracking-tight text-foreground mb-2">
-            Curated Matches
+            Room Matches
           </h1>
           <p className="text-foreground-secondary text-xs leading-relaxed max-w-sm mx-auto mb-6">
             {matches.length === 0
-              ? "No mutual selections this time. Diverse tastes make for the most expansive film conversations."
-              : `You and your partner found consensus on ${matches.length} film${matches.length !== 1 ? "s" : ""}.`}
+              ? "No matches this time. Try another round with slightly broader genres or eras."
+              : `You and your friend both liked ${matches.length} movie${matches.length !== 1 ? "s" : ""}.`}
           </p>
 
           {/* Stats row */}
           <div className="grid grid-cols-3 gap-3 max-w-xs mx-auto">
             <div className="rounded-xl bg-surface-secondary/70 border border-border p-3 flex flex-col items-center">
               <span data-testid="stat-reviewed-count" className="font-editorial text-2xl font-bold text-foreground">{effectiveReviewed}</span>
-              <span className="text-[10px] uppercase tracking-wider text-foreground-secondary font-medium mt-0.5">Reviewed</span>
+              <span className="text-xs text-foreground-secondary font-medium mt-0.5">Swiped</span>
             </div>
             <div className="rounded-xl bg-primary/10 border border-primary/30 p-3 flex flex-col items-center">
               <span data-testid="stat-matched-count" className="font-editorial text-2xl font-bold text-primary">{effectiveMatched}</span>
-              <span className="text-[10px] uppercase tracking-wider text-primary font-medium mt-0.5">Matched</span>
+              <span className="text-xs text-primary font-medium mt-0.5">Matched</span>
             </div>
             <div className="rounded-xl bg-surface-secondary/70 border border-border p-3 flex flex-col items-center">
               <span data-testid="stat-affinity-percent" className="font-editorial text-2xl font-bold text-foreground">{effectiveAffinity}%</span>
-              <span className="text-[10px] uppercase tracking-wider text-foreground-secondary font-medium mt-0.5">Affinity</span>
+              <span className="text-xs text-foreground-secondary font-medium mt-0.5">Match rate</span>
               <div className="w-full bg-border/60 h-1.5 rounded-full mt-2 overflow-hidden">
                 <motion.div
                   data-testid="recap-affinity-progress"
@@ -2735,6 +2758,44 @@ function SessionPageInner() {
               </div>
             );
           })}
+
+          {isGuestAccount && !loadingMatches && matches.length >= 1 && !matchConvertDismissed && (
+            <div className="pt-4">
+              <div
+                data-testid="post-match-guest-convert-card"
+                className="rounded-2xl border border-border bg-surface p-4 flex flex-col gap-3 shadow-2xs"
+              >
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-foreground">
+                    {matches.length === 1
+                      ? `Keep "${matches[0].movie_title}" easy to revisit`
+                      : `Keep all ${matches.length} matched films handy`}
+                  </p>
+                  <p className="text-xs text-foreground-secondary leading-relaxed">
+                    Linking an email and password preserves your existing guest account—keeping your rooms, Watchlist, and matches intact—and makes it easier to recover access across devices or if browser data is cleared (alongside your recovery key).
+                  </p>
+                </div>
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={dismissMatchConvertCard}
+                    aria-label="Dismiss post-match account prompt"
+                    className="min-h-11 sm:min-h-9 px-3 rounded-full border border-border bg-surface hover:bg-surface-secondary text-foreground-secondary hover:text-foreground text-xs font-medium transition-colors cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/convert?from=match")}
+                    className="min-h-11 sm:min-h-9 px-4 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-semibold transition-colors inline-flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
+                  >
+                    <span>Link email</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-[15px]">arrow_forward</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
           </BoundedOverscroll>
           </motion.div>
         </main>
@@ -2822,13 +2883,13 @@ function SessionPageInner() {
 
                 {selectedMatchDetail.overview && (
                   <div className="mb-5">
-                    <span className="text-xs font-semibold uppercase tracking-widest text-primary mb-1 block">Synopsis</span>
+                    <span className="text-xs font-semibold text-primary mb-1 block">Synopsis</span>
                     <p className="text-foreground text-sm leading-relaxed">{selectedMatchDetail.overview}</p>
                   </div>
                 )}
 
                 <div className="mb-5">
-                  <span className="text-[10px] font-semibold uppercase tracking-widest text-primary mb-2 block">Streaming Availability</span>
+                  <span className="text-xs font-semibold text-primary mb-2 block">Where to watch</span>
                   <StreamingOptions movieId={selectedMatchDetail.movie_id} movieTitle={selectedMatchDetail.movie_title} />
                 </div>
 
@@ -2838,7 +2899,7 @@ function SessionPageInner() {
                     onClick={() => toggleWatchlist(selectedMatchDetail.movie_id, selectedMatchDetail.session_id)}
                     confirmedClassName="ring-1 ring-primary/40"
                     errorClassName="border-error/60 bg-error/10 text-error"
-                    className={`flex-1 h-11 rounded-xl border text-xs font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
+                    className={`flex-1 h-11 rounded-xl border text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
                       watchlistedIds.has(selectedMatchDetail.movie_id)
                         ? "border-primary bg-primary/10 text-primary"
                         : "border-border bg-surface hover:bg-surface-secondary text-foreground"
@@ -2877,7 +2938,7 @@ function SessionPageInner() {
                   </ActionButton>
                   <button
                     onClick={() => setSelectedMatchDetail(null)}
-                    className="h-11 px-5 rounded-xl border border-border bg-surface hover:bg-surface-secondary text-foreground text-xs font-semibold uppercase tracking-wider transition-colors active:scale-95"
+                    className="h-11 px-5 rounded-xl border border-border bg-surface hover:bg-surface-secondary text-foreground text-sm font-medium transition-colors active:scale-95 cursor-pointer"
                   >
                     Close
                   </button>
@@ -2893,20 +2954,20 @@ function SessionPageInner() {
         </AnimatePresence>
 
         {/* ── Bottom CTAs ── */}
-        <div className="fixed bottom-0 left-0 right-0 max-w-lg mx-auto bg-background/95 backdrop-blur-md border-t border-border/60 p-4 flex flex-col gap-2.5 z-20">
+        <div className="fixed bottom-0 left-0 right-0 max-w-lg mx-auto apple-glass-chrome border-t border-border/55 px-4 pt-4 pb-[max(1rem,calc(0.5rem+env(safe-area-inset-bottom)))] flex flex-col gap-2.5 z-20">
           <button
-            onClick={() => { trackEvent("start_new_session_clicked"); navigate("/"); }}
-            className="w-full h-12 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm"
+            onClick={() => { trackEvent("start_new_session_clicked"); navigate("/session/create"); }}
+            className="w-full h-12 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 shadow-sm cursor-pointer"
           >
             <span className="material-symbols-outlined text-[18px]">add_circle</span>
-            Begin New Screening
+            Start New Room
           </button>
           <button
             onClick={() => navigate("/sessions?tab=history")}
-            className="w-full h-11 rounded-xl bg-surface border border-border hover:bg-surface-secondary text-foreground font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2"
+            className="w-full h-11 rounded-full bg-surface border border-border hover:bg-surface-secondary text-foreground font-medium text-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
           >
             <span className="material-symbols-outlined text-[18px]">history</span>
-            Screening Archives
+            Past Rooms
           </button>
         </div>
       </div>
@@ -2927,25 +2988,52 @@ function SessionPageInner() {
       }
       await navigator.clipboard.writeText(session.code);
       codeCopy.setConfirmed();
+      registerAndTrackInviteShare({
+        sessionId: session.id,
+        roomRef: session.room_ref,
+        channel: "copy_code",
+      });
     } catch {
       codeCopy.setError("Couldn't copy code automatically — select and copy manually.");
     }
   };
   const copyLink = async () => {
+    if (!session || !sessionLink) return;
+    const inviteId = createOpaqueInviteId();
+    const trackedUrl = buildInviteShareUrl(sessionLink, inviteId, "copy_link");
     linkCopy.setPending();
     try {
       if (!navigator.clipboard?.writeText) {
         throw new Error("Clipboard unavailable");
       }
-      await navigator.clipboard.writeText(sessionLink);
+      await navigator.clipboard.writeText(trackedUrl);
       linkCopy.setConfirmed();
+      registerAndTrackInviteShare({
+        sessionId: session.id,
+        roomRef: session.room_ref,
+        channel: "copy_link",
+        inviteId,
+      });
     } catch {
       linkCopy.setError("Couldn't copy link automatically — share manually.");
     }
   };
   const shareLink = async () => {
+    if (!session || !sessionLink) return;
     if (navigator.share) {
-      await navigator.share({ title: "Join my Flick cinema session", url: sessionLink }).catch(() => {});
+      const inviteId = createOpaqueInviteId();
+      const trackedUrl = buildInviteShareUrl(sessionLink, inviteId, "web_share");
+      try {
+        await navigator.share({ title: "Join my movie room on Flick", url: trackedUrl });
+        registerAndTrackInviteShare({
+          sessionId: session.id,
+          roomRef: session.room_ref,
+          channel: "web_share",
+          inviteId,
+        });
+      } catch {
+        // Ignore cancelled share
+      }
     } else {
       copyLink();
     }
@@ -2955,9 +3043,9 @@ function SessionPageInner() {
     return (
       <div className="bg-background font-sans text-foreground min-h-screen min-h-[100dvh] flex flex-col items-center justify-center px-4 sm:px-6">
         {partnerJoinedToast && (
-          <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 bg-primary text-surface text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 animate-fade-in-down uppercase tracking-wider">
+          <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 bg-primary text-primary-foreground text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 animate-fade-in-down">
             <span className="material-symbols-outlined text-[16px]">person_add</span>
-            {partnerJoinedToastMsg || "Collaborator connected"}
+            {partnerJoinedToastMsg || "Friend joined"}
           </div>
         )}
 
@@ -2968,14 +3056,11 @@ function SessionPageInner() {
           </div>
 
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-widest text-primary mb-1 block">
-              Collaborative Deck
-            </span>
             <h1 className="font-editorial text-2xl md:text-3xl font-semibold tracking-tight text-foreground mb-1.5">
-              Awaiting Second Viewer
+              Waiting for a friend
             </h1>
-            <p className="text-foreground-secondary text-xs leading-relaxed max-w-xs mx-auto">
-              Share the invitation code below to synchronize your screening deck.
+            <p className="text-foreground-secondary text-sm leading-relaxed max-w-xs mx-auto">
+              Share the code below so your friend can join this room.
             </p>
           </div>
 
@@ -3078,11 +3163,19 @@ function SessionPageInner() {
                     <button
                       type="button"
                       onClick={() => {
-                        if (!sessionLink) return;
+                        if (!session || !sessionLink) return;
+                        const inviteId = createOpaqueInviteId();
+                        const trackedUrl = buildInviteShareUrl(sessionLink, inviteId, "whatsapp");
                         const text = encodeURIComponent(
-                          `🎬 Join my movie night on Flick! Swipe together to match on what to watch in 3 minutes:\n${sessionLink}`
+                          `🎬 Join my movie night on Flick! Swipe together to match on what to watch in 3 minutes:\n${trackedUrl}`
                         );
                         window.open(`https://api.whatsapp.com/send?text=${text}`, "_blank", "noopener,noreferrer");
+                        registerAndTrackInviteShare({
+                          sessionId: session.id,
+                          roomRef: session.room_ref,
+                          channel: "whatsapp",
+                          inviteId,
+                        });
                       }}
                       className="w-full h-11 rounded-xl bg-[#25D366]/15 hover:bg-[#25D366]/25 border border-[#25D366]/40 text-[#25D366] font-semibold text-xs tracking-wider uppercase transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-[0.99]"
                     >
@@ -3092,7 +3185,7 @@ function SessionPageInner() {
                     <button
                       type="button"
                       onClick={shareLink}
-                      className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+                      className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm cursor-pointer"
                     >
                       <span className="material-symbols-outlined text-[16px]">ios_share</span>
                       <span>Share Invite</span>
@@ -3153,7 +3246,12 @@ function SessionPageInner() {
         onFetchMetadata={() => fetchMetadata(matchedMovie.id, matchedMovie.title)}
         onTrailerClick={() => trackEvent("match_trailer_clicked", { movie_id: matchedMovie.id })}
         sessionCode={session?.code}
-        onSharePassClick={() => trackEvent("match_share_pass_clicked", { movie_id: matchedMovie.id, code: session?.code })}
+        onSharePassClick={() =>
+          trackEvent("match_share_pass_clicked", {
+            movie_id: matchedMovie.id,
+            ...(session?.room_ref ? { room_ref: session.room_ref } : {}),
+          })
+        }
       />
     );
   }
@@ -3179,13 +3277,13 @@ function SessionPageInner() {
 
           <div>
             <span className="text-[11px] font-semibold uppercase tracking-widest text-primary mb-1 block">
-              Curatorial Alignment
+              Hang tight
             </span>
             <h1 className="font-editorial text-2xl md:text-3xl font-semibold tracking-tight text-foreground mb-1.5">
-              Awaiting Partner Preferences
+              Waiting for your friend…
             </h1>
             <p className="text-foreground-secondary text-xs leading-relaxed max-w-xs mx-auto">
-              Your cinematic taste parameters are locked in. Waiting for your companion to submit their questionnaire.
+              You're all set. Just waiting for your friend to pick their preferences.
             </p>
           </div>
 
@@ -3223,19 +3321,19 @@ function SessionPageInner() {
 
           <div>
             <span className="text-[11px] font-semibold uppercase tracking-widest text-primary mb-1 block">
-              Curatorial Alignment
+              Quick setup
             </span>
             <h1 className="font-editorial text-2xl md:text-3xl font-semibold tracking-tight text-foreground mb-1.5">
-              Set Your Taste Parameters
+              Tell us what you like
             </h1>
             <p className="text-foreground-secondary text-xs leading-relaxed max-w-xs mx-auto">
-              Please complete your questionnaire to curate the collaborative screening deck.
+              Answer a few quick questions so we can find movies you'll both enjoy.
             </p>
           </div>
 
           <button
             onClick={() => navigate(`/session/${id}/preferences`)}
-            className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs tracking-wider uppercase transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+            className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs tracking-wider uppercase transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
           >
             <span className="material-symbols-outlined text-[16px]">tune</span>
             Complete Questionnaire
@@ -3265,13 +3363,13 @@ function SessionPageInner() {
 
           <div>
             <span className="text-[11px] font-semibold uppercase tracking-widest text-primary mb-1 block">
-              Curated Manifest Concluded
+              All done!
             </span>
             <h2 className="font-editorial text-2xl md:text-3xl font-semibold tracking-tight text-foreground mb-1.5">
-              Screening Deck Concluded
+              You've seen them all
             </h2>
             <p className="text-foreground-secondary text-xs leading-relaxed max-w-xs mx-auto">
-              Every curated film in this {totalDeckCards}-title manifest has been evaluated by participants. Proceed to the screening summary to see your joint selections.
+              You and your friend have rated all {totalDeckCards} movies. See what you both liked!
             </p>
           </div>
 
@@ -3279,14 +3377,14 @@ function SessionPageInner() {
             <button
               onClick={endSession}
               disabled={endSessionLoading || sessionLocked || session?.ended}
-              className="w-full h-12 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm"
+              className="w-full h-12 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm"
             >
               {endSessionLoading ? (
-                <span className="size-4 border-2 border-surface border-t-transparent rounded-full animate-spin" />
+                <span className="size-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
               ) : (
                 <>
                   <span className="material-symbols-outlined text-[18px]">movie</span>
-                  Conclude Screening & View Matches
+                  See What You Matched
                 </>
               )}
             </button>
@@ -3314,7 +3412,7 @@ function SessionPageInner() {
                 Connection Notice
               </span>
               <h1 className="font-editorial text-2xl md:text-3xl font-semibold tracking-tight text-foreground mb-1.5">
-                Screening Deck Unavailable
+                Couldn't load movies
               </h1>
               <p className="text-foreground-secondary text-xs leading-relaxed max-w-xs mx-auto" data-testid="deck-error-message">
                 {deckError}
@@ -3328,10 +3426,10 @@ function SessionPageInner() {
                 if (id) fetchDeckCard(id);
               }}
               data-testid="deck-retry-button"
-              className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm"
+              className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm"
             >
               <span className="material-symbols-outlined text-[16px]">refresh</span>
-              Retry Screening Deck
+              Try Again
             </button>
           </div>
         </div>
@@ -3387,7 +3485,7 @@ function SessionPageInner() {
       try {
         const recos = await apiRequest(`/api/recommendations/?session_id=${id}`);
         if (recos.exhausted || recos.movies.length === 0) {
-          setError("All curated titles for these parameters have been reviewed.");
+          setError("No more movies match right now.");
         } else {
           const newMovies = Array.isArray(recos.movies) ? recos.movies : [];
           setMovies(newMovies);
@@ -3396,7 +3494,7 @@ function SessionPageInner() {
           trackEvent("movies_refetched", { session_id: Number(id), count: newMovies.length });
         }
       } catch {
-        setError("Failed to load more films");
+        setError("Couldn't load more movies — try again.");
       } finally {
         setCheckingMore(false);
       }
@@ -3411,13 +3509,13 @@ function SessionPageInner() {
 
           <div>
             <span className="text-[11px] font-semibold uppercase tracking-widest text-primary mb-1 block">
-              Deck Exhausted
+              You've seen them all
             </span>
             <h2 className="font-editorial text-2xl font-semibold tracking-tight text-foreground mb-1.5">
-              Batch Concluded
+              No more movies
             </h2>
             <p className="text-foreground-secondary text-xs leading-relaxed max-w-xs mx-auto">
-              You have reviewed all current film recommendations for this session.
+              You've gone through all the movies for this session.
             </p>
           </div>
 
@@ -3425,14 +3523,14 @@ function SessionPageInner() {
             <button
               onClick={fetchMoreMovies}
               disabled={checkingMore}
-              className="w-full h-12 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
+              className="w-full h-12 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
             >
               {checkingMore ? (
-                <span className="size-4 border-2 border-surface border-t-transparent rounded-full animate-spin" />
+                <span className="size-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
               ) : (
                 <>
                   <span className="material-symbols-outlined text-[18px]">refresh</span>
-                  Load Extended Catalog
+                  Load More Movies
                 </>
               )}
             </button>
@@ -3445,7 +3543,7 @@ function SessionPageInner() {
               {endSessionLoading ? (
                 <span className="size-4 border-2 border-foreground border-t-transparent rounded-full animate-spin" />
               ) : (
-                "Conclude Screening & View Matches"
+                "Finish & See Matches"
               )}
             </button>
           </div>
@@ -3503,7 +3601,7 @@ function SessionPageInner() {
       {/* ── Partner status pill (top bar) ── */}
       <div
         data-tour="session-header"
-        className="flex items-center justify-between px-4 sm:px-6 py-2 sm:py-2.5 bg-background/95 backdrop-blur-md border-b border-border/60 z-10 relative shrink-0"
+        className="flex items-center justify-between px-4 sm:px-6 py-2 sm:py-2.5 apple-glass-chrome border-b border-border/55 z-10 relative shrink-0"
       >
         <div className="flex items-center gap-2 min-w-0">
           <div className="relative flex items-center justify-center shrink-0">
@@ -3528,14 +3626,23 @@ function SessionPageInner() {
             />
           </div>
           <span className="text-xs font-medium text-foreground-secondary tracking-wide truncate max-w-[180px] sm:max-w-xs">
-            {partnerStatus === "online"  && (effectivePartnerName ? `${effectivePartnerName} connected` : "Partner connected")}
-            {partnerStatus === "swiping" && (effectivePartnerName ? `${effectivePartnerName} reviewing…` : "Partner reviewing…")}
-            {partnerStatus === "offline" && (effectivePartnerName ? `${effectivePartnerName} disconnected` : "Partner disconnected")}
+            {partnerStatus === "online"  && (effectivePartnerName ? `${effectivePartnerName} connected` : "Friend connected")}
+            {partnerStatus === "swiping" && (effectivePartnerName ? `${effectivePartnerName} swiping…` : "Friend swiping…")}
+            {partnerStatus === "offline" && (effectivePartnerName ? `${effectivePartnerName} disconnected` : "Friend disconnected")}
           </span>
         </div>
 
         {/* End / Preferences top-right */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowSessionTour(true)}
+            className="size-11 sm:size-9 rounded-full flex items-center justify-center text-foreground-secondary hover:text-foreground hover:bg-surface-secondary transition-colors touch-manipulation"
+            title="Swipe guide"
+            aria-label="Swipe guide"
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-[19px] sm:text-[18px]">help</span>
+          </button>
           <button
             onClick={() => setShowReQuestionnaire(true)}
             className="size-11 sm:size-9 rounded-full flex items-center justify-center text-foreground-secondary hover:text-foreground hover:bg-surface-secondary transition-colors touch-manipulation"
@@ -3549,7 +3656,7 @@ function SessionPageInner() {
               onClick={leaveSession}
               disabled={leaveSessionLoading || sessionLocked || session?.ended}
               data-testid="leave-screening-btn"
-              className="inline-flex min-h-11 sm:min-h-9 items-center px-2.5 -mr-2 rounded-lg text-xs font-semibold uppercase tracking-wider text-foreground-secondary hover:text-foreground hover:bg-surface-secondary transition-colors disabled:opacity-50 cursor-pointer touch-manipulation"
+              className="inline-flex min-h-11 sm:min-h-9 items-center px-2.5 -mr-2 rounded-lg text-xs font-semibold text-foreground-secondary hover:text-foreground hover:bg-surface-secondary transition-colors disabled:opacity-50 cursor-pointer touch-manipulation"
             >
               {leaveSessionLoading ? "Leaving…" : "Leave"}
             </button>
@@ -3561,9 +3668,9 @@ function SessionPageInner() {
               }}
               disabled={endSessionLoading || sessionLocked || session?.ended}
               data-testid="conclude-screening-btn"
-              className="inline-flex min-h-11 sm:min-h-9 items-center px-2.5 -mr-2 rounded-lg text-xs font-semibold uppercase tracking-wider text-foreground-secondary hover:text-foreground hover:bg-surface-secondary transition-colors disabled:opacity-50 cursor-pointer touch-manipulation"
+              className="inline-flex min-h-11 sm:min-h-9 items-center px-2.5 -mr-2 rounded-lg text-xs font-semibold text-foreground-secondary hover:text-foreground hover:bg-surface-secondary transition-colors disabled:opacity-50 cursor-pointer touch-manipulation"
             >
-              {endSessionLoading ? "Concluding…" : "Conclude"}
+              {endSessionLoading ? "Ending…" : "End Room"}
             </button>
           )}
         </div>
@@ -3571,7 +3678,7 @@ function SessionPageInner() {
 
       {/* ── Live affinity hairline indicator (interpolated spring width) ── */}
       {typeof session?.affinity_percent === "number" && (
-        <div className="w-full bg-border/40 h-1 overflow-hidden relative" title={`Affinity: ${session.affinity_percent}%`}>
+        <div className="w-full bg-border/40 h-1 overflow-hidden relative" title={`Match rate: ${session.affinity_percent}%`}>
           <motion.div
             data-testid="live-affinity-bar"
             className="h-full bg-primary relative"
@@ -3585,7 +3692,7 @@ function SessionPageInner() {
       {/* ── Slot type badge (Collaborative Deck) ── */}
       {isManifestDeck && currentDeckCard?.slot_type && (
         <div className="flex justify-center pt-2 px-6 z-10">
-          <span className="text-[10px] uppercase tracking-widest font-semibold px-2.5 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary">
+          <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary capitalize">
             {currentDeckCard.slot_type.replace(/_/g, " ")}
           </span>
         </div>
@@ -3609,7 +3716,7 @@ function SessionPageInner() {
               setDeckError(null);
               if (id) fetchDeckCard(id);
             }}
-            className="px-2.5 py-1 text-[11px] font-semibold bg-amber-500/20 hover:bg-amber-500/30 rounded-lg transition-colors shrink-0"
+            className="relative px-2.5 py-1 text-[11px] font-semibold bg-amber-500/20 hover:bg-amber-500/30 rounded-lg active:scale-[0.97] transition-all shrink-0 cursor-pointer before:content-[''] before:absolute before:-inset-2"
           >
             Retry
           </button>
@@ -3619,7 +3726,7 @@ function SessionPageInner() {
       {/* ── Partner disconnected notification ── */}
       {partnerDisconnected && (
         <div className="mx-6 mt-2 rounded-xl bg-amber-500/10 border border-amber-500/20 px-3.5 py-2 text-xs text-amber-700 dark:text-amber-300 text-center z-10">
-          {effectivePartnerName ? `${effectivePartnerName} temporarily disconnected. Awaiting reconnection…` : "Partner temporarily disconnected. Awaiting reconnection…"}
+          {effectivePartnerName ? `${effectivePartnerName} temporarily disconnected. Waiting for reconnection…` : "Your friend temporarily disconnected. Waiting for reconnection…"}
         </div>
       )}
 
@@ -3630,7 +3737,7 @@ function SessionPageInner() {
           className="mx-6 mt-2 rounded-xl bg-surface border border-border px-3.5 py-2 text-xs text-foreground-secondary text-center z-10 flex items-center justify-center gap-2"
         >
           <span className="material-symbols-outlined text-[14px]">person_remove</span>
-          <span>{effectivePartnerName ? `${effectivePartnerName} has left the screening.` : "Your partner has left the screening."} Your session remains active.</span>
+          <span>{effectivePartnerName ? `${effectivePartnerName} has left the room.` : "Your friend has left the room."} Your room stays open.</span>
         </div>
       )}
 
@@ -3646,9 +3753,9 @@ function SessionPageInner() {
               <span className="absolute inset-0 rounded-full border border-primary/40 animate-ping" style={{ animationDuration: "2s" }} />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold text-primary uppercase tracking-wider leading-none mb-0.5">Partner catching up</p>
-              <p className="text-[10px] text-foreground-secondary leading-tight truncate">
-                {effectivePartnerName ? `Waiting for ${effectivePartnerName}…` : "Waiting for your partner…"}
+              <p className="text-xs font-semibold text-primary leading-none mb-0.5">Partner catching up</p>
+              <p className="text-[11px] text-foreground-secondary leading-tight truncate">
+                {effectivePartnerName ? `Waiting for ${effectivePartnerName}…` : "Waiting for your friend…"}
               </p>
             </div>
           </div>
@@ -3658,26 +3765,35 @@ function SessionPageInner() {
                 onClick={handleUndo}
                 disabled={undoLoading}
                 data-testid="waiting-undo-btn"
-                className="h-7 px-2.5 rounded-lg border border-border bg-surface text-foreground-secondary hover:text-foreground text-[10px] font-semibold uppercase tracking-wider transition-colors disabled:opacity-50 flex items-center gap-1"
+                className="relative h-8 sm:h-7 px-2.5 rounded-lg border border-border bg-surface text-foreground-secondary hover:text-foreground text-[11px] font-semibold active:scale-[0.97] transition-all disabled:opacity-50 flex items-center gap-1 before:content-[''] before:absolute before:-inset-y-1.5 before:-inset-x-1 cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[13px]">undo</span>
                 Undo
               </button>
             )}
             <button
-              onClick={() => id && fetchDeckCard(id)}
+              onClick={async () => {
+                if (!id || checkingPartner) return;
+                setCheckingPartner(true);
+                try {
+                  await fetchDeckCard(id);
+                } finally {
+                  setCheckingPartner(false);
+                }
+              }}
+              disabled={checkingPartner}
               data-testid="check-partner-status-btn"
-              className="h-7 px-2.5 rounded-lg bg-primary/15 hover:bg-primary/25 text-primary text-[10px] font-semibold uppercase tracking-wider transition-colors flex items-center gap-1"
+              className="relative h-8 sm:h-7 px-2.5 rounded-lg bg-primary/15 hover:bg-primary/25 text-primary text-[11px] font-semibold active:scale-[0.97] transition-all disabled:opacity-60 flex items-center gap-1 before:content-[''] before:absolute before:-inset-y-1.5 before:-inset-x-1 cursor-pointer"
             >
-              <span className="material-symbols-outlined text-[13px]">refresh</span>
-              Check
+              <span className={`material-symbols-outlined text-[13px] ${checkingPartner ? "animate-spin" : ""}`}>refresh</span>
+              {checkingPartner ? "Checking…" : "Check"}
             </button>
             <button
               onClick={session?.user_role === "guest" ? leaveSession : () => setShowEndConfirm(true)}
               disabled={endSessionLoading || leaveSessionLoading || sessionLocked || session?.ended}
               data-testid="waiting-leave-btn"
-              className="h-7 px-2 rounded-lg border border-border bg-surface text-foreground-secondary hover:text-foreground text-[10px] font-semibold uppercase tracking-wider transition-colors disabled:opacity-50"
-              title={session?.user_role === "guest" ? "Leave screening" : "End screening"}
+              className="relative h-8 sm:h-7 px-2.5 rounded-lg border border-border bg-surface text-foreground-secondary hover:text-foreground text-[11px] font-semibold active:scale-[0.97] transition-all disabled:opacity-50 before:content-[''] before:absolute before:-inset-y-1.5 before:-inset-x-1 cursor-pointer"
+              title={session?.user_role === "guest" ? "Leave room" : "End room"}
             >
               <span className="material-symbols-outlined text-[13px]">exit_to_app</span>
             </button>
@@ -3851,7 +3967,7 @@ function SessionPageInner() {
             disabled={!canSwipe}
             className={`size-12 sm:size-13 md:size-14 rounded-full border border-border bg-surface flex items-center justify-center shadow-sm transition-all ${
               canSwipe
-                ? "hover:border-rose-500/80 hover:text-rose-500 hover:shadow-[0_0_20px_rgba(244,63,94,0.2)] text-foreground-secondary hover:scale-105 active:scale-90 cursor-pointer"
+                ? "hover:border-error/80 hover:text-error hover:bg-error/5 text-foreground-secondary hover:scale-105 active:scale-90 cursor-pointer"
                 : "opacity-40 cursor-not-allowed text-foreground-secondary/40"
             }`}
             title="Pass"
@@ -3866,9 +3982,9 @@ function SessionPageInner() {
             data-tour="session-like"
             onClick={() => handleSwipe("like")}
             disabled={!canSwipe}
-            className={`size-13 sm:size-15 md:size-16 rounded-full bg-primary text-surface flex items-center justify-center shadow-md transition-all ${
+            className={`size-13 sm:size-15 md:size-16 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-md transition-all ${
               canSwipe
-                ? "hover:bg-primary-hover hover:scale-105 hover:shadow-[0_0_25px_rgba(16,185,129,0.3)] active:scale-90 cursor-pointer"
+                ? "hover:bg-primary-hover hover:scale-105 hover:shadow-lg active:scale-90 cursor-pointer"
                 : "opacity-40 cursor-not-allowed"
             }`}
             title="Recommend"
@@ -3882,23 +3998,23 @@ function SessionPageInner() {
           {/* Super-like */}
           <div className="relative">
             {showSuperLikeBurst && (
-              <div className="absolute inset-0 rounded-full bg-primary/20 animate-ping pointer-events-none" />
+              <div className="absolute inset-0 rounded-full bg-rating/25 animate-ping pointer-events-none" />
             )}
             <motion.button
               whileTap={canSwipe ? { scale: 0.88 } : undefined}
               data-tour="session-superlike"
               onClick={handleSuperLike}
               disabled={!canSwipe}
-              className={`size-11 md:size-12 rounded-full border border-primary/40 bg-primary/10 text-primary flex items-center justify-center shadow-sm transition-all touch-manipulation ${
+              className={`size-11 md:size-12 rounded-full border border-rating/45 bg-rating/12 text-rating flex items-center justify-center shadow-sm transition-all touch-manipulation ${
                 canSwipe
-                  ? "hover:bg-primary/20 hover:scale-105 hover:shadow-[0_0_20px_rgba(245,158,11,0.25)] active:scale-90 cursor-pointer"
+                  ? "hover:bg-rating/20 hover:border-rating hover:scale-105 active:scale-90 cursor-pointer"
                   : "opacity-40 cursor-not-allowed"
               }`}
               title="Priority interest"
               aria-label="Priority interest"
             >
               {superLikeLoading ? (
-                <span className="size-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                <span className="size-4 border-2 border-rating border-t-transparent rounded-full animate-spin" />
               ) : (
                 <span className="material-symbols-outlined text-[18px] sm:text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
               )}
@@ -3909,7 +4025,7 @@ function SessionPageInner() {
         {/* Film counter */}
         <p
           data-tour="session-progress"
-          className="text-center text-[10px] uppercase tracking-widest font-semibold text-foreground-secondary mt-1.5 sm:mt-2.5"
+          className="text-center text-xs font-medium text-foreground-secondary mt-1.5 sm:mt-2.5"
         >
           {isManifestDeck
             ? `Film ${deckCardIndex + 1} of ${totalDeckCards}`
@@ -4026,21 +4142,24 @@ function SessionPageInner() {
                         {formatRuntime(movie.runtime)}
                       </span>
                     )}
-                    {movie.trailer_url && (
-                      <a
-                        href={movie.trailer_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/30 text-primary text-xs font-semibold hover:bg-primary/20 transition-colors"
-                      >
-                        <span className="material-symbols-outlined text-[16px]">play_circle</span>
-                        Trailer
-                      </a>
-                    )}
+                    {(() => {
+                      const safeTrailer = safeExternalUrl(movie.trailer_url);
+                      return safeTrailer ? (
+                        <a
+                          href={safeTrailer}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/30 text-primary text-xs font-semibold hover:bg-primary/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        >
+                          <span aria-hidden="true" className="material-symbols-outlined text-[16px]">play_circle</span>
+                          Trailer
+                        </a>
+                      ) : null;
+                    })()}
                   </div>
 
                   <div>
-                    <span className="text-[10px] font-semibold uppercase tracking-widest text-primary mb-2 block">Streaming Availability</span>
+                    <span className="text-xs font-semibold text-primary mb-2 block">Where to watch</span>
                     <button
                       onClick={() => { setShowInfoSheet(false); openStreamingSheet(movie.id, movie.title); }}
                       className="flex items-center gap-2 w-full px-4 py-3 rounded-xl border border-border bg-surface-secondary hover:bg-surface-secondary/70 transition-colors text-left"
@@ -4126,9 +4245,10 @@ function SessionPageInner() {
                         const label = type === "flatrate" ? "Subscription" : type === "rent" ? "Digital Rental" : "Digital Purchase";
                         return (
                           <div key={type}>
-                            <span className="text-[10px] font-semibold text-primary uppercase tracking-widest mb-1.5 block">{label}</span>
+                            <span className="text-xs font-semibold text-primary mb-1.5 block">{label}</span>
                             <div className="flex flex-col gap-1.5">
                               {group.map((p, i) => {
+                                const safeProviderUrl = safeExternalUrl(p.url);
                                 const item = (
                                   <div key={i} className="flex items-center gap-3 bg-surface-secondary/60 hover:bg-surface-secondary rounded-xl px-3 py-2 border border-border transition-colors">
                                     {p.logo_url ? (
@@ -4139,15 +4259,15 @@ function SessionPageInner() {
                                       </div>
                                     )}
                                     <span className="text-xs font-medium text-foreground flex-1">{p.name}</span>
-                                    {p.url && (
-                                      <span className="material-symbols-outlined text-foreground-secondary text-[14px]">open_in_new</span>
+                                    {safeProviderUrl && (
+                                      <span aria-hidden="true" className="material-symbols-outlined text-foreground-secondary text-[14px]">open_in_new</span>
                                     )}
                                   </div>
                                 );
-                                return p.url ? (
+                                return safeProviderUrl ? (
                                   <a
                                     key={i}
-                                    href={p.url}
+                                    href={safeProviderUrl}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     onClick={() =>
@@ -4158,7 +4278,7 @@ function SessionPageInner() {
                                         session_id: Number(id) || undefined,
                                       })
                                     }
-                                    className="block focus:outline-hidden"
+                                    className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                   >
                                     {item}
                                   </a>
@@ -4170,7 +4290,7 @@ function SessionPageInner() {
                           </div>
                         );
                       })}
-                      <div className="pt-2 text-[10px] text-foreground-secondary text-center font-sans">
+                      <div className="pt-2 text-xs text-foreground-secondary text-center font-sans">
                         Data provided by JustWatch via TMDB
                       </div>
                     </div>
@@ -4222,7 +4342,7 @@ function SessionPageInner() {
                       } catch { /* ignored */ }
                       navigate(`/session/${id}/preferences`);
                     }}
-                    className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs tracking-wider uppercase transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+                    className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs tracking-wider uppercase transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
                   >
                     <span className="material-symbols-outlined text-[16px]">tune</span>
                     Reconfigure Taste Parameters
@@ -4276,9 +4396,9 @@ function SessionPageInner() {
           <div className="w-full max-w-sm bg-surface border border-border rounded-2xl shadow-xl p-6 flex flex-col gap-4">
             <div className="flex flex-col gap-1 text-center">
               <span className="material-symbols-outlined text-primary text-[32px] mx-auto">stop_circle</span>
-              <h2 className="font-editorial text-lg font-semibold tracking-tight text-foreground">End Screening?</h2>
+              <h2 className="font-editorial text-lg font-semibold tracking-tight text-foreground">End this room?</h2>
               <p className="text-xs text-foreground-secondary leading-relaxed">
-                This will end the screening for both participants. Your match history and screening archive will be preserved.
+                This will end the room for both of you. Your matches will still be saved in Past Rooms.
               </p>
             </div>
             {endSessionError && (
@@ -4295,14 +4415,14 @@ function SessionPageInner() {
                 onClick={endSession}
                 disabled={endSessionLoading}
                 data-testid="end-confirm-proceed-btn"
-                className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-60 cursor-pointer touch-manipulation"
+                className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-60 cursor-pointer touch-manipulation"
               >
                 {endSessionLoading ? (
-                  <span className="size-4 border-2 border-surface border-t-transparent rounded-full animate-spin" />
+                  <span className="size-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
                 ) : (
                   <>
                     <span className="material-symbols-outlined text-[16px]">stop_circle</span>
-                    End Screening for Both
+                    End Room for Both
                   </>
                 )}
               </button>
@@ -4314,7 +4434,7 @@ function SessionPageInner() {
                 disabled={endSessionLoading}
                 className="w-full h-11 rounded-xl border border-border bg-surface hover:bg-surface-secondary text-foreground font-semibold text-xs tracking-wider uppercase transition-colors disabled:opacity-50 cursor-pointer touch-manipulation"
               >
-                Keep Screening
+                Keep Room
               </button>
             </div>
           </div>
@@ -4325,7 +4445,7 @@ function SessionPageInner() {
       <SpotlightTour
         isOpen={showSessionTour}
         steps={SESSION_TOUR_STEPS}
-        ariaLabel="Screening room tutorial"
+        ariaLabel="Room guide"
         onStepChange={(index, step) => {
           sessionTourStepRef.current = { index, id: step.id };
         }}

@@ -171,7 +171,7 @@ export function CurtainCallMatchModal({
           onDismiss();
         }
       }}
-      className="fixed inset-0 z-50 bg-background/95 backdrop-blur-md overflow-y-auto overscroll-contain px-4 py-6 sm:p-6 sm:py-8 flex flex-col items-center outline-none"
+      className="fixed inset-0 z-50 apple-glass-chrome overflow-y-auto overscroll-contain px-4 py-6 sm:p-6 sm:py-8 flex flex-col items-center outline-none"
     >
       {/* Prominent top-right Close button for instant dismissal & mobile navigation */}
       <button
@@ -229,11 +229,11 @@ export function CurtainCallMatchModal({
         <div className="text-center pt-0 mb-0.5">
           <span
             data-testid="match-stamp-badge"
-            className={`text-[10px] font-semibold uppercase tracking-widest mb-0.5 inline-block ${
+            className={`text-xs font-semibold mb-0.5 inline-block ${
               styleTier === "antique_brass"
-                ? "text-amber-400 font-bold"
+                ? "text-rating font-bold"
                 : styleTier === "amber"
-                ? "text-amber-500"
+                ? "text-rating"
                 : styleTier === "emerald"
                 ? "text-primary"
                 : "text-foreground-secondary"
@@ -247,7 +247,7 @@ export function CurtainCallMatchModal({
           >
             {headingTitle}
           </h1>
-          <p className="text-foreground-secondary text-[11px] sm:text-xs">
+          <p className="text-foreground-secondary text-xs">
             {subtitleText}
           </p>
 
@@ -256,7 +256,7 @@ export function CurtainCallMatchModal({
             ["mutual", "host", "guest"].includes(matchedMovie.superlike_attribution) && (
               <div
                 data-testid="match-attribution-badge"
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider mt-1.5 border ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold mt-1.5 border ${
                   styleTier === "antique_brass"
                     ? "bg-amber-950/40 border-amber-500/50 text-amber-300"
                     : styleTier === "amber"
@@ -321,9 +321,9 @@ export function CurtainCallMatchModal({
                     ? { type: "spring", stiffness: 380, damping: 22 }
                     : { duration: 0.2 }
                 }
-                className={`flex-1 flex items-center justify-center py-2 px-2.5 rounded-l-md border-y border-l text-[9px] sm:text-[10px] font-mono tracking-wider sm:tracking-widest relative overflow-hidden select-none border-dashed border-r-0 ${
+                className={`flex-1 flex items-center justify-center py-2 px-2.5 rounded-l-md border-y border-l text-[11px] font-medium relative overflow-hidden select-none border-dashed border-r-0 ${
                   styleTier === "antique_brass"
-                    ? "bg-amber-500/15 dark:bg-[#181510] border-amber-500/60 text-amber-800 dark:text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.2)]"
+                    ? "bg-amber-500/15 dark:bg-[#181510] border-amber-500/60 text-amber-800 dark:text-amber-200 shadow-xs"
                     : styleTier === "amber"
                     ? "bg-amber-500/10 dark:bg-[#19150e] border-amber-500/40 text-amber-800 dark:text-amber-300/90"
                     : styleTier === "emerald"
@@ -336,15 +336,15 @@ export function CurtainCallMatchModal({
                   className="absolute -left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-background border-r border-border/40 pointer-events-none"
                   aria-hidden="true"
                 />
-                <span className="font-semibold truncate">ADMIT ONE · SCREENING A</span>
+                <span className="font-semibold truncate">Participant A</span>
               </motion.div>
 
-              {/* Center Blind-Embossed Cinema Society Seal */}
+              {/* Center Match Seal */}
               <div
                 data-testid="cinema-society-seal"
-                className={`z-10 -mx-1.5 px-2 py-0.5 rounded-full border text-[7px] sm:text-[8px] font-bold tracking-wider uppercase shadow-md flex items-center gap-1 select-none shrink-0 ${
+                className={`z-10 -mx-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-semibold shadow-sm flex items-center gap-1 select-none shrink-0 ${
                   styleTier === "antique_brass"
-                    ? "bg-gradient-to-r from-amber-600 via-amber-400 to-amber-600 border-amber-300 text-black font-extrabold shadow-[0_0_15px_rgba(245,158,11,0.45)]"
+                    ? "bg-gradient-to-r from-amber-600 via-amber-400 to-amber-600 border-amber-300 text-black font-bold shadow-sm"
                     : styleTier === "amber"
                     ? "bg-amber-950/90 border-amber-500/60 text-amber-300"
                     : styleTier === "emerald"
@@ -353,13 +353,13 @@ export function CurtainCallMatchModal({
                 }`}
               >
                 <span
-                  className="material-symbols-outlined text-[10px]"
+                  className="material-symbols-outlined text-[12px]"
                   style={{ fontVariationSettings: "'FILL' 1" }}
                   aria-hidden="true"
                 >
                   {styleTier === "antique_brass" || styleTier === "amber" ? "stars" : "verified"}
                 </span>
-                <span>FLICK CINEMA SOCIETY · MUTUAL SELECTION</span>
+                <span>Mutual Selection</span>
               </div>
 
               {/* Right Ticket Stub */}
@@ -376,9 +376,9 @@ export function CurtainCallMatchModal({
                     ? { type: "spring", stiffness: 380, damping: 22 }
                     : { duration: 0.2 }
                 }
-                className={`flex-1 flex items-center justify-center py-2 px-2.5 rounded-r-md border-y border-r text-[9px] sm:text-[10px] font-mono tracking-wider sm:tracking-widest relative overflow-hidden select-none border-dashed border-l-0 ${
+                className={`flex-1 flex items-center justify-center py-2 px-2.5 rounded-r-md border-y border-r text-[11px] font-medium relative overflow-hidden select-none border-dashed border-l-0 ${
                   styleTier === "antique_brass"
-                    ? "bg-amber-500/15 dark:bg-[#181510] border-amber-500/60 text-amber-800 dark:text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.2)]"
+                    ? "bg-amber-500/15 dark:bg-[#181510] border-amber-500/60 text-amber-800 dark:text-amber-200 shadow-xs"
                     : styleTier === "amber"
                     ? "bg-amber-500/10 dark:bg-[#19150e] border-amber-500/40 text-amber-800 dark:text-amber-300/90"
                     : styleTier === "emerald"
@@ -391,7 +391,7 @@ export function CurtainCallMatchModal({
                   className="absolute -right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-background border-l border-border/40 pointer-events-none"
                   aria-hidden="true"
                 />
-                <span className="font-semibold truncate">ADMIT ONE · SCREENING B</span>
+                <span className="font-semibold truncate">Participant B</span>
               </motion.div>
             </div>
           </div>
@@ -594,9 +594,9 @@ export function CurtainCallMatchModal({
           <button
             type="button"
             onClick={onDismiss}
-            className="w-full h-11 rounded-xl border border-border bg-surface hover:bg-surface-secondary text-foreground font-semibold text-xs tracking-wider uppercase transition-all active:scale-[0.98] cursor-pointer touch-manipulation"
+            className="w-full h-11 rounded-full border border-border bg-surface hover:bg-surface-secondary text-foreground font-semibold text-sm transition-all active:scale-[0.98] cursor-pointer touch-manipulation"
           >
-            Continue Screening Deck
+            Keep Swiping
           </button>
 
           {/* Action 6: Conclude & View All Matches */}
@@ -604,10 +604,10 @@ export function CurtainCallMatchModal({
             type="button"
             onClick={onEndSession}
             disabled={endSessionLoading || sessionLocked || sessionEnded}
-            className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs tracking-wider uppercase transition-all shadow-sm active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer touch-manipulation"
+            className="w-full h-11 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-sm transition-all shadow-sm active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer touch-manipulation"
           >
             {endSessionLoading ? (
-              <span className="size-4 border-2 border-surface border-t-transparent rounded-full animate-spin" />
+              <span className="size-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
             ) : (
               "Conclude & View All Matches"
             )}

@@ -77,7 +77,7 @@ export default function VerifyEmailPage() {
             <div>
               <h1 className="font-editorial text-3xl font-normal mb-2 text-foreground">Email Confirmed</h1>
               <p className="text-foreground-secondary text-xs sm:text-sm leading-relaxed">
-                Your email address has been confirmed. You now have full access to discovery sessions.
+                Your email address has been confirmed. You now have full access to movie rooms and your Watchlist.
               </p>
             </div>
             <button

@@ -45,6 +45,7 @@ from .views import (
     WatchlistDetailView,
     DiscoverView,
     SessionHistoryView,
+    MatchReactionView,
     HealthCheckView,
     DeckCardDeliveryView,
     DeckSwipeResponseView,
@@ -57,12 +58,17 @@ from .views import (
     ProposalApproveView,
     ProposalRejectView,
     ProposalOutboxProcessBatchView,
+    AnalyticsAcquisitionView,
+    SessionInvitationCreateView,
+    AnalyticsInviteOpenView,
+    AnalyticsKFactorSummaryView,
 )
 from .views_personalization import (
     CuratorsSelectionView,
     YourArchiveView,
     CompleteCatalogueView,
     DoubleFeatureView,
+    SoloQuickPickView,
 )
 
 urlpatterns = [
@@ -92,6 +98,7 @@ urlpatterns = [
     path("sessions/end/", SessionEndView.as_view(), name="session-end"),
     path("sessions/leave/", SessionLeaveView.as_view(), name="session-leave"),
     path("matches/", MatchListView.as_view(), name="match-list"),
+    path("matches/<int:match_id>/reaction/", MatchReactionView.as_view(), name="match-reaction"),
     path("swipes/undo/", SwipeUndoView.as_view(), name="swipe-undo"),
     path("swipes/history/", SwipeHistoryView.as_view(), name="swipe-history"),
     path("recommendations/", RecommendationView.as_view(), name="recommendations"),
@@ -128,5 +135,11 @@ urlpatterns = [
     path('double-feature/', DoubleFeatureView.as_view(), name='double-feature'),
     path('your-archive/', YourArchiveView.as_view(), name='your-archive'),
     path('catalogue/', CompleteCatalogueView.as_view(), name='complete-catalogue'),
+    path('solo-quick-pick/', SoloQuickPickView.as_view(), name='solo-quick-pick'),
+    # Privacy-Safe Viral Loop & K-Factor Attribution
+    path('analytics/acquisition/', AnalyticsAcquisitionView.as_view(), name='analytics-acquisition'),
+    path('sessions/<int:session_id>/invitations/', SessionInvitationCreateView.as_view(), name='session-invitation-create'),
+    path('analytics/invites/<str:invite_id>/open/', AnalyticsInviteOpenView.as_view(), name='analytics-invite-open'),
+    path('analytics/k-factor/', AnalyticsKFactorSummaryView.as_view(), name='analytics-k-factor'),
 ]
 

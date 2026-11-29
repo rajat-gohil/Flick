@@ -224,6 +224,19 @@ class GuestConversionDataIntegrityTests(TestCase):
         self.assertEqual(wl_data["watchlist"][0]["movie_id"], self.movie2.id)
         self.assertEqual(wl_data["watchlist"][0]["movie_title"], "Casablanca")
 
+        # 7. Querying matches and session history returns historical rooms and matches
+        matches_res = self.client.get(f"/api/matches/?session_id={self.session.id}")
+        self.assertEqual(matches_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(matches_res.json().get("matches", [])), 1)
+
+        history_res = self.client.get("/api/sessions/history/")
+        self.assertEqual(history_res.status_code, status.HTTP_200_OK)
+        history_items = history_res.json().get("history", [])
+        self.assertTrue(any(h["session_id"] == self.session.id for h in history_items))
+
+        # 8. Omitting display_name preserves the guest's existing display name
+        self.assertEqual(convert_res.json()["user"]["display_name"], "Active Guest")
+
 
 class GuestConversionRecoverySecurityTests(TestCase):
     """Verify that recovery credentials are permanently retired upon conversion."""

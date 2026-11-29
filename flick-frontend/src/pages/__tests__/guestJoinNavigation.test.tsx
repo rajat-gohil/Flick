@@ -208,11 +208,11 @@ describe("Guest Join Navigation & Preferences Guard", () => {
       expect(mockApiRequest).toHaveBeenCalledWith("/api/sessions/62/");
     });
 
-    // The misleading "Awaiting Partner Preferences" and "Your cinematic taste parameters are locked in" must NOT be shown
-    expect(screen.queryByText("Awaiting Partner Preferences")).toBeNull();
-    expect(screen.queryByText(/Your cinematic taste parameters are locked in/i)).toBeNull();
+    // The misleading "Waiting for your friend…" and "You're all set" must NOT be shown
+    expect(screen.queryByText("Waiting for your friend…")).toBeNull();
+    expect(screen.queryByText(/You're all set\. Just waiting for your friend/i)).toBeNull();
 
-    // Instead, the user must see "Set Your Taste Parameters" / "Complete Questionnaire" or be redirected
+    // Instead, the user must see "Complete Questionnaire" or be redirected
     const cta = screen.queryByText("Complete Questionnaire") || screen.queryByText("PREFERENCES_PAGE_MOCK");
     expect(cta).not.toBeNull();
   });
@@ -252,8 +252,8 @@ describe("Guest Join Navigation & Preferences Guard", () => {
     });
 
     // When user_preferences_set is true, the waiting screen is rightfully shown
-    expect(await screen.findByText("Awaiting Partner Preferences")).not.toBeNull();
-    expect(screen.getByText(/Your cinematic taste parameters are locked in/i)).not.toBeNull();
+    expect(await screen.findByText("Waiting for your friend…")).not.toBeNull();
+    expect(screen.getByText(/You're all set\. Just waiting for your friend/i)).not.toBeNull();
   });
 
   it("Host remains in session waiting room and is not redirected to home when guest has not joined", async () => {

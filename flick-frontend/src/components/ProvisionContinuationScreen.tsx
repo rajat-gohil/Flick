@@ -27,8 +27,8 @@ export const ProvisionContinuationScreen: React.FC<ProvisionContinuationScreenPr
           window.location.href = "/home";
         }
       }
-    } catch (err: any) {
-      setError("Unable to initialize fresh session. Please try again.");
+    } catch {
+      setError("Couldn't start a fresh guest account. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -55,7 +55,7 @@ export const ProvisionContinuationScreen: React.FC<ProvisionContinuationScreenPr
         <button
           onClick={handleStartFresh}
           disabled={loading}
-          className="w-full h-12 rounded-full bg-primary hover:bg-primary-hover text-surface font-semibold text-sm transition-colors shadow-xs disabled:opacity-50 mb-3 cursor-pointer"
+          className="w-full h-12 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-sm transition-colors shadow-xs disabled:opacity-50 mb-3 cursor-pointer"
         >
           {loading ? "Starting Fresh..." : "Start Fresh"}
         </button>
@@ -65,7 +65,7 @@ export const ProvisionContinuationScreen: React.FC<ProvisionContinuationScreenPr
             onClick={onOpenRecovery}
             className="text-xs text-primary hover:underline font-medium transition-colors cursor-pointer"
           >
-            Have a recovery code? Restore your journal
+            Have a recovery code? Restore your account
           </button>
         )}
       </div>

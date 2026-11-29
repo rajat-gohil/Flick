@@ -4,6 +4,7 @@ import "material-symbols/outlined.css";
 import App from "./App";
 import "./index.css";
 import posthog from "posthog-js";
+import { isAnalyticsOptedOut, sanitizeAnalyticsProperties } from "./lib/analyticsPrivacy";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
@@ -17,8 +18,12 @@ const posthogHost = import.meta.env.VITE_POSTHOG_HOST || "https://us.i.posthog.c
 if (posthogKey && posthogKey !== "your_posthog_project_key") {
   posthog.init(posthogKey, {
     api_host: posthogHost,
-    autocapture: false,        // IMPORTANT
-    capture_pageview: false,   // IMPORTANT
-    disable_session_recording: true, // IMPORTANT
+    autocapture: false,
+    capture_pageview: false,
+    disable_session_recording: true,
+    respect_dnt: true,
+    opt_out_capturing_by_default: isAnalyticsOptedOut(),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    sanitize_properties: (properties) => sanitizeAnalyticsProperties(properties) as Record<string, any>,
   });
 }

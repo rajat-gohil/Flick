@@ -5,6 +5,8 @@
  */
 
 import { identifyUser, resetAnalyticsIdentity } from "./analytics";
+import { isAnalyticsOptedOut, setOpaqueAnalyticsId } from "./analyticsPrivacy";
+import { syncAcquisitionAttributionIfAuthenticated } from "./attribution";
 
 export interface AuthUser {
   id?: number;
@@ -52,6 +54,7 @@ export function saveAuthState(data: {
     email?: string;
     is_guest?: boolean;
     guest_uuid?: string;
+    analytics_id?: string;
   };
 }) {
   if (typeof window === "undefined") return;
@@ -74,10 +77,16 @@ export function saveAuthState(data: {
   if (data.user.guest_uuid) {
     localStorage.setItem("guest_uuid", data.user.guest_uuid);
   }
-  identifyUser(data.user.id, {
-    is_guest: Boolean(data.user.is_guest),
-    username: data.user.username,
-  });
+  if (!isAnalyticsOptedOut()) {
+    if (data.user.analytics_id) {
+      setOpaqueAnalyticsId(data.user.analytics_id);
+    }
+    identifyUser(data.user.analytics_id ?? null, {
+      is_guest: Boolean(data.user.is_guest),
+      analytics_id: data.user.analytics_id,
+    });
+    void syncAcquisitionAttributionIfAuthenticated();
+  }
 }
 
 export function updateAuthState(partial: {

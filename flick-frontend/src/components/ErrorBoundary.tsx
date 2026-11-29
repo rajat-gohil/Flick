@@ -48,13 +48,13 @@ export class ErrorBoundary extends Component<Props, State> {
             </div>
             <div>
               <span className="text-[11px] font-semibold uppercase tracking-widest text-primary mb-1 block">
-                Screening Recovery
+                Quick Recovery
               </span>
               <h2 className="font-editorial text-2xl font-semibold tracking-tight text-foreground mb-1.5">
-                Session Display Notice
+                Something went wrong
               </h2>
               <p className="text-foreground-secondary text-xs leading-relaxed max-w-xs mx-auto">
-                An unexpected display issue occurred. Tap below to reload your screening session cleanly.
+                An unexpected display issue occurred. Tap below to reload cleanly.
               </p>
             </div>
             <button
@@ -63,10 +63,10 @@ export class ErrorBoundary extends Component<Props, State> {
                 window.location.reload();
               }}
               data-testid="error-boundary-reload-btn"
-              className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm"
+              className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm"
             >
               <span className="material-symbols-outlined text-[16px]">refresh</span>
-              Reload Screening
+              Reload Page
             </button>
           </div>
         </div>

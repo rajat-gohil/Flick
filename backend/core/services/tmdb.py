@@ -1,7 +1,7 @@
 import logging
 import re
 import threading
-from typing import Optional
+from typing import List, Optional
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
@@ -433,6 +433,149 @@ def search_movies(query: str, page: int = 1, year=None):
         return res.json()
 
     return fetch_cached_tmdb(cache_key, _fetch, CACHE_TTL_SEARCH)
+
+
+def _generate_person_query_variants(query: str) -> List[str]:
+    """
+    Generate conservative spelling variants for person searches (e.g. 'jacky chan' -> 'jackie chan')
+    when TMDB's strict /search/person returns no well-known match for the raw spelling.
+    """
+    tokens = query.strip().split()
+    variants: List[str] = []
+    seen = {query.strip().lower()}
+
+    for idx, tok in enumerate(tokens):
+        low = tok.lower()
+        alts: List[str] = []
+        if len(low) >= 4 and low.endswith("ey"):
+            alts.append(tok[:-2] + "y")
+        elif len(low) >= 4 and low.endswith("y"):
+            alts.append(tok[:-1] + "ie")
+        elif len(low) >= 5 and low.endswith("ie"):
+            alts.append(tok[:-2] + "y")
+
+        for alt in alts:
+            candidate_tokens = tokens[:idx] + [alt] + tokens[idx + 1 :]
+            candidate = " ".join(candidate_tokens)
+            if candidate.lower() not in seen:
+                seen.add(candidate.lower())
+                variants.append(candidate)
+
+    return variants[:3]
+
+
+def _pick_best_person_candidate(results: list) -> Optional[dict]:
+    """Pick the highest-signal actor/director candidate from a /search/person response."""
+    best = None
+    best_rank = (-1, -1.0)
+    for person in results or []:
+        if not isinstance(person, dict) or not person.get("id"):
+            continue
+        known_for = [kf for kf in (person.get("known_for") or []) if isinstance(kf, dict) and kf.get("id")]
+        popularity = float(person.get("popularity") or 0.0)
+        # Filter out obscure near-zero matches with no known_for credits so phonetic fallback can fire
+        if popularity < 1.5 and not known_for:
+            continue
+        dept_bonus = 1 if person.get("known_for_department") in ("Acting", "Directing") else 0
+        rank = (dept_bonus, popularity + len(known_for) * 0.5)
+        if rank > best_rank:
+            best_rank = rank
+            best = person
+    return best
+
+
+def search_person_movies(query: str, page: int = 1):
+    """
+    Resolve an actor/director search query via TMDB /search/person + /person/{id}/movie_credits.
+    Falls back to minor phonetic variants (e.g. 'jacky chan' -> 'jackie chan') when needed.
+    Returns a TMDB /search/movie-compatible paginated payload and source string.
+    """
+    q_clean = query.strip()
+    cache_key = _make_cache_key("person_search_movies", q_clean, "page", page)
+
+    def _fetch():
+        session = _get_session()
+
+        def _query_person(q_str: str) -> dict:
+            res = session.get(
+                f"{BASE_URL}/search/person",
+                params={
+                    "api_key": settings.TMDB_API_KEY,
+                    "query": q_str,
+                    "page": 1,
+                    "include_adult": False,
+                    "language": "en-US",
+                },
+                headers=_get_tmdb_request_headers(),
+                timeout=TIMEOUT,
+            )
+            res.raise_for_status()
+            return res.json()
+
+        chosen = _pick_best_person_candidate(_query_person(q_clean).get("results", []))
+        if chosen is None:
+            for variant in _generate_person_query_variants(q_clean):
+                chosen = _pick_best_person_candidate(_query_person(variant).get("results", []))
+                if chosen is not None:
+                    break
+
+        if chosen is None:
+            return {"results": [], "page": page, "total_pages": 1, "total_results": 0}
+
+        person_id = chosen["id"]
+        credits_res = session.get(
+            f"{BASE_URL}/person/{person_id}/movie_credits",
+            params={
+                "api_key": settings.TMDB_API_KEY,
+                "language": "en-US",
+            },
+            headers=_get_tmdb_request_headers(),
+            timeout=TIMEOUT,
+        )
+        credits_res.raise_for_status()
+        credits_data = credits_res.json()
+
+        seen_ids = set()
+        movies = []
+        raw_credits = list(credits_data.get("cast") or []) + [
+            c for c in (credits_data.get("crew") or []) if isinstance(c, dict) and c.get("job") == "Director"
+        ]
+        for item in raw_credits:
+            if not isinstance(item, dict):
+                continue
+            mid = item.get("id")
+            if not mid or mid in seen_ids or item.get("adult"):
+                continue
+            if not item.get("title") or not item.get("poster_path"):
+                continue
+            seen_ids.add(mid)
+            movies.append(item)
+
+        movies.sort(
+            key=lambda m: (
+                float(m.get("popularity") or 0.0),
+                int(m.get("vote_count") or 0),
+                float(m.get("vote_average") or 0.0),
+            ),
+            reverse=True,
+        )
+
+        page_size = 20
+        total_results = len(movies)
+        total_pages = max(1, (total_results + page_size - 1) // page_size)
+        offset = max(0, (page - 1) * page_size)
+        return {
+            "results": movies[offset : offset + page_size],
+            "page": page,
+            "total_pages": total_pages,
+            "total_results": total_results,
+            "matched_person": {"id": person_id, "name": chosen.get("name")},
+        }
+
+    data, source = fetch_cached_tmdb(cache_key, _fetch, CACHE_TTL_SEARCH)
+    if source == "tmdb":
+        source = "tmdb_person"
+    return data, source
 
 
 def discover_movies(

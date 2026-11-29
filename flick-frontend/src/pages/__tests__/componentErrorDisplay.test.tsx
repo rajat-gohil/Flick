@@ -88,10 +88,10 @@ describe("Component-Level User-Visible API Error Handling", () => {
         </MemoryRouter>
       );
 
-      const joinInput = screen.getByPlaceholderText("ENTER 6-DIGIT CODE");
+      const joinInput = screen.getByPlaceholderText("Room code (e.g. ABC123)");
       fireEvent.change(joinInput, { target: { value: "ABC123" } });
 
-      const joinButton = screen.getByLabelText("Enter session");
+      const joinButton = screen.getByLabelText("Join room");
       fireEvent.click(joinButton);
 
       await waitFor(() => {
@@ -113,10 +113,10 @@ describe("Component-Level User-Visible API Error Handling", () => {
         </MemoryRouter>
       );
 
-      const joinInput = screen.getByPlaceholderText("ENTER 6-DIGIT CODE");
+      const joinInput = screen.getByPlaceholderText("Room code (e.g. ABC123)");
       fireEvent.change(joinInput, { target: { value: "ABC123" } });
 
-      const joinButton = screen.getByLabelText("Enter session");
+      const joinButton = screen.getByLabelText("Join room");
       fireEvent.click(joinButton);
 
       await waitFor(() => {
@@ -145,10 +145,10 @@ describe("Component-Level User-Visible API Error Handling", () => {
         </MemoryRouter>
       );
 
-      const joinInput = screen.getByPlaceholderText("ENTER 6-DIGIT CODE");
+      const joinInput = screen.getByPlaceholderText("Room code (e.g. ABC123)");
       fireEvent.change(joinInput, { target: { value: "SUCC88" } });
 
-      const joinButton = screen.getByLabelText("Enter session");
+      const joinButton = screen.getByLabelText("Join room");
       fireEvent.click(joinButton);
 
       await waitFor(() => {

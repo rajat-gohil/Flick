@@ -38,6 +38,7 @@ db.sqlite3-wal
 
 # Screen recordings & media assets
 reel-assets/screen-recordings/
+flick-campaign-production/
 
 # Agent skills
 .agent/skills/

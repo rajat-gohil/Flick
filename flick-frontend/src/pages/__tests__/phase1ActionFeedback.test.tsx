@@ -189,17 +189,17 @@ describe("Phase 1 Motion & Action Feedback Integration", () => {
         </MemoryRouter>
       );
 
-      const toggleBtn = await screen.findByRole("button", { name: /mark viewed/i });
+      const toggleBtn = await screen.findByRole("button", { name: /mark watched/i });
       fireEvent.click(toggleBtn);
 
-      // Pending state: busy, does not claim Rewatch yet, no confirmation pulse
+      // Pending state: busy, does not claim Watch Again yet, no confirmation pulse
       await waitFor(() => {
         const pendingBtn = screen.getByRole("button", { name: /saving/i });
         expect(pendingBtn.getAttribute("data-action-status")).toBe("pending");
         expect(pendingBtn.getAttribute("aria-busy")).toBe("true");
         expect(pendingBtn.hasAttribute("disabled")).toBe(true);
       });
-      expect(screen.queryByRole("button", { name: /rewatch/i })).toBeNull();
+      expect(screen.queryByRole("button", { name: /watch again/i })).toBeNull();
       expect(screen.queryByTestId("action-confirmed-pulse")).toBeNull();
 
       // Now confirm API request
@@ -208,7 +208,7 @@ describe("Phase 1 Motion & Action Feedback Integration", () => {
       });
 
       await waitFor(() => {
-        const confirmedBtn = screen.getByRole("button", { name: /rewatch/i });
+        const confirmedBtn = screen.getByRole("button", { name: /watch again/i });
         expect(confirmedBtn.getAttribute("data-action-status")).toBe("confirmed");
         expect(screen.getByTestId("action-confirmed-pulse")).not.toBeNull();
       });
@@ -239,23 +239,23 @@ describe("Phase 1 Motion & Action Feedback Integration", () => {
         </MemoryRouter>
       );
 
-      const toggleBtn = await screen.findByRole("button", { name: /mark viewed/i });
+      const toggleBtn = await screen.findByRole("button", { name: /mark watched/i });
       fireEvent.click(toggleBtn);
 
       await waitFor(() => {
         const errorBtn = screen.getByRole("button", { name: /retry/i });
         expect(errorBtn.getAttribute("data-action-status")).toBe("error");
-        expect(screen.getByRole("alert").textContent).toContain("Couldn't update viewing status");
+        expect(screen.getByRole("alert").textContent).toContain("Couldn't update Watchlist");
       });
       expect(screen.queryByTestId("action-confirmed-pulse")).toBeNull();
-      expect(screen.queryByRole("button", { name: /rewatch/i })).toBeNull();
+      expect(screen.queryByRole("button", { name: /watch again/i })).toBeNull();
 
       // Clicking Retry actually repeats PATCH /api/watchlist/55/ and succeeds cleanly
       fireEvent.click(screen.getByRole("button", { name: /retry/i }));
 
       await waitFor(() => {
         expect(patchAttempts).toBe(2);
-        const confirmedBtn = screen.getByRole("button", { name: /rewatch/i });
+        const confirmedBtn = screen.getByRole("button", { name: /watch again/i });
         expect(confirmedBtn.getAttribute("data-action-status")).toBe("confirmed");
         expect(screen.getByTestId("action-confirmed-pulse")).not.toBeNull();
       });
@@ -270,13 +270,13 @@ describe("Phase 1 Motion & Action Feedback Integration", () => {
       fireEvent.click(removeBtn);
 
       await waitFor(() => {
-        expect(screen.getByRole("alert").textContent).toContain("Couldn't remove film");
+        expect(screen.getByRole("alert").textContent).toContain("Couldn't remove movie from Watchlist");
         expect(removeBtn.getAttribute("data-action-status")).toBe("error");
       });
       expect(screen.getByText("Solaris")).not.toBeNull();
     });
 
-    it("communicates View/Rewatch confirmation clearly under prefers-reduced-motion without decorative pulse", async () => {
+    it("communicates View/Watch Again confirmation clearly under prefers-reduced-motion without decorative pulse", async () => {
       window.matchMedia = vi.fn().mockImplementation((query: string) => ({
         matches: query.includes("prefers-reduced-motion"),
         media: query,
@@ -304,11 +304,11 @@ describe("Phase 1 Motion & Action Feedback Integration", () => {
         </MemoryRouter>
       );
 
-      const toggleBtn = await screen.findByRole("button", { name: /mark viewed/i });
+      const toggleBtn = await screen.findByRole("button", { name: /mark watched/i });
       fireEvent.click(toggleBtn);
 
       await waitFor(() => {
-        const confirmedBtn = screen.getByRole("button", { name: /rewatch/i });
+        const confirmedBtn = screen.getByRole("button", { name: /watch again/i });
         expect(confirmedBtn.getAttribute("data-action-status")).toBe("confirmed");
       });
       expect(screen.queryByTestId("action-confirmed-pulse")).toBeNull();
@@ -454,20 +454,20 @@ describe("Phase 1 Motion & Action Feedback Integration", () => {
       const dramaBtn = await screen.findByRole("button", { name: /drama/i });
       fireEvent.click(dramaBtn);
 
-      const createBtn = screen.getByRole("button", { name: /create session/i });
+      const createBtn = screen.getByRole("button", { name: /create room/i });
       fireEvent.click(createBtn);
 
       await waitFor(() => {
         expect(createCalls).toBe(1);
-        expect(screen.getByText(/failed to create session/i)).not.toBeNull();
+        expect(screen.getByText(/couldn't create room/i)).not.toBeNull();
       });
 
-      fireEvent.click(screen.getByRole("button", { name: /create session/i }));
+      fireEvent.click(screen.getByRole("button", { name: /create room/i }));
 
       await waitFor(() => {
         expect(createCalls).toBe(2);
         expect(screen.getByText("MAN77X")).not.toBeNull();
-        expect(screen.getByText("Screening Ready")).not.toBeNull();
+        expect(screen.getByText("Room Ready")).not.toBeNull();
       });
     });
   });
@@ -820,8 +820,8 @@ describe("Phase 1 Motion & Action Feedback Integration", () => {
     });
   });
 
-  describe("HomePage deferred curator watchlist confirmation", () => {
-    it("shows ticket stamp ONLY after POST /api/watchlist/ resolves", async () => {
+  describe("HomePage deferred featured-movie watchlist confirmation", () => {
+    it("confirms In Watchlist ONLY after POST /api/watchlist/ resolves", async () => {
       const deferredPost = createDeferred<unknown>();
       vi.spyOn(api, "apiRequest").mockImplementation((url, opts) => {
         if (url.includes("curators-selection") || url.includes("/movies/recommendations/curators/")) {
@@ -858,15 +858,15 @@ describe("Phase 1 Motion & Action Feedback Integration", () => {
         </MemoryRouter>
       );
 
-      const saveBtn = await screen.findByRole("button", { name: /save to watchlist/i });
+      const saveBtn = await screen.findByRole("button", { name: /add to watchlist/i });
       fireEvent.click(saveBtn);
 
-      // Pending: Saving..., NO ticket stamp prematurely
+      // Pending: Saving..., NO premature In Watchlist state
       await waitFor(() => {
         expect(saveBtn.getAttribute("data-action-status")).toBe("pending");
         expect(saveBtn.textContent).toContain("Saving");
       });
-      expect(screen.queryByText(/STAMPED · WATCHLIST/i)).toBeNull();
+      expect(screen.queryByText(/In Watchlist/i)).toBeNull();
 
       await act(async () => {
         deferredPost.resolve({ success: true });
@@ -874,7 +874,7 @@ describe("Phase 1 Motion & Action Feedback Integration", () => {
 
       await waitFor(() => {
         expect(saveBtn.getAttribute("data-action-status")).toBe("confirmed");
-        expect(screen.getByText(/STAMPED · WATCHLIST/i)).not.toBeNull();
+        expect(screen.getByText(/In Watchlist/i)).not.toBeNull();
       });
     });
   });

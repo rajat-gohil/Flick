@@ -3,9 +3,14 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { apiRequest } from "../lib/api";
 import { usePrefersReducedMotion } from "../lib/motion";
-import { useAccessibleDialog } from "../lib/useAccessibleDialog";
+import { useAccessibleDialog, useSheetSwipeDismiss } from "../lib/useAccessibleDialog";
 import CinemaHeader from "../components/CinemaHeader";
 import BottomNav from "../components/BottomNav";
+import AmbientPosterBackdrop from "../components/AmbientPosterBackdrop";
+import MatchReactionRow, {
+  type MatchedMovieLogItem,
+  type MatchVerdict,
+} from "../components/MatchReactionRow";
 
 type RecentSession = {
   id: number;
@@ -52,6 +57,9 @@ export default function SessionsListPage() {
     tabParam === "history" ? "history" : tabParam === "active" ? "active" : "all"
   );
   const [sessions, setSessions] = useState<RecentSession[]>([]);
+  const [historyBySession, setHistoryBySession] = useState<
+    Record<number, { partnerName?: string; matches: MatchedMovieLogItem[] }>
+  >({});
   const [loading, setLoading] = useState(true);
   const [endingSessionId, setEndingSessionId] = useState<number | null>(null);
   const [confirmEndId, setConfirmEndId] = useState<number | null>(null);
@@ -65,6 +73,13 @@ export default function SessionsListPage() {
     endModalRef
   );
 
+  const endSheetSwipe = useSheetSwipeDismiss(
+    () => {
+      if (endingSessionId === null) setConfirmEndId(null);
+    },
+    shouldReduceMotion || endingSessionId !== null
+  );
+
   useEffect(() => {
     const tab = searchParams.get("tab");
     if (tab === "history") setFilter("history");
@@ -74,9 +89,24 @@ export default function SessionsListPage() {
 
   const fetchSessions = useCallback(async () => {
     try {
-      const data = await apiRequest("/api/sessions/recent/");
-      if (Array.isArray(data.sessions)) {
-        setSessions(data.sessions);
+      const [recentRes, historyRes] = await Promise.all([
+        apiRequest("/api/sessions/recent/"),
+        apiRequest("/api/sessions/history/").catch(() => null),
+      ]);
+      if (Array.isArray(recentRes.sessions)) {
+        setSessions(recentRes.sessions);
+      }
+      if (Array.isArray(historyRes?.history)) {
+        const nextMap: Record<number, { partnerName?: string; matches: MatchedMovieLogItem[] }> = {};
+        for (const h of historyRes.history) {
+          if (typeof h?.session_id === "number" && Array.isArray(h?.matched_movies)) {
+            nextMap[h.session_id] = {
+              partnerName: h.partner_username || undefined,
+              matches: h.matched_movies,
+            };
+          }
+        }
+        setHistoryBySession(nextMap);
       }
     } catch {
       // Keep existing sessions if already loaded
@@ -84,6 +114,34 @@ export default function SessionsListPage() {
       setLoading(false);
     }
   }, []);
+
+  const handleReactionChange = (
+    matchId: number,
+    nextMyReaction: MatchVerdict | null,
+    nextPartnerReaction?: MatchVerdict | null
+  ) => {
+    setHistoryBySession((prev) => {
+      const updated: typeof prev = {};
+      for (const [sidStr, entry] of Object.entries(prev)) {
+        const sid = Number(sidStr);
+        updated[sid] = {
+          ...entry,
+          matches: entry.matches.map((m) =>
+            m.match_id === matchId
+              ? {
+                  ...m,
+                  my_reaction: nextMyReaction,
+                  ...(nextPartnerReaction !== undefined
+                    ? { partner_reaction: nextPartnerReaction }
+                    : {}),
+                }
+              : m
+          ),
+        };
+      }
+      return updated;
+    });
+  };
 
   useEffect(() => {
     fetchSessions();
@@ -110,7 +168,7 @@ export default function SessionsListPage() {
         body: JSON.stringify({ session_id: sessionId }),
       });
       if (res && res.success === false) {
-        throw new Error(res.error || "Failed to end screening");
+        throw new Error(res.error || "Couldn't end this room");
       }
       // Optimistically update session status in current view
       setSessions((prev) =>
@@ -138,7 +196,7 @@ export default function SessionsListPage() {
       }
     } catch (err: unknown) {
       const apiErr = err as { message?: string; error?: string };
-      const msg = apiErr?.message || apiErr?.error || "Failed to end screening. Please try again.";
+      const msg = apiErr?.message || apiErr?.error || "Couldn't end this room. Please try again.";
       setActionError(msg);
       setConfirmEndId(null);
     } finally {
@@ -156,38 +214,39 @@ export default function SessionsListPage() {
   const history = sessions.filter((s) => !isSessionActive(s));
 
   return (
-    <div className="bg-background font-sans text-foreground min-h-screen min-h-[100dvh] flex flex-col antialiased">
+    <div className="relative bg-background font-sans text-foreground min-h-screen min-h-[100dvh] flex flex-col antialiased">
+      <AmbientPosterBackdrop />
 
       {/* ── Header ── */}
       <CinemaHeader
         current="sessions"
-        title="Screening Directory"
+        title="Rooms"
         subtitle={
           filter === "history"
-            ? `${history.length} archived session${history.length !== 1 ? "s" : ""}`
+            ? `${history.length} past room${history.length !== 1 ? "s" : ""}`
             : active.length > 0
-            ? `${active.length} active session${active.length !== 1 ? "s" : ""}`
+            ? `${active.length} active room${active.length !== 1 ? "s" : ""}`
             : undefined
         }
         onBack={() => navigate("/home")}
       />
 
-      <div className="w-full max-w-6xl mx-auto flex-1 flex flex-col px-4 sm:px-6 lg:px-8 py-4 pb-24 md:pb-12">
+      <div className="relative z-10 w-full max-w-6xl mx-auto flex-1 flex flex-col px-4 sm:px-6 lg:px-8 py-4 pb-24 md:pb-12">
         <main className="flex-1 overflow-y-auto">
 
           {/* ── Filter Tabs ── */}
           <div className="flex gap-2 max-w-md mx-auto w-full pt-1 pb-6">
             {([
-              { id: "all", label: "All Screenings" },
-              { id: "active", label: "Live", count: active.length },
-              { id: "history", label: "Archived", count: history.length },
+              { id: "all", label: "All Rooms" },
+              { id: "active", label: "Active", count: active.length },
+              { id: "history", label: "Past", count: history.length },
             ] as { id: "all" | "active" | "history"; label: string; count?: number }[]).map((t) => (
               <button
                 key={t.id}
                 onClick={() => handleTabChange(t.id)}
-                className={`relative flex-1 min-h-11 sm:min-h-9 rounded-xl text-xs font-semibold uppercase tracking-wider transition-colors border overflow-hidden flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`relative flex-1 min-h-11 sm:min-h-9 rounded-xl text-xs font-semibold transition-colors border overflow-hidden flex items-center justify-center gap-1.5 cursor-pointer ${
                   filter === t.id
-                    ? "border-primary text-surface shadow-xs"
+                    ? "border-primary text-primary-foreground shadow-xs"
                     : "bg-surface border-border text-foreground-secondary hover:text-foreground"
                 }`}
               >
@@ -205,7 +264,7 @@ export default function SessionsListPage() {
                 <span className="relative z-10">{t.label}</span>
                 {t.count !== undefined && !loading && (
                   <span className={`relative z-10 text-xs px-1.5 py-0.2 rounded-full ${
-                    filter === t.id ? "bg-surface/20 text-surface" : "bg-surface-secondary text-foreground-secondary"
+                    filter === t.id ? "bg-primary-foreground/20 text-primary-foreground" : "bg-surface-secondary text-foreground-secondary"
                   }`}>
                     {t.count}
                   </span>
@@ -243,19 +302,19 @@ export default function SessionsListPage() {
 
           {!loading && sessions.length === 0 && (
             <div className="flex flex-col items-center gap-3 py-20 text-center">
-              <span className="material-symbols-outlined text-foreground-secondary text-4xl">movie</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-foreground-secondary text-4xl">movie</span>
               <div>
-                <h2 className="font-editorial text-lg font-bold mb-1">No Active Screenings</h2>
-                <p className="text-xs text-foreground-secondary max-w-xs">
-                  Launch a collaborative session with a friend to review movies together.
+                <h2 className="font-editorial text-lg font-bold mb-1">No rooms yet</h2>
+                <p className="text-sm text-foreground-secondary max-w-xs">
+                  Create a room and invite a friend to pick movies together.
                 </p>
               </div>
               <button
                 onClick={() => navigate("/session/create")}
-                className="mt-2 h-10 px-5 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs uppercase tracking-wider transition-colors shadow-xs flex items-center gap-2"
+                className="mt-2 min-h-11 px-6 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-sm transition-colors shadow-xs flex items-center gap-2 cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[16px]">add</span>
-                Begin Screening
+                <span aria-hidden="true" className="material-symbols-outlined text-[18px]">add</span>
+                Start a Room
               </button>
             </div>
           )}
@@ -264,8 +323,7 @@ export default function SessionsListPage() {
           {!loading && (filter === "all" || filter === "active") && active.length > 0 && (
             <section className="mb-8">
               <div className="flex items-center gap-2 mb-3">
-                <span className={`size-2 rounded-full bg-primary ${shouldReduceMotion ? "" : "animate-pulse"}`} />
-                <h2 className="text-xs font-semibold uppercase tracking-widest text-primary">Live Screenings</h2>
+                <h2 className="text-sm font-semibold text-foreground">Active Rooms</h2>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 {active.map((s) => (
@@ -284,17 +342,17 @@ export default function SessionsListPage() {
           {/* Empty active state when filter is active */}
           {!loading && filter === "active" && active.length === 0 && sessions.length > 0 && (
             <div className="flex flex-col items-center gap-3 py-16 text-center">
-              <span className="material-symbols-outlined text-foreground-secondary text-3xl">play_circle</span>
-              <h3 className="font-editorial text-base font-semibold">No Live Sessions</h3>
+              <span aria-hidden="true" className="material-symbols-outlined text-foreground-secondary text-3xl">play_circle</span>
+              <h3 className="font-editorial text-base font-semibold">No active rooms</h3>
               <p className="text-sm text-foreground-secondary max-w-xs">
-                You do not currently have any active screening rooms.
+                You don&apos;t have any active rooms right now.
               </p>
               <button
                 type="button"
                 onClick={() => navigate("/session/create")}
-                className="mt-2 min-h-11 sm:min-h-9 px-5 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-sm uppercase tracking-wider transition-colors shadow-xs cursor-pointer"
+                className="mt-2 min-h-11 px-6 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-sm transition-colors shadow-xs cursor-pointer"
               >
-                Launch New Session
+                Start a Room
               </button>
             </div>
           )}
@@ -302,10 +360,17 @@ export default function SessionsListPage() {
           {/* ── Past Sessions Section ── */}
           {!loading && (filter === "all" || filter === "history") && history.length > 0 && (
             <section>
-              <h2 className="text-xs font-semibold uppercase tracking-widest text-foreground-secondary mb-3">Archived Screenings</h2>
+              <h2 className="text-sm font-semibold text-foreground-secondary mb-3">Past Rooms</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 {history.map((s) => (
-                  <SessionCard key={s.id} session={s} onClick={() => navigate(`/session/${s.id}`)} />
+                  <SessionCard
+                    key={s.id}
+                    session={s}
+                    onClick={() => navigate(`/session/${s.id}`)}
+                    matchedMovies={historyBySession[s.id]?.matches}
+                    partnerName={historyBySession[s.id]?.partnerName}
+                    onReactionChange={handleReactionChange}
+                  />
                 ))}
               </div>
             </section>
@@ -314,10 +379,10 @@ export default function SessionsListPage() {
           {/* Empty history state when filter is history */}
           {!loading && filter === "history" && history.length === 0 && sessions.length > 0 && (
             <div className="flex flex-col items-center gap-3 py-16 text-center">
-              <span className="material-symbols-outlined text-foreground-secondary text-3xl">history</span>
-              <h3 className="font-editorial text-base font-semibold">No Archived Sessions</h3>
+              <span aria-hidden="true" className="material-symbols-outlined text-foreground-secondary text-3xl">history</span>
+              <h3 className="font-editorial text-base font-semibold">No past rooms</h3>
               <p className="text-sm text-foreground-secondary max-w-xs">
-                Concluded screening sessions will appear here for review.
+                Finished rooms will appear here.
               </p>
             </div>
           )}
@@ -344,13 +409,20 @@ export default function SessionsListPage() {
             aria-modal="true"
             aria-labelledby="end-room-dialog-title"
             tabIndex={-1}
-            className="w-full max-w-sm bg-surface border border-border rounded-2xl shadow-xl p-6 flex flex-col gap-4"
+            style={endSheetSwipe.dragOffsetY > 0 ? { transform: `translateY(${endSheetSwipe.dragOffsetY}px)` } : undefined}
+            className="w-full max-w-sm bg-surface border border-border rounded-t-3xl sm:rounded-2xl shadow-xl p-6 flex flex-col gap-4"
           >
+            <div
+              {...endSheetSwipe.handleProps}
+              className="sm:hidden flex justify-center -mt-2 py-1.5 -mx-6 px-6 touch-none cursor-grab active:cursor-grabbing"
+            >
+              <div className="w-10 h-1 rounded-full bg-border" aria-hidden="true" />
+            </div>
             <div className="flex flex-col gap-1.5 text-center">
               <span className="material-symbols-outlined text-rose-500 text-[36px] mx-auto">stop_circle</span>
-              <h2 id="end-room-dialog-title" className="font-editorial text-lg font-semibold tracking-tight text-foreground">End this screening?</h2>
+              <h2 id="end-room-dialog-title" className="font-editorial text-lg font-semibold tracking-tight text-foreground">End this room?</h2>
               <p className="text-sm text-foreground-secondary leading-relaxed">
-                Ending this room will terminate the screening for both participants. This action cannot be undone.
+                Closing this room will end it for both of you. This action can&apos;t be undone.
               </p>
             </div>
             <div className="flex flex-col gap-2.5 pt-1">
@@ -359,7 +431,7 @@ export default function SessionsListPage() {
                 onClick={() => handleEndSession(confirmEndId)}
                 disabled={endingSessionId !== null}
                 data-testid="archive-end-confirm-proceed-btn"
-                className="w-full min-h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-60 cursor-pointer"
+                className="w-full min-h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm active:scale-[0.98] transition-all flex items-center justify-center gap-2 shadow-sm disabled:opacity-60 cursor-pointer"
               >
                 {endingSessionId !== null ? (
                   <span className="size-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -374,7 +446,7 @@ export default function SessionsListPage() {
                 type="button"
                 onClick={() => setConfirmEndId(null)}
                 disabled={endingSessionId !== null}
-                className="w-full min-h-11 rounded-xl border border-border bg-surface hover:bg-surface-secondary text-foreground font-semibold text-sm tracking-wider uppercase transition-colors disabled:opacity-60 cursor-pointer"
+                className="w-full min-h-11 rounded-xl border border-border bg-surface hover:bg-surface-secondary text-foreground font-semibold text-sm active:scale-[0.98] transition-all disabled:opacity-60 cursor-pointer"
               >
                 Cancel
               </button>
@@ -392,11 +464,21 @@ function SessionCard({
   onClick,
   onEndRoom,
   endingId,
+  matchedMovies,
+  partnerName,
+  onReactionChange,
 }: {
   session: RecentSession;
   onClick: () => void;
   onEndRoom?: () => void;
   endingId?: number | null;
+  matchedMovies?: MatchedMovieLogItem[];
+  partnerName?: string;
+  onReactionChange?: (
+    matchId: number,
+    nextMyReaction: MatchVerdict | null,
+    nextPartnerReaction?: MatchVerdict | null
+  ) => void;
 }) {
   const isActive = !session.ended && session.status !== "ended_by_host" && session.status !== "ended" && session.status !== "completed";
   const canEnd = isActive && Boolean(onEndRoom);
@@ -447,19 +529,18 @@ function SessionCard({
             <span className="material-symbols-outlined text-[13px]" style={{ fontVariationSettings: "'FILL' 1" }}>favorite</span>
             <span className="text-xs font-bold">{session.matches}</span>
           </div>
-          <span className="text-xs text-foreground-secondary uppercase tracking-wider">
-            Consensus
+          <span className="text-xs text-foreground-secondary">
+            {session.matches === 1 ? "Match" : "Matches"}
           </span>
         </div>
 
-        <span className="material-symbols-outlined text-foreground-secondary text-[16px] shrink-0">chevron_right</span>
+        <span aria-hidden="true" className="material-symbols-outlined text-foreground-secondary text-[16px] shrink-0">chevron_right</span>
       </button>
 
       {/* End Room action — visible to both host and guest on active rooms */}
       {canEnd && (
         <div className="border-t border-border/60 px-3.5 py-2.5 flex items-center justify-between bg-surface-secondary/30">
-          <div className="flex items-center gap-1.5 text-xs text-foreground-secondary font-mono">
-            <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+          <div className="flex items-center gap-1.5 text-xs text-foreground-secondary">
             <span>Active Room</span>
           </div>
           <button
@@ -471,8 +552,8 @@ function SessionCard({
             disabled={endingId === session.id}
             data-testid={`end-room-btn-${session.id}`}
             data-end-btn={`end-screening-btn-${session.id}`}
-            aria-label={`End screening room ${session.name}`}
-            className="min-h-11 sm:min-h-9 px-3.5 rounded-lg border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold uppercase tracking-wider transition-colors disabled:opacity-50 flex items-center gap-1.5 shadow-xs cursor-pointer"
+            aria-label={`End room ${session.name}`}
+            className="min-h-11 sm:min-h-9 px-3.5 rounded-lg border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold transition-colors disabled:opacity-50 flex items-center gap-1.5 shadow-xs cursor-pointer"
           >
             {endingId === session.id ? (
               <span className="size-3 border border-rose-400 border-t-transparent rounded-full animate-spin" />
@@ -481,6 +562,22 @@ function SessionCard({
             )}
             <span>End Room</span>
           </button>
+        </div>
+      )}
+
+      {/* Post-watch reactions for Past Rooms with matched movies */}
+      {!canEnd && matchedMovies && matchedMovies.length > 0 && onReactionChange && (
+        <div className="border-t border-border/60 bg-surface-secondary/25 px-3.5 py-3 space-y-3 divide-y divide-border/50">
+          {matchedMovies.map((m, idx) => (
+            <div key={m.match_id} className={idx > 0 ? "pt-3" : ""}>
+              <MatchReactionRow
+                match={m}
+                partnerName={partnerName}
+                onReactionChange={onReactionChange}
+                compact
+              />
+            </div>
+          ))}
         </div>
       )}
     </div>

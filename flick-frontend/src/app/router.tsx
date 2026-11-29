@@ -16,6 +16,7 @@ const GuestConvertPage   = lazy(() => import("../pages/GuestConvertPage"));
 
 // Protected (code-split)
 const HomePage           = lazy(() => import("../pages/HomePage"));
+const SoloQuickPickPage  = lazy(() => import("../pages/SoloQuickPickPage"));
 const CreateSessionPage  = lazy(() => import("../pages/CreateSessionPage"));
 const SessionPage        = lazy(() => import("../pages/SessionPage"));
 const PreferencesPage    = lazy(() => import("../pages/PreferencesPage"));
@@ -104,6 +105,7 @@ function AnimatedRoutes() {
 
           {/* ── Protected: home dashboard ── */}
           <Route path="/home" element={<RequireAuth><HomePage /></RequireAuth>} />
+          <Route path="/solo-quick-pick" element={<RequireAuth><SoloQuickPickPage /></RequireAuth>} />
 
           {/* ── Protected: profile ── */}
           <Route path="/profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />

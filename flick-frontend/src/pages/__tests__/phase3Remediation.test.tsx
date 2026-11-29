@@ -128,9 +128,9 @@ describe("Phase 3 Remediation: Safe Fallback, Candidate Exhaustion, and Boutique
       </MemoryRouter>
     );
 
-    // Expect the Screening Deck Unavailable error screen with Retry button
+    // Expect the Couldn't load movies error screen with Retry button
     await waitFor(() => {
-      expect(screen.getByText("Screening Deck Unavailable")).not.toBeNull();
+      expect(screen.getByText("Couldn't load movies")).not.toBeNull();
       expect(screen.getByTestId("deck-retry-button")).not.toBeNull();
     });
 
@@ -166,7 +166,7 @@ describe("Phase 3 Remediation: Safe Fallback, Candidate Exhaustion, and Boutique
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Screening Deck Unavailable")).not.toBeNull();
+      expect(screen.getByText("Couldn't load movies")).not.toBeNull();
     });
 
     expect(recommendationsCalled).toBe(false);

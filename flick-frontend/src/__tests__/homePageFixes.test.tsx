@@ -41,7 +41,7 @@ function renderHome() {
   );
 }
 
-describe("HomePage Collaborative Screening & Curator's Selection fixes", () => {
+describe("HomePage Featured Movie & Room Actions fixes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -49,7 +49,7 @@ describe("HomePage Collaborative Screening & Curator's Selection fixes", () => {
     localStorage.setItem("username", "testuser");
   });
 
-  it("renders Collaborative Screening card with semantic theme tokens instead of hardcoded dark colors", async () => {
+  it("renders Recent Rooms section and action cards with semantic theme tokens instead of hardcoded dark colors", async () => {
     mockApiRequest.mockImplementation((url: string) => {
       if (url.includes("curators-selection")) {
         return Promise.resolve({ success: true, movies: [] });
@@ -60,17 +60,21 @@ describe("HomePage Collaborative Screening & Curator's Selection fixes", () => {
       return Promise.resolve({ success: true, sessions: [], watchlist: [] });
     });
 
-    renderHome();
+    const { container } = renderHome();
 
-    const card = await screen.findByTestId("collaborative-screening-card");
-    expect(card.className).toContain("bg-surface");
-    expect(card.className).toContain("text-foreground");
-    expect(card.className).not.toContain("bg-[#141614]");
-    expect(card.innerHTML).not.toContain("bg-stone-900");
-    expect(card.innerHTML).not.toContain("bg-black/40");
+    const startRoomBtn = await screen.findByRole("button", { name: /start a room/i });
+    const roomCard = startRoomBtn.closest("div.rounded-2xl");
+    expect(roomCard).not.toBeNull();
+    expect(roomCard?.className).toContain("bg-surface");
+    expect(roomCard?.className).toContain("text-foreground");
+    expect(startRoomBtn.className).toContain("bg-primary");
+    expect(startRoomBtn.className).toContain("text-primary-foreground");
+    expect(container.innerHTML).not.toContain("bg-[#141614]");
+    expect(container.innerHTML).not.toContain("bg-stone-900");
+    expect(container.innerHTML).not.toContain("bg-black/40");
   });
 
-  it("renders editorial fallback card on empty curator response with Full Archive link", async () => {
+  it("renders fallback card on empty featured movie response with Browse Movies link", async () => {
     mockApiRequest.mockImplementation((url: string) => {
       if (url.includes("curators-selection")) {
         return Promise.resolve({ success: true, movies: [] });
@@ -85,13 +89,13 @@ describe("HomePage Collaborative Screening & Curator's Selection fixes", () => {
 
     const fallback = await screen.findByTestId("curator-fallback-card");
     expect(fallback.getAttribute("data-state")).toBe("empty");
-    expect(fallback.textContent).toContain("Today's selection is temporarily unavailable");
+    expect(fallback.textContent).toContain("Featured movie is temporarily unavailable");
 
-    fireEvent.click(within(fallback).getByRole("button", { name: /full archive/i }));
+    fireEvent.click(within(fallback).getByRole("button", { name: /browse movies/i }));
     expect(mockNavigate).toHaveBeenCalledWith("/discover?view=catalogue");
   });
 
-  it("renders editorial fallback card on error, deduplicates concurrent retries, and recovers on success", async () => {
+  it("renders fallback card on error, deduplicates concurrent retries, and recovers on success", async () => {
     let attempt = 0;
     let resolveRetry: ((v: unknown) => void) | null = null;
 
@@ -120,13 +124,11 @@ describe("HomePage Collaborative Screening & Curator's Selection fixes", () => {
     fireEvent.click(retryBtn);
     fireEvent.click(retryBtn);
 
-    // Concurrent click is ignored: only 2 curators-selection calls total (initial + 1 retry)
     expect(
       mockApiRequest.mock.calls.filter(([u]) => String(u).includes("curators-selection")).length
     ).toBe(2);
 
-    // Loading skeleton shown during retry
-    expect(screen.getByText(/consulting the archive index/i)).toBeTruthy();
+    expect(screen.getByText(/loading featured movie/i)).toBeTruthy();
 
     resolveRetry!({
       success: true,

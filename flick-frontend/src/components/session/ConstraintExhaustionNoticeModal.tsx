@@ -293,7 +293,7 @@ export const ConstraintExhaustionNoticeModal: React.FC<ConstraintExhaustionNotic
                   type="button"
                   onClick={onAdjustPreferences}
                   data-testid="adjust-taste-params-btn"
-                  className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm"
+                  className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm"
                 >
                   <span className="material-symbols-outlined text-[16px]">tune</span>
                   Adjust Taste Parameters
@@ -310,7 +310,7 @@ export const ConstraintExhaustionNoticeModal: React.FC<ConstraintExhaustionNotic
                 onClick={handlePropose}
                 disabled={actionLoading || loading}
                 data-testid="retry-proposal-btn"
-                className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
+                className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
               >
                 <span className="material-symbols-outlined text-[16px]">refresh</span>
                 Retry Expansion
@@ -321,10 +321,10 @@ export const ConstraintExhaustionNoticeModal: React.FC<ConstraintExhaustionNotic
               type="button"
               onClick={handlePropose}
               disabled={actionLoading || loading}
-              className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
+              className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs tracking-wider uppercase transition-colors flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
             >
               {actionLoading ? (
-                <span className="size-4 border-2 border-surface border-t-transparent rounded-full animate-spin" />
+                <span className="size-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
               ) : (
                 <>
                   <span className="material-symbols-outlined text-[16px]">tune</span>

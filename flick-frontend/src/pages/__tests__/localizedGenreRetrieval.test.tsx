@@ -160,7 +160,7 @@ describe("Localized Genre Retrieval & Recovery Frontend Tests", () => {
 
     // Displays screening deck unavailable with retry button
     await waitFor(() => {
-      expect(screen.getByText("Screening Deck Unavailable")).toBeTruthy();
+      expect(screen.getByText("Couldn't load movies")).toBeTruthy();
     });
 
     expect(screen.getByTestId("deck-error-message").textContent).toContain("Unable to reach movie service");
@@ -189,7 +189,7 @@ describe("Localized Genre Retrieval & Recovery Frontend Tests", () => {
     );
 
     expect(screen.getByTestId("screening-error-boundary-fallback")).toBeTruthy();
-    expect(screen.getByText("Session Display Notice")).toBeTruthy();
+    expect(screen.getByText("Something went wrong")).toBeTruthy();
     expect(screen.getByTestId("error-boundary-reload-btn")).toBeTruthy();
 
     console.error = originalConsoleError;

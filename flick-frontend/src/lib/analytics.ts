@@ -1,4 +1,12 @@
 import posthog from "posthog-js";
+import {
+  clearOpaqueAnalyticsId,
+  getOrCreateOpaqueAnalyticsId,
+  isAnalyticsOptedOut,
+  isValidUuid,
+  sanitizeAnalyticsProperties,
+  setOpaqueAnalyticsId,
+} from "./analyticsPrivacy";
 
 let lastIdentifiedKey: string | null = null;
 
@@ -6,28 +14,36 @@ export function trackEvent(
   name: string,
   properties?: Record<string, unknown>
 ) {
+  if (isAnalyticsOptedOut()) return;
   try {
-    posthog.capture(name, properties);
+    const cleanProps = sanitizeAnalyticsProperties(properties);
+    posthog.capture(name, cleanProps);
   } catch {
     // Analytics must never block or crash user interactions
   }
 }
 
 export function identifyUser(
-  userId: string | number | null | undefined,
-  properties?: { is_guest?: boolean; username?: string }
+  userIdOrAnalyticsId?: string | number | null,
+  properties?: { is_guest?: boolean; username?: string; analytics_id?: string }
 ) {
-  if (userId === null || userId === undefined) return;
-  const distinctId = String(userId).trim();
-  if (!distinctId) return;
+  if (isAnalyticsOptedOut()) return;
 
-  const dedupeKey = `${distinctId}:${Boolean(properties?.is_guest)}`;
+  // Prefer explicit random opaque analytics_id; never forward DB user_id or username
+  let opaqueId: string | null = setOpaqueAnalyticsId(properties?.analytics_id);
+  if (!opaqueId && isValidUuid(userIdOrAnalyticsId)) {
+    opaqueId = setOpaqueAnalyticsId(userIdOrAnalyticsId);
+  }
+  if (!opaqueId) {
+    opaqueId = getOrCreateOpaqueAnalyticsId();
+  }
+
+  const dedupeKey = `${opaqueId}:${Boolean(properties?.is_guest)}`;
   if (lastIdentifiedKey === dedupeKey) return;
 
   try {
-    posthog.identify(distinctId, {
+    posthog.identify(opaqueId, {
       ...(properties?.is_guest !== undefined ? { is_guest: properties.is_guest } : {}),
-      ...(properties?.username ? { username: properties.username } : {}),
     });
     lastIdentifiedKey = dedupeKey;
   } catch {
@@ -37,6 +53,7 @@ export function identifyUser(
 
 export function resetAnalyticsIdentity() {
   lastIdentifiedKey = null;
+  clearOpaqueAnalyticsId();
   try {
     posthog.reset();
   } catch {

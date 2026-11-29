@@ -386,6 +386,38 @@ class Match(models.Model):
         elif attr == "none":
             return "ordinary"
         return "unknown"
+
+
+class MatchReaction(models.Model):
+    """
+    Post-watch reaction recorded per user on a matched movie within a room.
+    Visible strictly to the two participants of that match's room.
+    """
+    LOVED = "loved"
+    GOOD = "good"
+    SKIP = "skip"
+    REACTION_CHOICES = [
+        (LOVED, "Loved it"),
+        (GOOD, "Good"),
+        (SKIP, "Not for me"),
+    ]
+
+    match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="reactions")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="match_reactions")
+    reaction = models.CharField(max_length=16, choices=REACTION_CHOICES)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["match", "user"],
+                name="unique_reaction_per_match_per_user",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.user_id} -> {self.match_id}: {self.reaction}"
     
 
     # Data Capture #
@@ -1242,6 +1274,160 @@ class GuestProvisioningIdempotency(models.Model):
 
     def __str__(self):
         return f"GuestProvisioningIdempotency({self.idempotency_key[:8]}... -> User {self.user_id})"
+
+
+class AnalyticsIdentity(models.Model):
+    """
+    Random, opaque analytics identifier stored separately from auth credentials.
+    Deleted automatically when the backing account is deleted.
+    """
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="analytics_identity",
+    )
+    analytics_id = models.UUIDField(default=uuid.uuid4, unique=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"AnalyticsIdentity({self.analytics_id})"
+
+
+class RoomAnalyticsRef(models.Model):
+    """
+    Random, opaque room identifier used in analytics payloads instead of DB IDs or room codes.
+    """
+    session = models.OneToOneField(
+        Session,
+        on_delete=models.CASCADE,
+        related_name="analytics_ref_record",
+    )
+    room_ref = models.UUIDField(default=uuid.uuid4, unique=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"RoomAnalyticsRef({self.room_ref})"
+
+
+class AccountAcquisition(models.Model):
+    """
+    First-touch non-identifying acquisition metadata for a user/creator.
+    Never stores raw emails, user IDs, or invite query secrets.
+    """
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="acquisition_attribution",
+    )
+    source = models.CharField(max_length=64, blank=True, default="")
+    medium = models.CharField(max_length=64, blank=True, default="")
+    campaign = models.CharField(max_length=64, blank=True, default="")
+    referrer_domain = models.CharField(max_length=120, blank=True, default="")
+    landing_path = models.CharField(max_length=120, blank=True, default="")
+    captured_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"AccountAcquisition(source={self.source or 'direct'})"
+
+
+class SessionInvitation(models.Model):
+    """
+    Backend-linked invitation event supporting multiple share actions per room.
+    Connects opaque share tokens -> link opens -> authoritative joins -> completed rooms.
+    """
+    CHANNEL_CHOICES = [
+        ("whatsapp", "WhatsApp"),
+        ("copy_link", "Copied Link"),
+        ("web_share", "Device Share"),
+        ("copy_code", "Copied Code"),
+        ("share_pass", "Share Pass"),
+        ("other", "Other"),
+    ]
+    JOIN_METHOD_CHOICES = [
+        ("", "Unjoined"),
+        ("invite_link", "Invitation Link"),
+        ("manual_code", "Manual Code"),
+    ]
+
+    invite_id = models.CharField(max_length=24, unique=True, db_index=True)
+    session = models.ForeignKey(
+        Session,
+        on_delete=models.CASCADE,
+        related_name="invitations",
+    )
+    room_ref = models.UUIDField(db_index=True)
+    creator = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_invitations",
+    )
+    creator_analytics_id = models.UUIDField(null=True, blank=True, db_index=True)
+    channel = models.CharField(max_length=24, choices=CHANNEL_CHOICES, default="other")
+
+    creator_acq_source = models.CharField(max_length=64, blank=True, default="")
+    creator_acq_medium = models.CharField(max_length=64, blank=True, default="")
+    creator_acq_campaign = models.CharField(max_length=64, blank=True, default="")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    opened_at = models.DateTimeField(null=True, blank=True)
+    opened_count = models.PositiveIntegerField(default=0)
+
+    joined_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="joined_invitations",
+    )
+    joined_analytics_id = models.UUIDField(null=True, blank=True, db_index=True)
+    joined_at = models.DateTimeField(null=True, blank=True)
+    join_method = models.CharField(max_length=24, choices=JOIN_METHOD_CHOICES, blank=True, default="")
+    joined_is_new_user = models.BooleanField(null=True, blank=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["session", "created_at"]),
+            models.Index(fields=["channel", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"SessionInvitation({self.invite_id}, channel={self.channel})"
+
+
+class SessionJoinAttribution(models.Model):
+    """
+    Records how the second participant entered a room (invite link vs manual code),
+    even when joining without clicking an invite link.
+    """
+    session = models.OneToOneField(
+        Session,
+        on_delete=models.CASCADE,
+        related_name="join_attribution",
+    )
+    invitation = models.ForeignKey(
+        SessionInvitation,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="join_attributions",
+    )
+    joined_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="session_join_attributions",
+    )
+    joined_analytics_id = models.UUIDField(null=True, blank=True)
+    join_method = models.CharField(max_length=24, default="manual_code")
+    channel = models.CharField(max_length=24, blank=True, default="")
+    is_new_user = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"SessionJoinAttribution(session={self.session_id}, method={self.join_method})"
 
 
 # -------------------------------------------------

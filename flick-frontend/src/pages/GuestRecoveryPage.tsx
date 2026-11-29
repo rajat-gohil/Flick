@@ -107,7 +107,7 @@ export default function GuestRecoveryPage() {
               Restore Guest Account
             </h1>
             <p className="text-sm text-foreground-secondary leading-relaxed font-sans max-w-sm mx-auto">
-              Enter the 16-character recovery code issued when you created your guest journal.
+              Enter the 16-character recovery code saved when you created your guest account.
             </p>
           </div>
 
@@ -158,7 +158,7 @@ export default function GuestRecoveryPage() {
                 <span className="size-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
               ) : (
                 <>
-                  <span>Restore Journal</span>
+                  <span>Restore Account</span>
                   <span className="material-symbols-outlined text-[18px]">
                     arrow_forward
                   </span>
@@ -200,7 +200,7 @@ export default function GuestRecoveryPage() {
           recoveryCode={replacementCode}
           isReplacement={true}
           title="Replacement Recovery Code"
-          subtitle="Your previous recovery code has been rotated. Save this new credential to restore access in the future."
+          subtitle="Your previous recovery code has been replaced. Save this new code to recover your account later."
           confirmLabel={ackLoading ? "Confirming..." : "I've Saved My Replacement Code"}
           onConfirm={handleConfirmReplacement}
         />

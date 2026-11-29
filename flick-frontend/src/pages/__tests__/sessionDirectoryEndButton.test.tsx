@@ -148,8 +148,8 @@ describe("Screening Directory — Shared End Room Permission Verification", () =
       expect(screen.queryByTestId("archive-end-confirm-modal")).not.toBeNull();
     });
     const modal = screen.getByTestId("archive-end-confirm-modal");
-    expect(modal.textContent).toContain("End this screening?");
-    expect(modal.textContent).toContain("Ending this room will terminate the screening for both participants. This action cannot be undone.");
+    expect(modal.textContent).toContain("End this room?");
+    expect(modal.textContent).toContain("Closing this room will end it for both of you. This action can't be undone.");
     expect(screen.getByTestId("archive-end-confirm-proceed-btn").textContent).toContain("End Room");
     expect(modal.textContent).toContain("Cancel");
   });

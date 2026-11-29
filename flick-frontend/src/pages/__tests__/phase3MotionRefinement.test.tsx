@@ -450,8 +450,8 @@ describe("Phase 3 Motion Refinement: Screening Climax & Feedback Dynamics", () =
       expect(screen.getByText("Stalker")).not.toBeNull();
     });
 
-    // Check filter switching to Pending (unwatched only)
-    const pendingFilterBtn = screen.getByRole("button", { name: /^pending$/i });
+    // Check filter switching to To Watch (unwatched only)
+    const pendingFilterBtn = screen.getByRole("button", { name: /^to watch$/i });
     fireEvent.click(pendingFilterBtn);
 
     await waitFor(() => {
@@ -459,8 +459,8 @@ describe("Phase 3 Motion Refinement: Screening Climax & Feedback Dynamics", () =
       expect(screen.queryByText("Stalker")).toBeNull();
     });
 
-    // Switch to Viewed filter
-    const viewedFilterBtn = screen.getByRole("button", { name: /^viewed$/i });
+    // Switch to Watched filter
+    const viewedFilterBtn = screen.getByRole("button", { name: /^watched$/i });
     fireEvent.click(viewedFilterBtn);
 
     await waitFor(() => {
@@ -477,8 +477,8 @@ describe("Phase 3 Motion Refinement: Screening Climax & Feedback Dynamics", () =
       expect(screen.getByText("Stalker")).not.toBeNull();
     });
 
-    // Toggle Mark Viewed on Solaris
-    const markViewedBtn = screen.getByRole("button", { name: /mark viewed/i });
+    // Toggle Mark Watched on Solaris
+    const markViewedBtn = screen.getByRole("button", { name: /mark watched/i });
     fireEvent.click(markViewedBtn);
 
     await waitFor(() => {

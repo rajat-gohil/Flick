@@ -115,9 +115,39 @@ class TombstoneService:
             if any(f.name == "user" for f in MovieExposure._meta.get_fields()):
                 MovieExposure.objects.filter(user=user).delete()
 
-            # 5. Delete UserProfile and GuestProfile
+            # 5. Delete UserProfile, GuestProfile, AnalyticsIdentity, AccountAcquisition,
+            # and scrub invitation attribution identifiers
             UserProfile.objects.filter(user=user).delete()
             GuestProfile.objects.filter(user=user).delete()
+
+            for model_name in ("AnalyticsIdentity", "AccountAcquisition"):
+                try:
+                    model_cls = apps.get_model("core", model_name)
+                    model_cls.objects.filter(user=user).delete()
+                except (LookupError, ValueError):
+                    pass
+
+            try:
+                SessionInvitation = apps.get_model("core", "SessionInvitation")
+                SessionInvitation.objects.filter(creator=user).update(
+                    creator=None,
+                    creator_analytics_id=None,
+                )
+                SessionInvitation.objects.filter(joined_user=user).update(
+                    joined_user=None,
+                    joined_analytics_id=None,
+                )
+            except (LookupError, ValueError):
+                pass
+
+            try:
+                SessionJoinAttribution = apps.get_model("core", "SessionJoinAttribution")
+                SessionJoinAttribution.objects.filter(joined_user=user).update(
+                    joined_user=None,
+                    joined_analytics_id=None,
+                )
+            except (LookupError, ValueError):
+                pass
 
             # 6. Safely delete the user row
             user_id = user.id

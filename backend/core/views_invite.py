@@ -28,9 +28,18 @@ class SessionInvitePreviewView(View):
     """
 
     def get(self, request, code, *args, **kwargs):
+        from urllib.parse import urlencode
         session_code = (code or "").strip().upper()
         user_agent = request.META.get("HTTP_USER_AGENT", "")
-        target_url = f"{FRONTEND_URL}/join/{session_code}"
+        base_target_url = f"{FRONTEND_URL}/join/{session_code}"
+
+        # Preserve only safe non-identifying invite query params across redirect
+        safe_params = {}
+        for key in ("ch", "inv"):
+            val = request.GET.get(key)
+            if isinstance(val, str) and val.strip():
+                safe_params[key] = val.strip()[:24]
+        target_url = f"{base_target_url}?{urlencode(safe_params)}" if safe_params else base_target_url
 
         is_crawler = bool(CRAWLER_USER_AGENTS.search(user_agent))
 
@@ -85,7 +94,7 @@ class SessionInvitePreviewView(View):
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="Flick Cinema Salon Admission Pass">
-    <meta property="og:url" content="{escape(target_url)}">
+    <meta property="og:url" content="{escape(base_target_url)}">
     <meta property="og:type" content="website">
 
     <!-- Twitter Card -->

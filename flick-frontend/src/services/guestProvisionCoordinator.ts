@@ -170,7 +170,7 @@ export async function coordinateGuestProvisioning(displayName?: string): Promise
         localStorage.removeItem(PROVISIONING_KEY_STORAGE);
         localStorage.removeItem(PROVISIONING_KEY_TS_STORAGE);
 
-        trackEvent("guest_provisioned", { user_id: data.user?.id });
+        trackEvent("guest_provisioned");
 
         // Notify other tabs via custom event
         if (typeof window !== "undefined") {
@@ -189,8 +189,12 @@ export async function coordinateGuestProvisioning(displayName?: string): Promise
       }
 
       throw new Error("Invalid provisioning response from server.");
-    } catch (err: any) {
-      if (err?.status === 410) {
+    } catch (err: unknown) {
+      const errStatus =
+        typeof err === "object" && err !== null && "status" in err
+          ? (err as { status?: unknown }).status
+          : undefined;
+      if (errStatus === 410) {
         // Replay capability expired; clear key
         localStorage.removeItem(PROVISIONING_KEY_STORAGE);
         localStorage.removeItem(PROVISIONING_KEY_TS_STORAGE);

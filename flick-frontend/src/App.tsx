@@ -3,9 +3,15 @@ import { ThemeProvider } from "./context/ThemeContext";
 import AppRouter from "./app/router";
 import AuthRecoveryPrompt from "./components/AuthRecoveryPrompt";
 import { initAuthSyncListener } from "./lib/auth";
+import {
+  captureFirstTouchAttribution,
+  syncAcquisitionAttributionIfAuthenticated,
+} from "./lib/attribution";
 
 export default function App() {
   useEffect(() => {
+    captureFirstTouchAttribution();
+    void syncAcquisitionAttributionIfAuthenticated();
     const cleanup = initAuthSyncListener();
     return () => cleanup();
   }, []);

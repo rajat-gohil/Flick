@@ -1003,7 +1003,7 @@ class ManifestCompilerService:
     ) -> List[Dict[str, Any]]:
         """
         Prioritizes eligible movies specified in session.host_preferences['prioritized_movie_ids']
-        into the opening positions (0 and 1) of the screening deck manifest.
+        into the opening positions of the screening deck manifest.
 
         Safety Guarantees:
         1. Confirms IDs exist in local Movie records.
@@ -1024,17 +1024,21 @@ class ManifestCompilerService:
         # 1. Candidate pool lookup: only candidates that successfully passed all constraints
         pool_candidate_map = {c.id: c for c in candidate_pool.candidates}
 
-        # 2. Filter to eligible prioritized movies in order
-        eligible_pids = [
-            pid for pid in prioritized_ids[:2]
+        # 2. Deduplicate and filter to eligible prioritized movies in order (cap at 15)
+        eligible_pids = list(dict.fromkeys(
+            pid for pid in prioritized_ids[:15]
             if pid in pool_candidate_map
-        ]
+        ))
 
         if not eligible_pids:
             return manifest
 
+        eligible_set = set(eligible_pids)
         target_idx = 0
         for pid in eligible_pids:
+            if target_idx >= len(manifest):
+                break
+
             # Check if pid is already in the manifest
             existing_pos = next(
                 (idx for idx, card in enumerate(manifest) if card.get("movie_id") == pid),
@@ -1043,7 +1047,7 @@ class ManifestCompilerService:
 
             if existing_pos is not None:
                 # If it's already in the manifest, swap it into target_idx
-                if existing_pos != target_idx and target_idx < len(manifest):
+                if existing_pos != target_idx:
                     card_a = manifest[target_idx]
                     card_b = manifest[existing_pos]
 
@@ -1053,30 +1057,36 @@ class ManifestCompilerService:
                     card_a["scores"], card_b["scores"] = card_b["scores"], card_a["scores"]
                 target_idx += 1
             else:
-                # In candidate pool, but scored below manifest cutoff
-                # Safely substitute the last card of the manifest and swap to target_idx
-                if target_idx < len(manifest):
-                    candidate_obj = pool_candidate_map[pid]
-                    last_idx = len(manifest) - 1
+                # In candidate pool, but scored below manifest cutoff.
+                # Pick a trailing slot that is NOT another prioritized movie so none are overwritten.
+                candidate_obj = pool_candidate_map[pid]
+                replace_idx = next(
+                    (
+                        idx
+                        for idx in range(len(manifest) - 1, target_idx - 1, -1)
+                        if manifest[idx].get("movie_id") not in eligible_set
+                    ),
+                    len(manifest) - 1,
+                )
 
-                    manifest[last_idx]["movie_id"] = candidate_obj.id
-                    manifest[last_idx]["tmdb_id"] = candidate_obj.tmdb_id
-                    manifest[last_idx]["title"] = candidate_obj.title
-                    manifest[last_idx]["scores"] = {
-                        "relevance_host": 1.0,
-                        "relevance_guest": 1.0,
-                        "consensus": 1.0,
-                    }
+                manifest[replace_idx]["movie_id"] = candidate_obj.id
+                manifest[replace_idx]["tmdb_id"] = candidate_obj.tmdb_id
+                manifest[replace_idx]["title"] = candidate_obj.title
+                manifest[replace_idx]["scores"] = {
+                    "relevance_host": 1.0,
+                    "relevance_guest": 1.0,
+                    "consensus": 1.0,
+                }
 
-                    if last_idx != target_idx:
-                        card_a = manifest[target_idx]
-                        card_b = manifest[last_idx]
+                if replace_idx != target_idx:
+                    card_a = manifest[target_idx]
+                    card_b = manifest[replace_idx]
 
-                        card_a["movie_id"], card_b["movie_id"] = card_b["movie_id"], card_a["movie_id"]
-                        card_a["tmdb_id"], card_b["tmdb_id"] = card_b["tmdb_id"], card_a["tmdb_id"]
-                        card_a["title"], card_b["title"] = card_b["title"], card_a["title"]
-                        card_a["scores"], card_b["scores"] = card_b["scores"], card_a["scores"]
+                    card_a["movie_id"], card_b["movie_id"] = card_b["movie_id"], card_a["movie_id"]
+                    card_a["tmdb_id"], card_b["tmdb_id"] = card_b["tmdb_id"], card_a["tmdb_id"]
+                    card_a["title"], card_b["title"] = card_b["title"], card_a["title"]
+                    card_a["scores"], card_b["scores"] = card_b["scores"], card_a["scores"]
 
-                    target_idx += 1
+                target_idx += 1
 
         return manifest

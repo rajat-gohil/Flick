@@ -47,10 +47,10 @@ export default function UsernamePage() {
             <span className="material-symbols-outlined text-primary text-[32px]">badge</span>
           </div>
           <h1 className="font-editorial text-3xl font-normal leading-tight tracking-tight text-foreground pb-1">
-            Choose Your Pen Name
+            Choose Your Username
           </h1>
           <p className="text-foreground-secondary text-xs sm:text-sm font-sans max-w-[260px] mx-auto">
-            This name will appear on shared session cards and mutual matches.
+            This name appears in shared rooms and matches.
           </p>
         </div>
 

@@ -2,6 +2,11 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiRequest } from "../lib/api";
 import { trackEvent } from "../lib/analytics";
+import { isAnalyticsOptedOut } from "../lib/analyticsPrivacy";
+import {
+  clearPendingInviteAttribution,
+  getPendingInviteAttribution,
+} from "../lib/attribution";
 import { useTheme } from "../context/ThemeContext";
 import AnimatedFlickLogo from "../components/AnimatedFlickLogo";
 
@@ -66,17 +71,42 @@ export default function AutoJoin() {
         return;
       }
 
+      const optedOut = isAnalyticsOptedOut();
+      const pendingAttr = optedOut ? null : getPendingInviteAttribution(sessionCode);
+
       try {
         const data = await apiRequest("/api/sessions/join/", {
           method: "POST",
-          body: JSON.stringify({ code: sessionCode }),
+          body: JSON.stringify(
+            optedOut
+              ? { code: sessionCode }
+              : {
+                  code: sessionCode,
+                  join_method: "invite_link",
+                  ...(pendingAttr?.invite_id ? { invite_id: pendingAttr.invite_id } : {}),
+                  ...(pendingAttr?.channel ? { channel: pendingAttr.channel } : {}),
+                }
+          ),
         });
 
         localStorage.removeItem("pendingSessionCode");
-        trackEvent("session_joined", {
-          session_id: data.session_id,
-          source: "invite_link",
-        });
+        clearPendingInviteAttribution();
+        const attr = data?.analytics_attribution;
+        if (!data?.already_joined) {
+          trackEvent("invite_joined", {
+            join_method: attr?.join_method || "invite_link",
+            channel: attr?.channel || pendingAttr?.channel || "other",
+            ...(attr?.invite_id || pendingAttr?.invite_id
+              ? { invite_id: attr?.invite_id || pendingAttr?.invite_id }
+              : {}),
+            ...(attr?.room_ref || data?.room_ref
+              ? { room_ref: attr?.room_ref || data?.room_ref }
+              : {}),
+            ...(typeof attr?.is_new_user === "boolean"
+              ? { is_new_user: attr.is_new_user }
+              : {}),
+          });
+        }
         if (data.user_preferences_set) {
           navigate(`/session/${data.session_id}`, { replace: true });
         } else {
@@ -84,11 +114,14 @@ export default function AutoJoin() {
         }
       } catch (err: unknown) {
         localStorage.removeItem("pendingSessionCode");
-        trackEvent("session_join_failed", {
-          source: "invite_link",
+        clearPendingInviteAttribution();
+        trackEvent("invite_join_failed", {
+          join_method: "invite_link",
+          channel: pendingAttr?.channel || "other",
+          ...(pendingAttr?.invite_id ? { invite_id: pendingAttr.invite_id } : {}),
           reason: err instanceof Error ? err.message : "invalid_or_ended",
         });
-        setError("This invite link is invalid or the screening session has concluded.");
+        setError("This invite link has expired or the room has ended.");
       }
     }
 
@@ -105,12 +138,20 @@ export default function AutoJoin() {
           <p className="text-error text-xs font-medium leading-relaxed mb-5">
             {error}
           </p>
-          <button
-            onClick={() => navigate("/", { replace: true })}
-            className="px-5 h-10 rounded-xl bg-primary hover:bg-primary-hover text-surface font-semibold text-xs uppercase tracking-wider transition-colors shadow-xs"
-          >
-            Return to Home
-          </button>
+          <div className="flex flex-col gap-2.5">
+            <button
+              onClick={() => navigate("/session/create", { replace: true })}
+              className="w-full px-5 min-h-11 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs uppercase tracking-wider transition-colors shadow-xs cursor-pointer"
+            >
+              Start a New Room
+            </button>
+            <button
+              onClick={() => navigate("/home", { replace: true })}
+              className="w-full px-5 min-h-11 rounded-xl border border-border bg-surface hover:bg-surface-secondary text-foreground font-semibold text-xs uppercase tracking-wider transition-colors cursor-pointer"
+            >
+              Return to Home
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -142,10 +183,10 @@ export default function AutoJoin() {
 
         <div className="text-center">
           <span className="text-xs font-semibold uppercase tracking-widest text-primary mb-1 block">
-            Screening Room
+            Movie Room
           </span>
           <h1 className="font-editorial text-2xl font-bold tracking-tight text-foreground mb-1">
-            Entering Screening Deck
+            Joining Movie Room
             <span className="inline-flex gap-1 ml-1.5 align-middle">
               {[0, 1, 2].map((i) => (
                 <span
@@ -159,7 +200,7 @@ export default function AutoJoin() {
             </span>
           </h1>
           <p className="text-sm text-foreground-secondary max-w-xs mx-auto">
-            Syncing the film lineup with your partner.
+            Syncing movies with your friend.
           </p>
         </div>
       </div>
@@ -175,7 +216,7 @@ export default function AutoJoin() {
           }}
         >
           <span className="text-xs font-semibold text-primary uppercase tracking-widest mb-1.5 block">
-            Cinema Note
+            Movie Trivia
           </span>
           <p className="text-sm text-foreground leading-relaxed">
             {MOVIE_FACTS[factIndex]}
@@ -185,7 +226,7 @@ export default function AutoJoin() {
 
       <div className="text-center pb-4">
         <p className="text-xs uppercase tracking-widest text-foreground-secondary">
-          Secured Session
+          Joining Room
         </p>
       </div>
     </div>

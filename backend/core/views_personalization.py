@@ -11,6 +11,7 @@ Endpoints:
 from __future__ import annotations
 
 import logging
+import math
 from datetime import date
 from typing import Any, Dict, List, Optional, Set
 
@@ -172,12 +173,8 @@ class CompleteCatalogueView(APIView):
         if qs.filter(display_ready=True).exists():
             qs = qs.filter(display_ready=True).exclude(poster_path__isnull=True).exclude(poster_path="").exclude(poster_path="/p1.jpg")
 
-        # 1. Search Query
-        search = request.query_params.get("search", "").strip()
-        if search:
-            qs = qs.filter(
-                Q(title__icontains=search) | Q(overview__icontains=search)
-            )
+        # 1. Capture raw search query (applied after attribute filters so candidate pool stays bounded)
+        search = request.query_params.get("search", "")
 
         # 2. Genre Filter
         genre_param = request.query_params.get("genre", "").strip()
@@ -259,23 +256,26 @@ class CompleteCatalogueView(APIView):
         ).strip().lower()
 
         if sort_param in ("rating.desc", "-rating", "rating_desc"):
-            qs = qs.order_by("-rating", "-vote_count", "-id")
+            order_fields = ("-rating", "-vote_count", "-id")
         elif sort_param in ("rating.asc", "rating", "rating_asc", "+rating"):
-            qs = qs.order_by("rating", "-vote_count", "id")
+            order_fields = ("rating", "-vote_count", "id")
         elif sort_param in ("popularity.desc", "-popularity", "popularity", "popularity_desc"):
-            qs = qs.order_by("-vote_count", "-rating", "-id")
+            order_fields = ("-vote_count", "-rating", "-id")
         elif sort_param in ("popularity.asc", "+popularity", "popularity_asc"):
-            qs = qs.order_by("vote_count", "-rating", "id")
+            order_fields = ("vote_count", "-rating", "id")
         elif sort_param in ("release_date.desc", "-release_date", "release_date", "release_date_desc"):
-            qs = qs.order_by("-release_date", "-rating", "-id")
+            order_fields = ("-release_date", "-rating", "-id")
         elif sort_param in ("release_date.asc", "+release_date", "release_date_asc"):
-            qs = qs.order_by("release_date", "-rating", "id")
+            order_fields = ("release_date", "-rating", "id")
         elif sort_param in ("title.asc", "title", "+title", "title_asc"):
-            qs = qs.order_by("title", "-rating", "id")
+            order_fields = ("title", "-rating", "id")
         elif sort_param in ("title.desc", "-title", "title_desc"):
-            qs = qs.order_by("-title", "-rating", "-id")
+            order_fields = ("-title", "-rating", "-id")
         else:
-            qs = qs.order_by("-rating", "-vote_count", "-id")
+            order_fields = ("-rating", "-vote_count", "-id")
+
+        from core.services.catalogue_search import apply_local_catalogue_search
+        qs = apply_local_catalogue_search(qs.distinct(), search, order_fields=order_fields)
 
         # Standard Pagination
         count = qs.count()
@@ -333,4 +333,62 @@ class DoubleFeatureView(APIView):
         payload = DoubleFeatureService.get_double_feature(user=user, region=region)
         http_status = status.HTTP_200_OK if payload.get("success", False) else status.HTTP_500_INTERNAL_SERVER_ERROR
         return Response(payload, status=http_status)
+
+
+class SoloQuickPickView(APIView):
+    """
+    Solo Quick-Pick finite deck endpoint.
+    GET /api/solo-quick-pick/
+
+    Query params:
+    - limit: 10-12 (default 10)
+    - max_runtime: optional int in 30-360 minutes (invalid values ignored)
+    - genres: optional comma-separated genre names (AND intersection)
+    - mood: optional primary mood (laughing_light, thrilled_pumped, unsettled_haunted, mind_blown)
+    - intensity: optional intensity (light, heavy)
+    - language: optional ISO 639-1 language code
+    - era: optional era (classic, 90s, 2000s, 2010s, recent)
+    - media_format: optional format (any, animation, live_action)
+    - mode: optional mode (auto, taste, surprise)
+    - exclude_ids: optional comma-separated movie IDs (capped at 100)
+    """
+
+    authentication_classes = [TokenAuthentication, SessionAuthentication]
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        from core.services.solo_quick_pick import SoloQuickPickService
+
+        user = request.user if getattr(request, "user", None) and request.user.is_authenticated else None
+        if str(request.query_params.get("meta_only", "")).lower() in ("1", "true", "yes"):
+            return Response(
+                SoloQuickPickService.get_setup_metadata(user=user),
+                status=status.HTTP_200_OK,
+            )
+
+        filters = SoloQuickPickService.parse_filters(request.query_params)
+
+        result = SoloQuickPickService.get_deck(user=user, filters=filters)
+        selected_movies = result["movies"]
+        is_personalized = result["personalized"]
+        confidence = result["confidence"]
+        expl_by_id = result["explanations_by_id"]
+
+        serialized = MovieSerializer(selected_movies, many=True, context={"request": request}).data
+        if is_personalized and expl_by_id:
+            for item in serialized:
+                expl = expl_by_id.get(item.get("id"))
+                if expl and expl.get("confidence") != "COLD_START" and str(expl.get("reason", "")).strip():
+                    item["explanation"] = expl
+        return Response(
+            {
+                "success": True,
+                "movies": serialized,
+                "count": len(serialized),
+                "personalized": is_personalized,
+                "confidence": confidence,
+                "pool_info": result["pool_info"],
+            },
+            status=status.HTTP_200_OK,
+        )
 

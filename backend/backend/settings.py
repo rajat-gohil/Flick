@@ -128,8 +128,13 @@ ASGI_APPLICATION = 'backend.asgi.application'
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 
-# Admin settings
-ADMIN_ENABLED = True
+# Admin settings — disabled by default in production unless explicitly enabled via env
+ADMIN_ENABLED = os.getenv(
+    "ADMIN_ENABLED",
+    "True" if (DEBUG or IS_TESTING) else "False",
+).lower() in ("true", "1", "yes")
+_raw_admin_path = os.getenv("ADMIN_URL_PATH", "admin/").strip().strip("/")
+ADMIN_URL_PATH = f"{_raw_admin_path}/" if _raw_admin_path else "admin/"
 
 # Security settings for production
 if not DEBUG:

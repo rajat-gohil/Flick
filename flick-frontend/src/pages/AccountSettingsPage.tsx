@@ -2,7 +2,10 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiRequest } from "../lib/api";
 import { isGuest } from "../lib/auth";
-import { useAccessibleDialog } from "../lib/useAccessibleDialog";
+import { isAnalyticsOptedOut, setAnalyticsOptOut } from "../lib/analyticsPrivacy";
+import { clearAttributionStorage } from "../lib/attribution";
+import { useAccessibleDialog, useSheetSwipeDismiss } from "../lib/useAccessibleDialog";
+import { usePrefersReducedMotion } from "../lib/motion";
 import CinemaHeader from "../components/CinemaHeader";
 import BottomNav from "../components/BottomNav";
 
@@ -77,6 +80,7 @@ export default function AccountSettingsPage() {
 
   /* ── Recovery code state for guests ── */
   const [recoveryCode, setRecoveryCode]       = useState("");
+  const [telemetryEnabled, setTelemetryEnabled] = useState(() => !isAnalyticsOptedOut());
   const [showCode, setShowCode]               = useState(false);
   const [copiedCode, setCopiedCode]           = useState(false);
   const [rotatingCode, setRotatingCode]       = useState(false);
@@ -88,9 +92,14 @@ export default function AccountSettingsPage() {
   const changeEmailDialogRef = useRef<HTMLDivElement>(null);
   const rotateDialogRef = useRef<HTMLDivElement>(null);
 
+  const shouldReduceMotion = usePrefersReducedMotion();
   useAccessibleDialog(showChangePw, () => setShowChangePw(false), changePwDialogRef);
   useAccessibleDialog(showChangeEmail, () => setShowChangeEmail(false), changeEmailDialogRef);
   useAccessibleDialog(showRotateConfirm, () => !rotatingCode && setShowRotateConfirm(false), rotateDialogRef);
+
+  const rotateSwipe = useSheetSwipeDismiss(() => !rotatingCode && setShowRotateConfirm(false), shouldReduceMotion || rotatingCode);
+  const changePwSwipe = useSheetSwipeDismiss(() => setShowChangePw(false), shouldReduceMotion);
+  const changeEmailSwipe = useSheetSwipeDismiss(() => setShowChangeEmail(false), shouldReduceMotion);
 
   const fetchProfile = useCallback(async () => {
     try {
@@ -206,25 +215,25 @@ export default function AccountSettingsPage() {
       <CinemaHeader
         current="profile"
         title="Account Security"
-        subtitle="Access & Credentials"
+        subtitle="Email, Password & Recovery"
         onBack={() => navigate(-1)}
       />
 
       <div className="w-full max-w-2xl mx-auto flex-1 flex flex-col px-4 sm:px-6 py-6 pb-24 md:pb-12">
         <main className="flex-1 overflow-y-auto">
-        <SectionHeader title="Access Credentials" />
+        <SectionHeader title="Sign-In Details" />
         <div className="rounded-xl border border-border bg-surface overflow-hidden divide-y divide-border/60 shadow-xs">
           <Row
             icon="alternate_email"
-            label="Account Handle"
+            label="Username"
             value={user?.username}
             onClick={() => navigate("/profile")}
           />
           {isGuest() ? (
             <Row
               icon="workspace_premium"
-              label="Account Tier: Persistent Guest"
-              value="Tap to upgrade to permanent account"
+              label="Account Type: Guest"
+              value="Tap to save with email & password"
               onClick={() => navigate("/convert")}
             />
           ) : (
@@ -253,7 +262,7 @@ export default function AccountSettingsPage() {
                 <span className="material-symbols-outlined text-[20px] text-primary">key</span>
                 <div>
                   <p className="text-sm font-semibold text-foreground">Guest Recovery Code</p>
-                  <p className="text-xs text-foreground-secondary mt-0.5">Save this code to restore your guest session on another device</p>
+                  <p className="text-xs text-foreground-secondary mt-0.5">Save this code to recover your guest account on another device</p>
                 </div>
               </div>
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20 shrink-0">
@@ -298,7 +307,7 @@ export default function AccountSettingsPage() {
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-foreground-secondary pt-2 border-t border-border/50">
               <p className="leading-relaxed">
-                Save this in a password manager to restore your session if you clear browser cache or change phones.
+                Save this in a password manager to recover your guest account if you clear browser cache or change phones.
               </p>
               <button
                 type="button"
@@ -317,8 +326,21 @@ export default function AccountSettingsPage() {
           <Row
             icon={isGuestAccount ? "gpp_maybe" : "verified_user"}
             label="Account Security"
-            value={isGuestAccount ? "Guest session — add an email to save your account" : "Email & password verified"}
+            value={isGuestAccount ? "Guest account — add an email to save your progress" : "Email & password verified"}
             onClick={isGuestAccount ? () => navigate("/convert") : undefined}
+          />
+          <Row
+            icon="analytics"
+            label="Product & Invite Telemetry"
+            value={telemetryEnabled ? "On — non-identifying room & invite metrics enabled (tap to opt out)" : "Off — telemetry disabled on this browser (tap to enable)"}
+            onClick={() => {
+              const nextEnabled = !telemetryEnabled;
+              setAnalyticsOptOut(!nextEnabled);
+              if (!nextEnabled) {
+                clearAttributionStorage();
+              }
+              setTelemetryEnabled(nextEnabled);
+            }}
           />
         </div>
 
@@ -334,9 +356,16 @@ export default function AccountSettingsPage() {
               aria-modal="true"
               aria-labelledby="rotate-code-dialog-title"
               tabIndex={-1}
-              className="w-full max-w-sm bg-surface border border-border rounded-3xl p-6 flex flex-col gap-4 shadow-2xl"
+              style={rotateSwipe.dragOffsetY > 0 ? { transform: `translateY(${rotateSwipe.dragOffsetY}px)` } : undefined}
+              className="w-full max-w-sm bg-surface border border-border rounded-t-3xl sm:rounded-3xl p-6 flex flex-col gap-4 shadow-2xl"
               onClick={e => e.stopPropagation()}
             >
+              <div
+                {...rotateSwipe.handleProps}
+                className="sm:hidden flex justify-center -mt-2 py-1.5 -mx-6 px-6 touch-none cursor-grab active:cursor-grabbing"
+              >
+                <div className="w-10 h-1 rounded-full bg-border" aria-hidden="true" />
+              </div>
               <h2 id="rotate-code-dialog-title" className="font-editorial text-xl font-bold text-foreground">
                 Generate New Recovery Code?
               </h2>
@@ -349,7 +378,7 @@ export default function AccountSettingsPage() {
                   type="button"
                   onClick={() => setShowRotateConfirm(false)}
                   disabled={rotatingCode}
-                  className="flex-1 min-h-11 rounded-xl border border-border text-foreground text-sm font-semibold hover:bg-surface-secondary transition-colors cursor-pointer"
+                  className="flex-1 min-h-11 rounded-xl border border-border text-foreground text-sm font-semibold hover:bg-surface-secondary active:scale-[0.98] transition-all cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -357,7 +386,7 @@ export default function AccountSettingsPage() {
                   type="button"
                   onClick={handleRotateCode}
                   disabled={rotatingCode}
-                  className="flex-1 min-h-11 rounded-xl bg-error hover:bg-error/90 text-white text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center shadow-xs cursor-pointer"
+                  className="flex-1 min-h-11 rounded-xl bg-error hover:bg-error/90 text-white dark:text-[#0A0D0B] text-sm font-semibold active:scale-[0.98] transition-all disabled:opacity-60 flex items-center justify-center shadow-xs cursor-pointer"
                 >
                   {rotatingCode ? <span className="size-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : "Generate New Code"}
                 </button>
@@ -375,9 +404,16 @@ export default function AccountSettingsPage() {
               aria-modal="true"
               aria-labelledby="change-pw-dialog-title"
               tabIndex={-1}
-              className="w-full max-w-sm bg-surface border border-border rounded-3xl p-6 flex flex-col gap-4 shadow-2xl"
+              style={changePwSwipe.dragOffsetY > 0 ? { transform: `translateY(${changePwSwipe.dragOffsetY}px)` } : undefined}
+              className="w-full max-w-sm bg-surface border border-border rounded-t-3xl sm:rounded-3xl p-6 flex flex-col gap-4 shadow-2xl"
               onClick={e => e.stopPropagation()}
             >
+              <div
+                {...changePwSwipe.handleProps}
+                className="sm:hidden flex justify-center -mt-2 py-1.5 -mx-6 px-6 touch-none cursor-grab active:cursor-grabbing"
+              >
+                <div className="w-10 h-1 rounded-full bg-border" aria-hidden="true" />
+              </div>
               <h2 id="change-pw-dialog-title" className="font-editorial text-xl font-bold text-foreground">Update Password</h2>
 
               {pwSuccess ? (
@@ -417,7 +453,7 @@ export default function AccountSettingsPage() {
                     <button
                       type="button"
                       onClick={() => setShowChangePw(false)}
-                      className="flex-1 min-h-11 rounded-xl border border-border text-foreground text-sm font-semibold hover:bg-surface-secondary transition-colors cursor-pointer"
+                      className="flex-1 min-h-11 rounded-xl border border-border text-foreground text-sm font-semibold hover:bg-surface-secondary active:scale-[0.98] transition-all cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -425,7 +461,7 @@ export default function AccountSettingsPage() {
                       type="button"
                       onClick={handleChangePassword}
                       disabled={pwLoading}
-                      className="flex-1 min-h-11 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold uppercase tracking-wider transition-colors disabled:opacity-60 flex items-center justify-center shadow-xs cursor-pointer"
+                      className="flex-1 min-h-11 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold active:scale-[0.98] transition-all disabled:opacity-60 flex items-center justify-center shadow-xs cursor-pointer"
                     >
                       {pwLoading ? <span className="size-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" /> : "Save"}
                     </button>
@@ -445,9 +481,16 @@ export default function AccountSettingsPage() {
               aria-modal="true"
               aria-labelledby="change-email-dialog-title"
               tabIndex={-1}
-              className="w-full max-w-sm bg-surface border border-border rounded-3xl p-6 flex flex-col gap-4 shadow-2xl"
+              style={changeEmailSwipe.dragOffsetY > 0 ? { transform: `translateY(${changeEmailSwipe.dragOffsetY}px)` } : undefined}
+              className="w-full max-w-sm bg-surface border border-border rounded-t-3xl sm:rounded-3xl p-6 flex flex-col gap-4 shadow-2xl"
               onClick={e => e.stopPropagation()}
             >
+              <div
+                {...changeEmailSwipe.handleProps}
+                className="sm:hidden flex justify-center -mt-2 py-1.5 -mx-6 px-6 touch-none cursor-grab active:cursor-grabbing"
+              >
+                <div className="w-10 h-1 rounded-full bg-border" aria-hidden="true" />
+              </div>
               <h2 id="change-email-dialog-title" className="font-editorial text-xl font-bold text-foreground">Update Email Address</h2>
 
               {emailSuccess ? (
@@ -471,7 +514,7 @@ export default function AccountSettingsPage() {
                     <button
                       type="button"
                       onClick={() => setShowChangeEmail(false)}
-                      className="flex-1 min-h-11 rounded-xl border border-border text-foreground text-sm font-semibold hover:bg-surface-secondary transition-colors cursor-pointer"
+                      className="flex-1 min-h-11 rounded-xl border border-border text-foreground text-sm font-semibold hover:bg-surface-secondary active:scale-[0.98] transition-all cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -479,7 +522,7 @@ export default function AccountSettingsPage() {
                       type="button"
                       onClick={handleChangeEmail}
                       disabled={emailLoading}
-                      className="flex-1 min-h-11 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold uppercase tracking-wider transition-colors disabled:opacity-60 flex items-center justify-center shadow-xs cursor-pointer"
+                      className="flex-1 min-h-11 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold active:scale-[0.98] transition-all disabled:opacity-60 flex items-center justify-center shadow-xs cursor-pointer"
                     >
                       {emailLoading ? <span className="size-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" /> : "Update"}
                     </button>
