@@ -308,3 +308,111 @@ class IntelligenceWorkerTasteHandlerTests(TestCase):
         # Taste profile is updated
         profile = UserTasteProfile.objects.get(user=self.user)
         self.assertAlmostEqual(profile.learned_weights["Action"], 1.0, places=3)
+
+
+class TasteEngineTemporalAndCreditsTests(TestCase):
+    """Tests for 60-day temporal decay and director/cast credit weight learning."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="taste_phase1_user", password="pw")
+        self.genre_scifi = Genre.objects.get_or_create(tmdb_id=878, defaults={"name": "Science Fiction"})[0]
+        self.movie_dune = Movie.objects.create(
+            tmdb_id=3001,
+            title="Dune",
+            provenance="tmdb_catalogue",
+            tmdb_genre_ids=[878],
+            credits_summary={
+                "directors": [{"id": 1, "name": "Denis Villeneuve", "job": "Director"}],
+                "cast": [
+                    {"id": 2, "name": "Timothee Chalamet"},
+                    {"id": 3, "name": "Rebecca Ferguson"},
+                ],
+                "runtime": 155,
+            },
+        )
+        self.movie_dune.genres.add(self.genre_scifi)
+
+    def test_temporal_decay_60_day_half_life_and_undo_cancellation(self):
+        """60-day-old events decay by 0.5x; undoing an older interaction cancels back to 0.0."""
+        from datetime import timedelta
+
+        old_log = InteractionLog.objects.create(
+            user=self.user,
+            movie=self.movie_dune,
+            event_type="superlike",
+            weight=3.0,
+            processing_status="pending",
+        )
+        InteractionLog.objects.filter(id=old_log.id).update(
+            created_at=timezone.now() - timedelta(days=60)
+        )
+
+        res = TasteEngineService.recompute_user_taste_profile(self.user, force=True)
+        lw = res["learned_weights"]
+        self.assertAlmostEqual(lw["genres"]["Science Fiction"], 1.5, places=2)
+        self.assertAlmostEqual(lw["directors"]["Denis Villeneuve"], 1.5, places=2)
+
+        # Undo cancels that exact older superlike even though undo is created later
+        InteractionLog.objects.create(
+            user=self.user,
+            movie=self.movie_dune,
+            event_type="undo",
+            weight=-3.0,
+            processing_status="pending",
+            metadata={"undone_reaction": "superlike"},
+        )
+        res_undone = TasteEngineService.recompute_user_taste_profile(self.user, force=True)
+        self.assertAlmostEqual(res_undone["learned_weights"]["genres"]["Science Fiction"], 0.0, places=3)
+        self.assertAlmostEqual(res_undone["learned_weights"]["directors"]["Denis Villeneuve"], 0.0, places=3)
+
+    def test_directors_and_cast_learned_from_credits_summary(self):
+        """Recent like learns director and cast weights cleanly alongside genres."""
+        InteractionLog.objects.create(
+            user=self.user,
+            movie=self.movie_dune,
+            event_type="swipe_like",
+            weight=1.0,
+            processing_status="pending",
+        )
+        res = TasteEngineService.recompute_user_taste_profile(self.user)
+        lw = res["learned_weights"]
+        self.assertAlmostEqual(lw["directors"]["Denis Villeneuve"], 1.0, places=3)
+        self.assertAlmostEqual(lw["cast"]["Timothee Chalamet"], 1.0, places=3)
+        self.assertAlmostEqual(lw["cast"]["Rebecca Ferguson"], 1.0, places=3)
+
+    def test_sync_pending_taste_profile_and_solo_signal_undo(self):
+        """sync_pending_taste_profile drains pending events and undos cancel solo & watchlist weights."""
+        InteractionLog.objects.create(
+            user=self.user,
+            movie=self.movie_dune,
+            event_type="solo_shortlist",
+            weight=1.0,
+            processing_status="pending",
+        )
+        InteractionLog.objects.create(
+            user=self.user,
+            movie=self.movie_dune,
+            event_type="solo_pass",
+            weight=-0.4,
+            processing_status="pending",
+        )
+        sync_res = TasteEngineService.sync_pending_taste_profile(self.user)
+        self.assertEqual(sync_res["events_processed"], 2)
+        self.assertAlmostEqual(sync_res["learned_weights"]["genres"]["Science Fiction"], 0.6, places=3)
+
+        # Calling again with no pending events is a safe noop
+        noop_res = TasteEngineService.sync_pending_taste_profile(self.user)
+        self.assertEqual(noop_res["status"], "noop")
+        self.assertEqual(noop_res["events_processed"], 0)
+
+        # Undo solo_pass with weight=0.0 resolves +0.4 via metadata
+        InteractionLog.objects.create(
+            user=self.user,
+            movie=self.movie_dune,
+            event_type="undo",
+            weight=0.0,
+            processing_status="pending",
+            metadata={"undone_reaction": "solo_pass"},
+        )
+        res2 = TasteEngineService.sync_pending_taste_profile(self.user)
+        self.assertAlmostEqual(res2["learned_weights"]["genres"]["Science Fiction"], 1.0, places=3)

@@ -1,8 +1,17 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { apiRequest } from "../lib/api";
-import { usePrefersReducedMotion } from "../lib/motion";
+import {
+  DURATION,
+  EASING,
+  backdropVariants,
+  backdropVariantsReduced,
+  dialogVariants,
+  staggerContainer,
+  staggerItem,
+  usePrefersReducedMotion,
+} from "../lib/motion";
 import { useAccessibleDialog, useSheetSwipeDismiss } from "../lib/useAccessibleDialog";
 import CinemaHeader from "../components/CinemaHeader";
 import BottomNav from "../components/BottomNav";
@@ -301,7 +310,12 @@ export default function SessionsListPage() {
           )}
 
           {!loading && sessions.length === 0 && (
-            <div className="flex flex-col items-center gap-3 py-20 text-center">
+            <motion.div
+              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: DURATION.standard, ease: EASING.editorial }}
+              className="flex flex-col items-center gap-3 py-20 text-center"
+            >
               <span aria-hidden="true" className="material-symbols-outlined text-foreground-secondary text-4xl">movie</span>
               <div>
                 <h2 className="font-editorial text-lg font-bold mb-1">No rooms yet</h2>
@@ -309,14 +323,15 @@ export default function SessionsListPage() {
                   Create a room and invite a friend to pick movies together.
                 </p>
               </div>
-              <button
+              <motion.button
+                whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
                 onClick={() => navigate("/session/create")}
                 className="mt-2 min-h-11 px-6 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-sm transition-colors shadow-xs flex items-center gap-2 cursor-pointer"
               >
                 <span aria-hidden="true" className="material-symbols-outlined text-[18px]">add</span>
                 Start a Room
-              </button>
-            </div>
+              </motion.button>
+            </motion.div>
           )}
 
           {/* ── Active Sessions Section ── */}
@@ -325,66 +340,99 @@ export default function SessionsListPage() {
               <div className="flex items-center gap-2 mb-3">
                 <h2 className="text-sm font-semibold text-foreground">Active Rooms</h2>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <motion.div
+                variants={shouldReduceMotion ? undefined : staggerContainer}
+                initial="initial"
+                animate="animate"
+                className="grid grid-cols-1 md:grid-cols-2 gap-3.5"
+              >
                 {active.map((s) => (
-                  <SessionCard
+                  <motion.div
                     key={s.id}
-                    session={s}
-                    onClick={() => navigate(`/session/${s.id}`)}
-                    onEndRoom={() => setConfirmEndId(s.id)}
-                    endingId={endingSessionId}
-                  />
+                    variants={shouldReduceMotion ? undefined : staggerItem}
+                    whileHover={shouldReduceMotion ? undefined : { y: -2 }}
+                    transition={{ duration: DURATION.micro, ease: EASING.easeOutCubic }}
+                  >
+                    <SessionCard
+                      session={s}
+                      onClick={() => navigate(`/session/${s.id}`)}
+                      onEndRoom={() => setConfirmEndId(s.id)}
+                      endingId={endingSessionId}
+                    />
+                  </motion.div>
                 ))}
-              </div>
+              </motion.div>
             </section>
           )}
 
           {/* Empty active state when filter is active */}
           {!loading && filter === "active" && active.length === 0 && sessions.length > 0 && (
-            <div className="flex flex-col items-center gap-3 py-16 text-center">
+            <motion.div
+              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: DURATION.standard, ease: EASING.editorial }}
+              className="flex flex-col items-center gap-3 py-16 text-center"
+            >
               <span aria-hidden="true" className="material-symbols-outlined text-foreground-secondary text-3xl">play_circle</span>
               <h3 className="font-editorial text-base font-semibold">No active rooms</h3>
               <p className="text-sm text-foreground-secondary max-w-xs">
                 You don&apos;t have any active rooms right now.
               </p>
-              <button
+              <motion.button
                 type="button"
+                whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
                 onClick={() => navigate("/session/create")}
                 className="mt-2 min-h-11 px-6 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-sm transition-colors shadow-xs cursor-pointer"
               >
                 Start a Room
-              </button>
-            </div>
+              </motion.button>
+            </motion.div>
           )}
 
           {/* ── Past Sessions Section ── */}
           {!loading && (filter === "all" || filter === "history") && history.length > 0 && (
             <section>
               <h2 className="text-sm font-semibold text-foreground-secondary mb-3">Past Rooms</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <motion.div
+                variants={shouldReduceMotion ? undefined : staggerContainer}
+                initial="initial"
+                animate="animate"
+                className="grid grid-cols-1 md:grid-cols-2 gap-3.5"
+              >
                 {history.map((s) => (
-                  <SessionCard
+                  <motion.div
                     key={s.id}
-                    session={s}
-                    onClick={() => navigate(`/session/${s.id}`)}
-                    matchedMovies={historyBySession[s.id]?.matches}
-                    partnerName={historyBySession[s.id]?.partnerName}
-                    onReactionChange={handleReactionChange}
-                  />
+                    variants={shouldReduceMotion ? undefined : staggerItem}
+                    whileHover={shouldReduceMotion ? undefined : { y: -2 }}
+                    transition={{ duration: DURATION.micro, ease: EASING.easeOutCubic }}
+                  >
+                    <SessionCard
+                      session={s}
+                      onClick={() => navigate(`/session/${s.id}`)}
+                      matchedMovies={historyBySession[s.id]?.matches}
+                      partnerName={historyBySession[s.id]?.partnerName}
+                      onReactionChange={handleReactionChange}
+                    />
+                  </motion.div>
                 ))}
-              </div>
+              </motion.div>
             </section>
           )}
 
           {/* Empty history state when filter is history */}
           {!loading && filter === "history" && history.length === 0 && sessions.length > 0 && (
-            <div className="flex flex-col items-center gap-3 py-16 text-center">
+            <motion.div
+              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: DURATION.standard, ease: EASING.editorial }}
+              className="flex flex-col items-center gap-3 py-16 text-center"
+            >
               <span aria-hidden="true" className="material-symbols-outlined text-foreground-secondary text-3xl">history</span>
               <h3 className="font-editorial text-base font-semibold">No past rooms</h3>
               <p className="text-sm text-foreground-secondary max-w-xs">
                 Finished rooms will appear here.
               </p>
-            </div>
+            </motion.div>
           )}
         </main>
       </div>
@@ -393,25 +441,34 @@ export default function SessionsListPage() {
       <BottomNav current="sessions" />
 
       {/* ── End Room Confirmation Modal (accessible to both host and guest) ── */}
-      {confirmEndId !== null && (
-        <div
-          data-testid="archive-end-confirm-modal"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && endingSessionId === null) {
-              setConfirmEndId(null);
-            }
-          }}
-        >
-          <div
-            ref={endModalRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="end-room-dialog-title"
-            tabIndex={-1}
-            style={endSheetSwipe.dragOffsetY > 0 ? { transform: `translateY(${endSheetSwipe.dragOffsetY}px)` } : undefined}
-            className="w-full max-w-sm bg-surface border border-border rounded-t-3xl sm:rounded-2xl shadow-xl p-6 flex flex-col gap-4"
+      <AnimatePresence>
+        {confirmEndId !== null && (
+          <motion.div
+            data-testid="archive-end-confirm-modal"
+            variants={shouldReduceMotion ? backdropVariantsReduced : backdropVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && endingSessionId === null) {
+                setConfirmEndId(null);
+              }
+            }}
           >
+            <motion.div
+              ref={endModalRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="end-room-dialog-title"
+              tabIndex={-1}
+              variants={shouldReduceMotion ? undefined : dialogVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              style={endSheetSwipe.dragOffsetY > 0 ? { transform: `translateY(${endSheetSwipe.dragOffsetY}px)` } : undefined}
+              className="w-full max-w-sm bg-surface border border-border rounded-t-3xl sm:rounded-2xl shadow-xl p-6 flex flex-col gap-4"
+            >
             <div
               {...endSheetSwipe.handleProps}
               className="sm:hidden flex justify-center -mt-2 py-1.5 -mx-6 px-6 touch-none cursor-grab active:cursor-grabbing"
@@ -451,9 +508,10 @@ export default function SessionsListPage() {
                 Cancel
               </button>
             </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

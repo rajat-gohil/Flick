@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { apiRequest, ApiError } from "../lib/api";
 import { identifyUser, resetAnalyticsIdentity, trackEvent } from "../lib/analytics";
 import { clearAttributionStorage } from "../lib/attribution";
@@ -7,7 +8,13 @@ import { isGuest } from "../lib/auth";
 import { resetAllTours } from "../lib/tutorial";
 import { useAccessibleDialog, useSheetSwipeDismiss } from "../lib/useAccessibleDialog";
 import { useTheme } from "../context/ThemeContext";
-import { usePrefersReducedMotion } from "../lib/motion";
+import {
+  DURATION,
+  EASING,
+  staggerContainer,
+  staggerItem,
+  usePrefersReducedMotion,
+} from "../lib/motion";
 import CinemaHeader from "../components/CinemaHeader";
 import BottomNav from "../components/BottomNav";
 
@@ -36,17 +43,23 @@ function MenuItem({
   onClick,
   danger = false,
   showChevron = true,
+  reduceMotion = false,
 }: {
   icon: string;
   label: string;
   onClick?: () => void;
   danger?: boolean;
   showChevron?: boolean;
+  reduceMotion?: boolean;
 }) {
   return (
-    <button
+    <motion.button
       type="button"
       onClick={onClick}
+      variants={reduceMotion ? undefined : staggerItem}
+      whileHover={reduceMotion ? undefined : { x: 2 }}
+      whileTap={reduceMotion ? undefined : { scale: 0.99 }}
+      transition={{ duration: DURATION.micro, ease: EASING.easeOutCubic }}
       className={`flex items-center gap-3.5 w-full px-4 min-h-14 rounded-xl border transition-colors text-left cursor-pointer ${
         danger
           ? "bg-error/5 border-error/20 hover:bg-error/10 text-error"
@@ -64,18 +77,30 @@ function MenuItem({
           chevron_right
         </span>
       )}
-    </button>
+    </motion.button>
   );
 }
 
-function ThemeToggleItem({ isDark, onToggle }: { isDark: boolean; onToggle: () => void }) {
+function ThemeToggleItem({
+  isDark,
+  onToggle,
+  reduceMotion = false,
+}: {
+  isDark: boolean;
+  onToggle: () => void;
+  reduceMotion?: boolean;
+}) {
   return (
-    <button
+    <motion.button
       type="button"
       role="switch"
       aria-checked={isDark}
       aria-label={`Toggle dark appearance (${isDark ? "currently dark" : "currently light"})`}
       onClick={onToggle}
+      variants={reduceMotion ? undefined : staggerItem}
+      whileHover={reduceMotion ? undefined : { x: 2 }}
+      whileTap={reduceMotion ? undefined : { scale: 0.99 }}
+      transition={{ duration: DURATION.micro, ease: EASING.easeOutCubic }}
       className="flex items-center gap-3.5 w-full px-4 min-h-14 rounded-xl border bg-surface border-border hover:bg-surface-secondary transition-colors text-left text-foreground cursor-pointer"
     >
       <div className="flex items-center justify-center rounded-lg shrink-0 size-9 bg-surface-secondary text-foreground-secondary">
@@ -87,7 +112,7 @@ function ThemeToggleItem({ isDark, onToggle }: { isDark: boolean; onToggle: () =
       <div className={`relative w-10 h-5 rounded-full transition-colors shrink-0 ${isDark ? "bg-primary" : "bg-surface-secondary border border-border"}`}>
         <div className={`absolute top-0.5 size-4 rounded-full bg-surface shadow-xs transition-transform ${isDark ? "translate-x-5" : "translate-x-0.5"}`} />
       </div>
-    </button>
+    </motion.button>
   );
 }
 
@@ -352,7 +377,12 @@ export default function ProfilePage() {
       <main className="w-full max-w-2xl mx-auto flex-1 flex flex-col px-4 sm:px-6 py-6 pb-24 md:pb-12">
 
         {/* Avatar + Name */}
-        <div className="flex flex-col items-center gap-3.5 pt-6 pb-2">
+        <motion.div
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: DURATION.standard, ease: EASING.editorial }}
+          className="flex flex-col items-center gap-3.5 pt-6 pb-2"
+        >
           <div className="relative">
             <div className="size-24 rounded-full overflow-hidden bg-surface-secondary border-2 border-border flex items-center justify-center shadow-sm">
               {avatarPreview ? (
@@ -486,23 +516,38 @@ export default function ProfilePage() {
               <span>{profileNotice.message}</span>
             </div>
           )}
-        </div>
+        </motion.div>
 
         {/* Stats */}
-        <div className="grid grid-cols-2 gap-3 py-4">
-          <div className="flex flex-col gap-0.5 rounded-xl bg-surface border border-border p-4 items-center text-center shadow-xs">
+        <motion.div
+          variants={shouldReduceMotion ? undefined : staggerContainer}
+          initial="initial"
+          animate="animate"
+          className="grid grid-cols-2 gap-3 py-4"
+        >
+          <motion.div
+            variants={shouldReduceMotion ? undefined : staggerItem}
+            whileHover={shouldReduceMotion ? undefined : { y: -2 }}
+            transition={{ duration: DURATION.micro, ease: EASING.easeOutCubic }}
+            className="flex flex-col gap-0.5 rounded-xl bg-surface border border-border p-4 items-center text-center shadow-xs"
+          >
             <p className="font-editorial text-2xl font-bold text-primary">{user?.total_matches ?? "—"}</p>
             <p className="text-foreground-secondary text-xs font-medium">Matches</p>
-          </div>
-          <div className="flex flex-col gap-0.5 rounded-xl bg-surface border border-border p-4 items-center text-center shadow-xs">
+          </motion.div>
+          <motion.div
+            variants={shouldReduceMotion ? undefined : staggerItem}
+            whileHover={shouldReduceMotion ? undefined : { y: -2 }}
+            transition={{ duration: DURATION.micro, ease: EASING.easeOutCubic }}
+            className="flex flex-col gap-0.5 rounded-xl bg-surface border border-border p-4 items-center text-center shadow-xs"
+          >
             <p className="font-editorial text-2xl font-bold text-primary">
               {user?.total_swiped
                 ? user.total_swiped >= 1000 ? `${(user.total_swiped / 1000).toFixed(1)}k` : user.total_swiped
                 : "—"}
             </p>
             <p className="text-foreground-secondary text-xs font-medium">Swiped</p>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
 
         {/* Guest Upgrade Callout Banner */}
         {safeIsGuest() && (
@@ -530,49 +575,62 @@ export default function ProfilePage() {
         )}
 
         {/* Menu Items */}
-        <div className="flex flex-col gap-2 pt-1">
-          <MenuItem icon="history" label="Screening Archives" onClick={() => navigate("/sessions?tab=history")} />
-          <MenuItem icon="bookmark" label="Watchlist" onClick={() => navigate("/watchlist")} />
-          <MenuItem icon="person" label="Account Security & Access" onClick={() => navigate("/account-settings")} />
-          <MenuItem icon="notifications" label="Notification Preferences" onClick={() => navigate("/notifications-settings")} />
-          <ThemeToggleItem isDark={isDark} onToggle={toggleTheme} />
+        <motion.div
+          variants={shouldReduceMotion ? undefined : staggerContainer}
+          initial="initial"
+          animate="animate"
+          className="flex flex-col gap-2 pt-1"
+        >
+          <MenuItem icon="history" label="Screening Archives" onClick={() => navigate("/sessions?tab=history")} reduceMotion={shouldReduceMotion} />
+          <MenuItem icon="bookmark" label="Watchlist" onClick={() => navigate("/watchlist")} reduceMotion={shouldReduceMotion} />
+          <MenuItem icon="person" label="Account Security & Access" onClick={() => navigate("/account-settings")} reduceMotion={shouldReduceMotion} />
+          <MenuItem icon="notifications" label="Notification Preferences" onClick={() => navigate("/notifications-settings")} reduceMotion={shouldReduceMotion} />
+          <ThemeToggleItem isDark={isDark} onToggle={toggleTheme} reduceMotion={shouldReduceMotion} />
           <MenuItem
             icon="school"
             label="Replay Tutorials"
             onClick={handleReplayTutorials}
             showChevron={false}
+            reduceMotion={shouldReduceMotion}
           />
-          {tutorialsResetNotice && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="p-3 rounded-xl bg-primary/10 border border-primary/25 flex items-center justify-between gap-3"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="material-symbols-outlined text-primary text-[18px] shrink-0">
-                  check_circle
-                </span>
-                <p className="text-xs font-medium text-foreground leading-snug">
-                  Tutorials reset — visit Home or a Room to view them again.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate("/home")}
-                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center text-xs font-semibold text-primary bg-primary/15 hover:bg-primary/25 px-3.5 rounded-lg transition-colors cursor-pointer touch-manipulation"
+          <AnimatePresence>
+            {tutorialsResetNotice && (
+              <motion.div
+                initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: DURATION.micro, ease: EASING.easeOutCubic }}
+                role="status"
+                aria-live="polite"
+                className="p-3 rounded-xl bg-primary/10 border border-primary/25 flex items-center justify-between gap-3"
               >
-                Go to Home
-              </button>
-            </div>
-          )}
-          <MenuItem icon="security" label="Privacy & Data Policy" onClick={() => navigate("/privacy")} />
-          <MenuItem icon="gavel" label="Terms of Service" onClick={() => navigate("/terms")} />
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="material-symbols-outlined text-primary text-[18px] shrink-0">
+                    check_circle
+                  </span>
+                  <p className="text-xs font-medium text-foreground leading-snug">
+                    Tutorials reset — visit Home or a Room to view them again.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate("/home")}
+                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center text-xs font-semibold text-primary bg-primary/15 hover:bg-primary/25 px-3.5 rounded-lg transition-colors cursor-pointer touch-manipulation"
+                >
+                  Go to Home
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+          <MenuItem icon="security" label="Privacy & Data Policy" onClick={() => navigate("/privacy")} reduceMotion={shouldReduceMotion} />
+          <MenuItem icon="gavel" label="Terms of Service" onClick={() => navigate("/terms")} reduceMotion={shouldReduceMotion} />
           <MenuItem
             icon="mail"
             label="Support & Feedback"
             onClick={() => {
               window.location.href = "mailto:discoverflick@gmail.com?subject=Flick Support & Feedback";
             }}
+            reduceMotion={shouldReduceMotion}
           />
 
           {/* Email verification alert */}
@@ -678,7 +736,7 @@ export default function ProfilePage() {
               </div>
             </div>
           )}
-        </div>
+        </motion.div>
       </main>
 
       {/* Bottom Nav */}

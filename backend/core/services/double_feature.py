@@ -249,7 +249,7 @@ class DoubleFeatureService:
             "is_personalized": False,
             "theme": entry["theme"],
             "curator_note": entry["curator_note"],
-            "total_runtime_minutes": None,  # Movie model has no runtime field; do not fabricate
+            "total_runtime_minutes": cls._compute_total_runtime_minutes(movie_1, movie_2),
             "film_1": film_1_data,
             "film_2": film_2_data,
         }
@@ -345,10 +345,26 @@ class DoubleFeatureService:
             "confidence": confidence,
             "theme": theme,
             "curator_note": note,
-            "total_runtime_minutes": None,
+            "total_runtime_minutes": cls._compute_total_runtime_minutes(m1, m2),
             "film_1": cls._serialize_movie(m1, region),
             "film_2": cls._serialize_movie(m2, region),
         }
+
+    @staticmethod
+    def _compute_total_runtime_minutes(movie_1: Any, movie_2: Any) -> Optional[int]:
+        """Return combined runtime in minutes when both movies expose positive integer runtimes."""
+        rt_1 = getattr(movie_1, "runtime", None)
+        rt_2 = getattr(movie_2, "runtime", None)
+        if (
+            isinstance(rt_1, (int, float))
+            and not isinstance(rt_1, bool)
+            and int(rt_1) > 0
+            and isinstance(rt_2, (int, float))
+            and not isinstance(rt_2, bool)
+            and int(rt_2) > 0
+        ):
+            return int(rt_1) + int(rt_2)
+        return None
 
     @classmethod
     def _serialize_movie(cls, movie: Movie, region: str) -> Dict[str, Any]:

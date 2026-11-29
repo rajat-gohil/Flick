@@ -156,6 +156,46 @@ class DoubleFeatureServiceTests(TestCase):
             self.assertEqual(result["source"], "daily_editorial")
             self.assertFalse(result["is_personalized"])
 
+    def test_total_runtime_minutes_computed_when_both_movies_have_runtime(self):
+        target_dt = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)
+        initial_pair = DoubleFeatureService.get_double_feature(user=None, current_dt=target_dt)
+        self.assertTrue(initial_pair["success"])
+        m1 = Movie.objects.get(id=initial_pair["film_1"]["id"])
+        m2 = Movie.objects.get(id=initial_pair["film_2"]["id"])
+
+        Movie.objects.filter(id=m1.id).update(credits_summary={"runtime": 157})
+        Movie.objects.filter(id=m2.id).update(credits_summary={"runtime": 127})
+
+        pair_with_rt = DoubleFeatureService.get_double_feature(user=None, current_dt=target_dt)
+        self.assertEqual(pair_with_rt["total_runtime_minutes"], 284)
+
+        # Missing runtime on either movie must stay None rather than fabricating a partial sum
+        Movie.objects.filter(id=m2.id).update(credits_summary={})
+        pair_partial = DoubleFeatureService.get_double_feature(user=None, current_dt=target_dt)
+        self.assertIsNone(pair_partial["total_runtime_minutes"])
+
+        Movie.objects.filter(id=m2.id).update(credits_summary={"runtime": 127})
+        m1.refresh_from_db()
+        m2.refresh_from_db()
+
+        # Personalized path returns sum when both movies have runtimes
+        UserTasteProfile.objects.create(
+            user=self.user,
+            learned_weights={"genres": {"Crime": 5.0, "Mystery": 4.0}, "tags": {}, "keywords": {}},
+        )
+        for _ in range(5):
+            InteractionLog.objects.create(
+                user=self.user, movie=m1, event_type="like", processing_status="processed"
+            )
+        with patch(
+            "core.services.recommendation_engine.PersonalizedRecommendationEngine.get_recommendations",
+            return_value={"movies": [m1, m2], "confidence": "HIGH"},
+        ):
+            p_res = DoubleFeatureService.get_double_feature(user=self.user)
+            self.assertTrue(p_res["success"])
+            self.assertTrue(p_res["is_personalized"])
+            self.assertEqual(p_res["total_runtime_minutes"], 284)
+
 
 class DoubleFeatureAPITests(TestCase):
     """Tests for GET /api/double-feature/ endpoint."""

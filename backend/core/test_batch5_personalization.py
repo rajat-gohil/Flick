@@ -39,13 +39,14 @@ from core.models import (
     Genre,
     InteractionLog,
     LinkType,
+    Match,
     Movie,
-    MovieExposure,
     MovieKeyword,
     MovieTag,
     Session,
     Swipe,
     UserIdentityLink,
+    UserMovieExposure,
     UserTasteProfile,
 )
 from core.services.archive_shelves import ArchiveShelvesService
@@ -1075,3 +1076,233 @@ class Batch5PersonalizationEvaluationTests(APITestCase):
         reasons_1 = [m.explanation["reason"] for m in run_1["movies"]]
         reasons_2 = [m.explanation["reason"] for m in run_2["movies"]]
         self.assertEqual(reasons_1, reasons_2)
+
+    def test_feature_saturation_and_director_mmr_and_exclusions(self):
+        """
+        Verify Phase 1 personalization upgrades:
+        1. Genre weight saturation prevents 40 Drama likes from drowning 9.0 vs 4.0 quality.
+        2. Director/cast affinity & MMR diversity space repeated directors across top slots.
+        3. Explicit Swipe.DISLIKE is excluded automatically; solo_quick_pick excludes Match/Swipe.
+        """
+        heavy_user = User.objects.create_user(username="heavy_drama_fan", password="pw")
+        UserTasteProfile.objects.create(
+            user=heavy_user,
+            learned_weights={
+                "genres": {"Drama": 40.0, "Science Fiction": 3.0},
+                "tags": {},
+                "keywords": {},
+                "directors": {"Denis Villeneuve": 4.0},
+                "cast": {"Ryan Gosling": 3.0},
+            },
+        )
+        InteractionLog.objects.create(
+            user=heavy_user,
+            movie=self.movie_notebook,
+            event_type="like",
+            weight=1.0,
+            processing_status="processed",
+        )
+
+        # Create a low-quality Drama vs high-quality Drama & 4 Villeneuve Sci-Fi movies
+        low_drama = self._create_movie(
+            tmdb_id=900101,
+            title="Weak Drama Film",
+            genres=[self.genre_drama],
+            rating=3.8,
+            vote_count=1500,
+            release_date=datetime.date(2020, 1, 1),
+        )
+        high_drama = self._create_movie(
+            tmdb_id=900102,
+            title="Masterpiece Drama Film",
+            genres=[self.genre_drama],
+            rating=9.1,
+            vote_count=4000,
+            release_date=datetime.date(2020, 5, 1),
+        )
+
+        v_movies = []
+        for idx in range(4):
+            vm = self._create_movie(
+                tmdb_id=900200 + idx,
+                title=f"Villeneuve SciFi {idx}",
+                genres=[self.genre_scifi],
+                rating=8.4 - idx * 0.05,
+                vote_count=2000,
+                release_date=datetime.date(2016 + idx, 1, 1),
+            )
+            vm.credits_summary = {
+                "directors": [{"name": "Denis Villeneuve", "job": "Director"}],
+                "cast": [{"name": "Ryan Gosling"}],
+            }
+            vm.save(update_fields=["credits_summary"])
+            v_movies.append(vm)
+
+        recs = PersonalizedRecommendationEngine.get_recommendations(heavy_user, limit=15)
+        rec_ids = [m.id for m in recs["movies"]]
+        self.assertIn(high_drama.id, rec_ids)
+        if low_drama.id in rec_ids:
+            self.assertLess(rec_ids.index(high_drama.id), rec_ids.index(low_drama.id))
+        self.assertIn("Denis Villeneuve", recs["movies"][0].explanation["matched_signals"])
+
+        # MMR spaces identical directors rather than stacking all 4 in slots 0..3 when other films exist
+        top4_villeneuve = sum(1 for m in recs["movies"][:4] if m.title.startswith("Villeneuve SciFi"))
+        self.assertLess(top4_villeneuve, 4)
+
+        # Disliked swipe is auto-excluded; Matched/Swiped movies excluded in solo_quick_pick context
+        sess = Session.objects.create(code="EXCL01", host=heavy_user)
+        Swipe.objects.create(session=sess, user=heavy_user, movie=v_movies[0], reaction=Swipe.DISLIKE)
+        Match.objects.create(session=sess, movie=v_movies[1])
+
+        recs_after_dislike = PersonalizedRecommendationEngine.get_recommendations(
+            heavy_user, limit=15, shelf_context="solo_quick_pick"
+        )
+        ids_solo = {m.id for m in recs_after_dislike["movies"]}
+        self.assertNotIn(v_movies[0].id, ids_solo)
+        self.assertNotIn(v_movies[1].id, ids_solo)
+
+    def test_empty_learned_weights_with_interactions_report_honest_cold_start_without_read_recompute(self):
+        """
+        Regression test for Phase 1.5 acceptance criteria:
+        Users with raw InteractionLog entries but empty learned_weights must get
+        honest COLD_START (never false HIGH confidence), and reads must NOT trigger recomputation.
+        """
+        unsynced_user = User.objects.create_user(username="unsynced_cold", password="pw")
+        for _ in range(12):
+            InteractionLog.objects.create(
+                user=unsynced_user,
+                movie=self.movie_blade_runner,
+                event_type="like",
+                weight=1.0,
+                processing_status="pending",
+            )
+
+        res = PersonalizedRecommendationEngine.get_recommendations(unsynced_user, limit=5)
+        self.assertEqual(res["confidence"], "COLD_START")
+        self.assertFalse(UserTasteProfile.objects.filter(user=unsynced_user).exists())
+        self.assertEqual(
+            InteractionLog.objects.filter(user=unsynced_user, processing_status="pending").count(),
+            12,
+        )
+
+    def test_user_movie_exposure_real_db_fatigue_cooldown_multiactor_and_shelves(self):
+        """
+        Real DB UserMovieExposure integration:
+        1. Cooldown suppresses duplicate impressions within 30 minutes and increments after expiry.
+        2. Multi-actor exposures aggregate counts and max timestamp across linked accounts.
+        3. PersonalizedRecommendationEngine applies real-DB fatigue without mocks.
+        4. CuratorsSelectionView persists UserMovieExposure with cooldown, and Outside Comfort Zone /
+           compute_unexposed_discovery_ratio respect UserMovieExposure.
+        """
+        from core.services.recommendation_evaluation import compute_unexposed_discovery_ratio
+
+        recs_before = PersonalizedRecommendationEngine.get_recommendations(
+            self.account_a, limit=10, apply_diversity=False
+        )
+        blade_before = next(
+            m for m in recs_before["movies"] if m.id == self.movie_blade_runner.id
+        )
+
+        t0 = timezone.now() - datetime.timedelta(minutes=40)
+        self.assertEqual(
+            UserMovieExposure.record_exposures(
+                self.account_a, [self.movie_blade_runner.id], now=t0, cooldown_minutes=30
+            ),
+            1,
+        )
+        # Inside 30m cooldown window -> suppressed
+        self.assertEqual(
+            UserMovieExposure.record_exposures(
+                self.account_a,
+                [self.movie_blade_runner.id],
+                now=t0 + datetime.timedelta(minutes=15),
+                cooldown_minutes=30,
+            ),
+            0,
+        )
+        # Past 30m cooldown window -> incremented
+        self.assertEqual(
+            UserMovieExposure.record_exposures(
+                self.account_a,
+                [self.movie_blade_runner.id],
+                now=t0 + datetime.timedelta(minutes=35),
+                cooldown_minutes=30,
+            ),
+            1,
+        )
+        exp = UserMovieExposure.objects.get(user=self.account_a, movie=self.movie_blade_runner)
+        self.assertEqual(exp.exposed_count, 2)
+
+        # Real-DB fatigue lowers Blade Runner score without mocking get_user_exposures
+        recs_after = PersonalizedRecommendationEngine.get_recommendations(
+            self.account_a, limit=10, apply_diversity=False
+        )
+        blade_after = next(
+            m for m in recs_after["movies"] if m.id == self.movie_blade_runner.id
+        )
+        self.assertLess(blade_after.score, blade_before.score)
+
+        # Multi-actor aggregation across canonical + linked guest sums counts and takes latest ts
+        UserMovieExposure.record_exposures(
+            self.guest_e, [self.movie_blade_runner.id], now=t0, cooldown_minutes=30
+        )
+        UserMovieExposure.record_exposures(
+            self.account_e,
+            [self.movie_blade_runner.id],
+            now=t0 + datetime.timedelta(minutes=5),
+            cooldown_minutes=30,
+        )
+        actor_ids = PersonalizedRecommendationEngine.get_actor_ids(self.account_e)
+        merged = PersonalizedRecommendationEngine.get_user_exposures(actor_ids)
+        self.assertEqual(merged[self.movie_blade_runner.id].exposed_count, 2)
+        self.assertEqual(
+            merged[self.movie_blade_runner.id].last_exposed_at,
+            t0 + datetime.timedelta(minutes=5),
+        )
+
+        # compute_unexposed_discovery_ratio marks Blade Runner as exposed via UserMovieExposure
+        self.assertEqual(
+            compute_unexposed_discovery_ratio(self.account_a, [self.movie_blade_runner]),
+            0.0,
+        )
+
+        # Outside Your Comfort Zone excludes movies exposed in UserMovieExposure
+        fresh_romance = self._create_movie(
+            tmdb_id=909555,
+            title="Fresh Comfort Break Romance",
+            genres=[self.genre_romance],
+            rating=9.8,
+            vote_count=50000,
+            release_date=datetime.date(2020, 1, 1),
+        )
+        exposed_romance = self._create_movie(
+            tmdb_id=909556,
+            title="Already Exposed Comfort Romance",
+            genres=[self.genre_romance],
+            rating=9.9,
+            vote_count=60000,
+            release_date=datetime.date(2020, 2, 1),
+        )
+        UserMovieExposure.record_exposures(self.account_a, [exposed_romance.id], now=timezone.now())
+        comfort_shelf = ArchiveShelvesService._build_outside_your_comfort_zone(
+            user=self.account_a,
+            actor_ids=[self.account_a.id],
+            max_per_shelf=5,
+            seen_movie_ids=set(),
+        )
+        outside_ids = {m["id"] for m in comfort_shelf}
+        self.assertIn(fresh_romance.id, outside_ids)
+        self.assertNotIn(exposed_romance.id, outside_ids)
+
+        # CuratorsSelectionView persists UserMovieExposure with cooldown for authenticated users
+        client = self.client
+        client.force_authenticate(user=self.account_a)
+        cur_res = client.get("/api/curators-selection/?limit=5")
+        self.assertEqual(cur_res.status_code, status.HTTP_200_OK)
+        curator_ids = [m["id"] for m in cur_res.data["movies"]]
+        self.assertTrue(curator_ids)
+        first_cur_exp = UserMovieExposure.objects.get(user=self.account_a, movie_id=curator_ids[0])
+        cur_count_1 = first_cur_exp.exposed_count
+        client.get("/api/curators-selection/?limit=5")
+        first_cur_exp.refresh_from_db()
+        self.assertEqual(first_cur_exp.exposed_count, cur_count_1)

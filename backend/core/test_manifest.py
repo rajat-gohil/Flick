@@ -829,3 +829,102 @@ class ManifestLearnedFeedbackIntegrationTests(TestCase):
 
         self.assertLess(manifest_2[0]["scores"]["relevance_host"], manifest_1[0]["scores"]["relevance_host"])
         self.assertGreater(manifest_2[0]["scores"]["relevance_guest"], manifest_1[0]["scores"]["relevance_guest"])
+
+    def test_manifest_differentiates_per_movie_taste_weights_without_scalar_saturation(self):
+        """
+        Regression test: When a user has a structured UserTasteProfile and >15 logs,
+        manifest scoring must score candidates per-movie via learned weights (genres,
+        directors, cast) instead of injecting a flat +15.0 scalar across every film.
+        """
+        horror = Genre.objects.get_or_create(tmdb_id=27, defaults={"name": "Horror"})[0]
+        comedy = Genre.objects.get_or_create(tmdb_id=35, defaults={"name": "Comedy"})[0]
+
+        UserTasteProfile.objects.create(
+            user=self.host,
+            learned_weights={
+                "genres": {"Horror": 4.0, "Comedy": -2.0},
+                "directors": {"Jordan Peele": 3.0},
+                "cast": {},
+                "tags": {},
+                "keywords": {},
+            },
+        )
+
+        # Saturate InteractionLog scalar sum past +15.0
+        for i in range(10):
+            m_hist = Movie.objects.create(tmdb_id=98000 + i, title=f"Hist {i}")
+            InteractionLog.objects.create(
+                user=self.host,
+                session=self.session,
+                movie=m_hist,
+                event_type="superlike",
+                weight=3.0,
+            )
+
+        m_peele = Movie.objects.create(
+            tmdb_id=98901,
+            title="Get Out",
+            rating=7.8,
+            vote_count=1200,
+            release_date=date(2017, 2, 24),
+            credits_summary={"directors": [{"name": "Jordan Peele", "job": "Director"}]},
+        )
+        m_peele.genres.add(horror)
+
+        m_comedy = Movie.objects.create(
+            tmdb_id=98902,
+            title="Generic Romcom",
+            rating=7.8,
+            vote_count=1200,
+            release_date=date(2017, 2, 24),
+        )
+        m_comedy.genres.add(comedy)
+
+        host_prefs = ManifestCompilerService._extract_user_preference_data(
+            raw_prefs={"mood": ["tense"]},
+            user=self.host,
+        )
+        self.assertIsNone(host_prefs.direct_learned_score)
+
+        scorer = IndividualRelevanceScorer()
+        r_peele = scorer.score(m_peele, host_prefs)
+        r_comedy = scorer.score(m_comedy, host_prefs)
+
+        self.assertGreater(r_peele.s_learned, 0.0)
+        self.assertLess(r_comedy.s_learned, 0.0)
+        self.assertGreater(r_peele.relevance - r_comedy.relevance, 0.08)
+
+    def test_exploration_seed_varies_quick_skip_decks_without_breaking_determinism(self):
+        pool = [
+            Movie.objects.create(
+                tmdb_id=99100 + i,
+                title=f"Skip Pool {i}",
+                rating=7.8 + (i % 5) * 0.05,
+                vote_count=1000 + i * 25,
+                release_date=date(2020, 1, 1),
+                display_ready=True,
+                recommendable=True,
+                provenance="tmdb_catalogue",
+            )
+            for i in range(20)
+        ]
+        host_prefs = UserPreferenceData()
+        guest_prefs = UserPreferenceData()
+
+        det1 = [c["movie_id"] for c in ManifestCompilerService.compile_manifest(pool, host_prefs, guest_prefs)]
+        det2 = [c["movie_id"] for c in ManifestCompilerService.compile_manifest(pool, host_prefs, guest_prefs)]
+        self.assertEqual(det1, det2)
+
+        rand1 = [
+            c["movie_id"]
+            for c in ManifestCompilerService.compile_manifest(
+                pool, host_prefs, guest_prefs, exploration_seed="room-1:ABC123", exploration_jitter=0.08
+            )
+        ]
+        rand2 = [
+            c["movie_id"]
+            for c in ManifestCompilerService.compile_manifest(
+                pool, host_prefs, guest_prefs, exploration_seed="room-2:XYZ789", exploration_jitter=0.08
+            )
+        ]
+        self.assertNotEqual(rand1, rand2)

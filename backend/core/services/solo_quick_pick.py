@@ -560,12 +560,15 @@ class SoloQuickPickService:
         mood: Optional[str],
         intensity: Optional[str],
         scorer: IndividualRelevanceScorer,
+        mood_vector: Optional[Sequence[float]] = None,
     ) -> Tuple[bool, float]:
         """
         Evaluate whether `movie` fits the requested mood/intensity conservatively
         and compute an additive preference score using genres, overview, keywords/tags,
-        and IndividualRelevanceScorer.
+        IndividualRelevanceScorer, and precomputed semantic mood alignment.
         """
+        from core.services.embeddings import cosine_similarity
+
         genre_names = cls._movie_genre_names(movie)
         overview_lower = (getattr(movie, "overview", None) or "").lower()
         kw_names = []
@@ -601,15 +604,35 @@ class SoloQuickPickService:
             )
             tone_delta = max(0.0, (s_tone - scorer.config.NEUTRAL_TONE) / 5.0)
 
+            mood_sim: Optional[float] = None
+            if mood_vector and getattr(movie, "semantic_embedding", None):
+                mood_sim = cosine_similarity(mood_vector, movie.semantic_embedding)
+
+            sem_boost = 0.0
+            has_semantic_match = False
+            if mood_sim is not None:
+                if mood_sim >= 0.15:
+                    sem_boost = min(6.0, (mood_sim - 0.15) * 9.0)
+                elif mood_sim < 0.0:
+                    sem_boost = max(-2.5, mood_sim * 4.0)
+                has_semantic_match = mood_sim >= 0.35
+
             has_pos_genre = bool(genre_names.intersection(spec.compatible_genres))
             has_hard_conflict = bool(genre_names.intersection(spec.incompatible_genres)) and not has_pos_genre
 
-            # A movie must show positive mood alignment (via genres, overview/keywords, or scorer tags)
-            # and must not carry an overriding incompatible genre (e.g. Family for Unsettled & Haunted)
+            # A movie must show positive mood alignment (via genres, overview/keywords, scorer tags,
+            # or semantic mood embedding) and must not carry an overriding incompatible genre.
             compatible = (not has_hard_conflict) and (
-                has_pos_genre or pos_hits >= 1 or tone_delta > 0.25
+                has_pos_genre or pos_hits >= 1 or tone_delta > 0.25 or has_semantic_match
             )
-            score += genre_score - genre_penalty + min(2.4, pos_hits * 1.2) - (neg_hits * 2.0) + tone_delta
+            score += (
+                genre_score
+                - genre_penalty
+                + min(2.4, pos_hits * 1.2)
+                - (neg_hits * 2.0)
+                + tone_delta
+                + sem_boost
+            )
 
         if intensity and intensity in INTENSITY_SPECS:
             ispec = INTENSITY_SPECS[intensity]
@@ -662,9 +685,13 @@ class SoloQuickPickService:
         include_genres: bool = True,
         include_language: bool = True,
         include_era: bool = True,
+        extra_exclude_ids: Optional[Set[int]] = None,
     ) -> QuerySet:
+        combined_excludes: Set[int] = set(filters.exclude_ids or ())
+        if extra_exclude_ids:
+            combined_excludes |= set(extra_exclude_ids)
         qs = ArchiveShelvesService._get_candidate_pool(
-            exclude_movie_ids=set(filters.exclude_ids) if filters.exclude_ids else None
+            exclude_movie_ids=combined_excludes or None
         )
         if include_format:
             qs = cls.apply_format_filter(qs, filters.format_type)
@@ -688,6 +715,7 @@ class SoloQuickPickService:
         include_language: bool = True,
         include_era: bool = True,
         include_runtime: bool = True,
+        extra_exclude_ids: Optional[Set[int]] = None,
     ) -> int:
         qs = cls._build_filtered_queryset(
             filters,
@@ -695,18 +723,30 @@ class SoloQuickPickService:
             include_genres=include_genres,
             include_language=include_language,
             include_era=include_era,
+            extra_exclude_ids=extra_exclude_ids,
         ).prefetch_related("genres", "keywords", "tags")
 
         mood_val = filters.mood if include_mood else None
         int_val = filters.intensity if include_intensity else None
         max_rt = filters.max_runtime if include_runtime else None
 
+        mood_vec = None
+        if mood_val:
+            from core.services.embeddings import SemanticEmbeddingService
+            mood_vec = SemanticEmbeddingService.get_mood_vector(mood_val)
+
         count = 0
         for m in qs:
             if max_rt is not None and not cls._passes_runtime(m, max_rt):
                 continue
             if mood_val or int_val:
-                ok, _ = cls._mood_compatible_and_score(m, mood_val, int_val, cls._scorer)
+                ok, _ = cls._mood_compatible_and_score(
+                    m,
+                    mood_val,
+                    int_val,
+                    cls._scorer,
+                    mood_vector=mood_vec,
+                )
                 if not ok:
                     continue
             count += 1
@@ -718,6 +758,8 @@ class SoloQuickPickService:
         filters: SoloQuickPickFilters,
         returned_count: int,
         pre_runtime_count: int,
+        *,
+        extra_exclude_ids: Optional[Set[int]] = None,
     ) -> List[Dict[str, Any]]:
         options: List[Dict[str, Any]] = []
 
@@ -742,7 +784,11 @@ class SoloQuickPickService:
         for filter_key, is_active, label, kwargs in relax_specs:
             if not is_active:
                 continue
-            est = cls._count_eligible(filters, **kwargs)
+            est = cls._count_eligible(
+                filters,
+                extra_exclude_ids=extra_exclude_ids,
+                **kwargs,
+            )
             if est > returned_count:
                 options.append(
                     {
@@ -755,63 +801,145 @@ class SoloQuickPickService:
         options.sort(key=lambda o: (0 if o["filter"] == "max_runtime" else 1, -o["estimated_count"]))
         return options
 
-    @staticmethod
+    @classmethod
     def _apply_diversity_selection(
+        cls,
         scored_rows: List[Tuple[Movie, float, float]],
         limit: int,
         *,
         preserve_order: bool = False,
         surprise_shuffle: bool = False,
+        preferred_genre_weights: Optional[Dict[str, float]] = None,
     ) -> List[Movie]:
         """
-        Select up to `limit` movies applying primary-genre diversity capping (max 3
-        per primary genre in a 10-12 deck when other genres are available), filling
-        from overflow only if diverse candidates are exhausted.
+        Select up to `limit` movies using Soft Maximal Marginal Relevance (MMR)
+        across overlapping genres, directors, and decades while preserving the
+        primary-genre cap (max 3 per primary genre when diverse genres are available).
         """
-        if not scored_rows:
+        if not scored_rows or limit <= 0:
             return []
 
         if preserve_order:
             return [m for m, _, _ in scored_rows[:limit]]
 
+        from core.services.taste_engine import TasteEngineService
+
         ordered = list(scored_rows)
+        rng = random.SystemRandom() if surprise_shuffle else None
         if surprise_shuffle and len(ordered) > limit:
-            # Sample deterministically-safe variety from top quality tier so Repeat Surprise decks rotate
+            # Sample variety from top quality tier so Repeat Surprise decks rotate
             pool_cap = min(len(ordered), max(limit * 4, 40))
             top_slice = ordered[:pool_cap]
-            rng = random.SystemRandom()
             rng.shuffle(top_slice)
-            # Keep preference toward higher combined scores via jittered sort
             top_slice.sort(
                 key=lambda row: row[1] + rng.uniform(-1.25, 1.25),
                 reverse=True,
             )
             ordered = top_slice + ordered[pool_cap:]
 
-        chosen: List[Movie] = []
-        overflow: List[Movie] = []
-        primary_counts: collections.defaultdict[str, int] = collections.defaultdict(int)
-        max_per_genre = 3
-
-        for movie, _, _ in ordered:
-            # Determine primary genre safely from prefetched genres
-            p_genre = "Other"
+        # Precompute metadata per candidate for fast O(limit * window) MMR selection
+        meta_list: List[Dict[str, Any]] = []
+        for movie, primary_s, secondary_s in ordered:
+            g_names: List[str] = []
             try:
-                first_g = next(iter(movie.genres.all()), None)
-                if first_g and getattr(first_g, "name", None):
-                    p_genre = first_g.name
+                g_names = [str(g.name).strip() for g in movie.genres.all() if getattr(g, "name", None)]
             except Exception:
                 pass
-            if p_genre == "Other" and getattr(movie, "tmdb_genre_ids", None):
-                gid = movie.tmdb_genre_ids[0]
-                p_genre = TMDB_GENRE_MAP.get(gid, "Other")
+            if not g_names and getattr(movie, "tmdb_genre_ids", None):
+                g_names = [TMDB_GENRE_MAP[gid] for gid in movie.tmdb_genre_ids if gid in TMDB_GENRE_MAP]
 
-            if len(chosen) < limit and primary_counts[p_genre] < max_per_genre:
-                chosen.append(movie)
-                primary_counts[p_genre] += 1
+            if g_names:
+                if preferred_genre_weights:
+                    best_g = max(
+                        g_names,
+                        key=lambda gn: (preferred_genre_weights.get(gn, 0.0), -g_names.index(gn)),
+                    )
+                    p_genre = best_g if preferred_genre_weights.get(best_g, 0.0) > 0 else g_names[0]
+                else:
+                    p_genre = g_names[0]
             else:
-                overflow.append(movie)
+                p_genre = "Other"
 
+            directors, _ = TasteEngineService.extract_credits(getattr(movie, "credits_summary", None))
+            rel = getattr(movie, "release_date", None)
+            decade = (rel.year // 10) * 10 if rel and hasattr(rel, "year") else None
+
+            meta_list.append({
+                "movie": movie,
+                "score": float(primary_s),
+                "secondary": float(secondary_s),
+                "primary_genre": p_genre,
+                "genres": set(g_names),
+                "directors": set(directors),
+                "decade": decade,
+            })
+
+        chosen_meta: List[Dict[str, Any]] = []
+        overflow: List[Movie] = []
+        primary_counts: collections.defaultdict[str, int] = collections.defaultdict(int)
+        director_counts: collections.defaultdict[str, int] = collections.defaultdict(int)
+        decade_counts: collections.defaultdict[Optional[int], int] = collections.defaultdict(int)
+        max_per_genre = 3
+
+        remaining = meta_list
+        while remaining and len(chosen_meta) < limit:
+            best_idx: Optional[int] = None
+            best_mmr = -float("inf")
+            window = min(len(remaining), 80)
+
+            for idx in range(window):
+                cand = remaining[idx]
+                p_genre = cand["primary_genre"]
+                if primary_counts[p_genre] >= max_per_genre:
+                    continue
+
+                if not chosen_meta:
+                    best_idx = idx
+                    best_mmr = cand["score"]
+                    break
+
+                max_jacc = 0.0
+                if cand["genres"]:
+                    for prev in chosen_meta[-6:]:
+                        u_len = len(cand["genres"] | prev["genres"])
+                        if u_len > 0:
+                            j = len(cand["genres"] & prev["genres"]) / u_len
+                            if j > max_jacc:
+                                max_jacc = j
+
+                dir_rep = sum(1 for d in cand["directors"] if director_counts[d] > 0)
+                dec = cand["decade"]
+                dec_rep = max(0, decade_counts[dec] - 2) if dec is not None else 0
+
+                penalty = (0.55 * max_jacc) + (0.30 * primary_counts[p_genre]) + (1.10 * dir_rep) + (0.25 * dec_rep)
+                mmr = cand["score"] - penalty
+                if mmr > best_mmr:
+                    best_mmr = mmr
+                    best_idx = idx
+
+            if best_idx is None:
+                # Reached genre cap across scan window; move capped candidates to overflow
+                next_remaining: List[Dict[str, Any]] = []
+                for cand in remaining:
+                    if len(chosen_meta) < limit and primary_counts[cand["primary_genre"]] < max_per_genre:
+                        chosen_meta.append(cand)
+                        primary_counts[cand["primary_genre"]] += 1
+                        for d in cand["directors"]:
+                            director_counts[d] += 1
+                        decade_counts[cand["decade"]] += 1
+                    else:
+                        next_remaining.append(cand)
+                overflow.extend(c["movie"] for c in next_remaining)
+                break
+
+            picked = remaining.pop(best_idx)
+            chosen_meta.append(picked)
+            primary_counts[picked["primary_genre"]] += 1
+            for d in picked["directors"]:
+                director_counts[d] += 1
+            decade_counts[picked["decade"]] += 1
+
+        chosen = [c["movie"] for c in chosen_meta]
         if len(chosen) < limit and overflow:
             chosen.extend(overflow[: limit - len(chosen)])
 
@@ -823,14 +951,29 @@ class SoloQuickPickService:
         user: Optional[Any],
         filters: SoloQuickPickFilters,
     ) -> Dict[str, Any]:
+        from core.services.embeddings import SemanticEmbeddingService
         from core.services.recommendation_engine import PersonalizedRecommendationEngine
 
         selected_movies: List[Movie] = []
         selected_ids: Set[int] = set(filters.exclude_ids)
+        user_excluded_ids: Set[int] = set()
+        taste_ctx: Optional[Dict[str, Any]] = None
         confidence = "COLD_START"
         is_personalized = False
         expl_by_id: Dict[int, Dict[str, Any]] = {}
         personalized_scores: Dict[int, float] = {}
+        step1_scored_rows: List[Tuple[Movie, float, float]] = []
+        used_real_engine_scores = False
+        mood_vec = SemanticEmbeddingService.get_mood_vector(filters.mood) if filters.mood else None
+        has_constraint_filter = any([
+            filters.genres,
+            filters.language,
+            filters.era,
+            filters.max_runtime is not None,
+            filters.format_type != "any",
+            filters.mood,
+            filters.intensity,
+        ])
 
         # 1. Personalized candidates for authenticated returning users (unless explicit Surprise mode)
         if user and filters.mode != "surprise":
@@ -841,22 +984,26 @@ class SoloQuickPickService:
                     offset=0,
                     exclude_movie_ids=selected_ids,
                     min_quality=0.0,
-                    apply_diversity=True,
+                    apply_diversity=not has_constraint_filter,
                     shelf_context="solo_quick_pick",
                 )
                 confidence = rec_res.get("confidence", "COLD_START")
                 if confidence != "COLD_START":
                     raw_movies = rec_res.get("movies", [])
                     rec_ids: List[int] = []
+                    score_present_count = 0
                     for idx, m in enumerate(raw_movies):
                         mid = m.id if hasattr(m, "id") else (m.get("id") if isinstance(m, dict) else None)
                         m_expl = getattr(m, "explanation", None) if not isinstance(m, dict) else m.get("explanation")
                         m_score = getattr(m, "score", None) if not isinstance(m, dict) else m.get("score")
                         if mid and mid not in selected_ids:
                             rec_ids.append(mid)
+                            if m_score is not None:
+                                score_present_count += 1
                             personalized_scores[mid] = float(m_score) if m_score is not None else max(0.0, 20.0 - idx * 0.25)
                             if isinstance(m_expl, dict) and str(m_expl.get("reason", "")).strip():
                                 expl_by_id[mid] = m_expl
+                    used_real_engine_scores = bool(rec_ids) and (score_present_count == len(rec_ids))
 
                     if rec_ids:
                         rec_qs = (
@@ -874,34 +1021,69 @@ class SoloQuickPickService:
                             if not cls._passes_runtime(movie, filters.max_runtime):
                                 continue
                             compat, mood_score = cls._mood_compatible_and_score(
-                                movie, filters.mood, filters.intensity, cls._scorer
+                                movie,
+                                filters.mood,
+                                filters.intensity,
+                                cls._scorer,
+                                mood_vector=mood_vec,
                             )
                             if not compat:
                                 continue
                             total_s = personalized_scores.get(mid, 0.0) + (mood_score * 1.5)
                             personalized_scored.append((movie, total_s, mood_score))
 
+                        step1_scored_rows = list(personalized_scored)
                         if filters.mood or filters.intensity:
                             personalized_scored.sort(key=lambda r: r[1], reverse=True)
+                            picked_p = cls._apply_diversity_selection(
+                                personalized_scored,
+                                filters.limit,
+                                preserve_order=len(personalized_scored) <= 3,
+                            )
+                        else:
+                            picked_p = [movie for movie, _, _ in personalized_scored[: filters.limit]]
 
-                        for movie, _, _ in personalized_scored[: filters.limit]:
-                            selected_movies.append(movie)
-                            selected_ids.add(movie.id)
+                        for movie in picked_p:
+                            if movie.id not in selected_ids:
+                                selected_movies.append(movie)
+                                selected_ids.add(movie.id)
                         if selected_movies:
                             is_personalized = True
             except (ImportError, RuntimeError, ValueError, TypeError, KeyError, AttributeError) as exc:
                 logger.warning("[SoloQuickPickService] RecommendationEngine fallback: %s", exc)
 
-        # 2. Retrieve bounded constraint-filtered pool for cold-start, surprise, or backfill
-        filtered_qs = cls._build_filtered_queryset(filters).prefetch_related(
-            "genres", "keywords", "tags"
-        )
+        # Load user taste context & automatic exclusions (disliked/watched/swiped/matched)
+        # so constrained filter queries stay personalized even when unfiltered top-50 didn't contain enough hits.
+        if user and getattr(user, "is_authenticated", False):
+            try:
+                taste_ctx = PersonalizedRecommendationEngine.load_user_taste_context(user)
+                actor_ids = taste_ctx["actor_ids"]
+                user_excluded_ids = PersonalizedRecommendationEngine.get_excluded_movie_ids_for_actors(
+                    actor_ids,
+                    include_disliked=True,
+                    include_watched=True,
+                    include_swiped=(filters.mode != "surprise"),
+                    include_matched=True,
+                )
+            except Exception as exc:
+                logger.debug("[SoloQuickPickService] Taste context / exclusions load skipped: %s", exc)
+                taste_ctx = None
+
+        # 2. Retrieve bounded constraint-filtered pool for personalized constrained fill, cold-start, or surprise
+        filtered_qs = cls._build_filtered_queryset(
+            filters,
+            extra_exclude_ids=user_excluded_ids or None,
+        ).prefetch_related("genres", "keywords", "tags")
 
         # Evaluate pre-runtime vs runtime metadata counts honestly across eligible candidates
         pre_runtime_candidates: List[Tuple[Movie, float]] = []
         for movie in filtered_qs.order_by("-rating", "-vote_count", "-id"):
             compat, pref_score = cls._mood_compatible_and_score(
-                movie, filters.mood, filters.intensity, cls._scorer
+                movie,
+                filters.mood,
+                filters.intensity,
+                cls._scorer,
+                mood_vector=mood_vec,
             )
             if not compat:
                 continue
@@ -912,20 +1094,61 @@ class SoloQuickPickService:
         known_runtime_count = sum(1 for m, _ in pre_runtime_candidates if cls._has_valid_runtime(m))
         unknown_runtime_count = pre_runtime_count - known_runtime_count
 
-        if len(selected_movies) < filters.limit:
+        has_taste_signals = bool(
+            filters.mode != "surprise"
+            and taste_ctx is not None
+            and not taste_ctx.get("is_cold_start", True)
+            and any(
+                taste_ctx.get(k)
+                for k in (
+                    "genre_weights",
+                    "tag_weights",
+                    "keyword_weights",
+                    "director_weights",
+                    "cast_weights",
+                    "semantic_embedding",
+                )
+            )
+        )
+        should_merge_filtered_taste = (
+            has_taste_signals
+            and has_constraint_filter
+            and (used_real_engine_scores or not step1_scored_rows)
+        )
+
+        if len(selected_movies) < filters.limit or should_merge_filtered_taste:
+            use_taste_backfill = has_taste_signals
             scored_backfill: List[Tuple[Movie, float, float]] = []
             for movie, pref_score in pre_runtime_candidates:
-                if movie.id in selected_ids:
+                if (movie.id in selected_ids and not should_merge_filtered_taste) or movie.id in user_excluded_ids:
+                    continue
+                if movie.id in filters.exclude_ids:
                     continue
                 if not cls._passes_runtime(movie, filters.max_runtime):
                     continue
-                bayesian = PersonalizedRecommendationEngine.compute_bayesian_quality(
-                    vote_average=movie.rating,
-                    vote_count=movie.vote_count,
-                    release_date=movie.release_date,
-                )
-                combined_score = (bayesian * 0.65) + pref_score
-                scored_backfill.append((movie, combined_score, bayesian))
+                if use_taste_backfill and taste_ctx is not None:
+                    taste_item = PersonalizedRecommendationEngine.score_movie_for_context(movie, taste_ctx)
+                    if taste_item is None:
+                        continue
+                    combined_score = taste_item["score"] + (pref_score * 1.5)
+                    secondary_score = taste_item["quality_bonus"]
+                    expl = taste_item.get("explanation")
+                    if (
+                        isinstance(expl, dict)
+                        and expl.get("matched_signals")
+                        and str(expl.get("reason", "")).strip()
+                        and movie.id not in expl_by_id
+                    ):
+                        expl_by_id[movie.id] = expl
+                else:
+                    bayesian = PersonalizedRecommendationEngine.compute_bayesian_quality(
+                        vote_average=movie.rating,
+                        vote_count=movie.vote_count,
+                        release_date=movie.release_date,
+                    )
+                    combined_score = (bayesian * 0.65) + pref_score
+                    secondary_score = bayesian
+                scored_backfill.append((movie, combined_score, secondary_score))
 
             scored_backfill.sort(
                 key=lambda r: (
@@ -938,16 +1161,35 @@ class SoloQuickPickService:
                 reverse=True,
             )
 
-            needed = filters.limit - len(selected_movies)
-            chosen_backfill = cls._apply_diversity_selection(
-                scored_backfill,
-                needed,
-                surprise_shuffle=(filters.mode == "surprise"),
-            )
-            for m in chosen_backfill:
-                if m.id not in selected_ids:
-                    selected_movies.append(m)
-                    selected_ids.add(m.id)
+            if should_merge_filtered_taste and scored_backfill:
+                # Re-rank the full constraint-filtered pool consistently rather than letting
+                # Step 1 unfiltered top-50 slots outrank superior filtered matches beyond #50.
+                selected_movies = cls._apply_diversity_selection(
+                    scored_backfill,
+                    filters.limit,
+                    surprise_shuffle=False,
+                    preferred_genre_weights=taste_ctx.get("genre_weights") if taste_ctx else None,
+                )
+                selected_ids = set(filters.exclude_ids) | {m.id for m in selected_movies}
+                is_personalized = True
+                if taste_ctx:
+                    confidence = taste_ctx.get("confidence", confidence)
+            else:
+                needed = filters.limit - len(selected_movies)
+                chosen_backfill = cls._apply_diversity_selection(
+                    scored_backfill,
+                    needed,
+                    surprise_shuffle=(filters.mode == "surprise"),
+                    preferred_genre_weights=taste_ctx.get("genre_weights") if use_taste_backfill and taste_ctx else None,
+                )
+                if chosen_backfill and use_taste_backfill and taste_ctx is not None:
+                    is_personalized = True
+                    confidence = taste_ctx.get("confidence", confidence)
+
+                for m in chosen_backfill:
+                    if m.id not in selected_ids:
+                        selected_movies.append(m)
+                        selected_ids.add(m.id)
 
         # Build honest pool shortage / metadata diagnostics when < limit
         returned_count = len(selected_movies)
@@ -969,6 +1211,7 @@ class SoloQuickPickService:
                 filters,
                 returned_count=returned_count,
                 pre_runtime_count=pre_runtime_count,
+                extra_exclude_ids=user_excluded_ids or None,
             )
             if (
                 filters.max_runtime is not None
@@ -1060,13 +1303,25 @@ class SoloQuickPickService:
             has_weights = False
             if taste_profile and isinstance(taste_profile.learned_weights, dict):
                 lw = taste_profile.learned_weights
-                has_weights = any(
-                    bool(lw.get(k))
-                    for k in ("genres", "tags", "keywords")
-                    if isinstance(lw.get(k), dict)
-                ) or any(isinstance(v, (int, float)) for v in lw.values())
+                for k in ("genres", "tags", "keywords", "directors", "cast"):
+                    bucket = lw.get(k)
+                    if isinstance(bucket, dict):
+                        for val in bucket.values():
+                            try:
+                                if abs(float(val)) > 1e-9:
+                                    has_weights = True
+                                    break
+                            except (TypeError, ValueError):
+                                pass
+                    if has_weights:
+                        break
+                if not has_weights:
+                    for val in lw.values():
+                        if isinstance(val, (int, float)) and not isinstance(val, bool) and abs(float(val)) > 1e-9:
+                            has_weights = True
+                            break
 
-            if confidence != "COLD_START" and (has_weights or total_interactions > 0):
+            if confidence != "COLD_START" and has_weights:
                 has_taste_history = True
             else:
                 confidence = "COLD_START"

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import BottomNav from "../../components/BottomNav";
+import CinemaHeader from "../../components/CinemaHeader";
 import HomePage from "../HomePage";
 
 // Mock the API client
@@ -281,6 +282,31 @@ describe("Phase 1 Motion Refinement: BottomNav & HomePage Motion", () => {
       // The feature card element has data-tour="home-curator-feature"
       const featureCard = updatedFeatureTitle.closest('[data-tour="home-curator-feature"]');
       expect(featureCard).not.toBeNull();
+    });
+  });
+
+  describe("3. CinemaHeader Glassmorphism Active Tab Highlighting", () => {
+    it.each([
+      { route: "/home", label: /^home$/i },
+      { route: "/solo-quick-pick", label: /^home$/i },
+      { route: "/sessions", label: /^rooms$/i },
+      { route: "/session/create", label: /^rooms$/i },
+      { route: "/discover", label: /^browse$/i },
+      { route: "/watchlist", label: /^watchlist$/i },
+      { route: "/profile", label: /^profile$/i },
+    ])("highlights $label with apple-glass-pill on $route", ({ route, label }) => {
+      render(
+        <MemoryRouter initialEntries={[route]}>
+          <CinemaHeader />
+        </MemoryRouter>
+      );
+
+      const activeBtn = screen.getByRole("button", { name: label });
+      expect(activeBtn.getAttribute("aria-current")).toBe("page");
+      expect(
+        activeBtn.classList.contains("apple-glass-pill") ||
+          activeBtn.querySelector(".apple-glass-pill") !== null
+      ).toBe(true);
     });
   });
 });

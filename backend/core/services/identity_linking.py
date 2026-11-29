@@ -115,6 +115,16 @@ class IdentityLinkingService:
                 priority=100,
             )
 
+            from core.models import InteractionLog
+            from core.services.taste_engine import TasteEngineService
+            has_guest_weighted = (
+                InteractionLog.objects.filter(user_id=guest.id)
+                .exclude(event_type="app_opened")
+                .exists()
+            )
+            if has_guest_weighted:
+                TasteEngineService.schedule_taste_sync(canonical.id, force=True, defer_to_commit=True)
+
             logger.info(
                 "Successfully linked guest actor %s to canonical user %s (link_type=%s)",
                 guest.id,
@@ -247,6 +257,18 @@ class IdentityLinkingService:
                 canonical_profile.thematic_interests = list(
                     dict.fromkeys(canonical_themes + guest_themes)
                 )[:3]
+
+            # Preserve/blend semantic taste embedding if canonical lacks one
+            guest_sem = getattr(guest_profile, "semantic_embedding", None)
+            can_sem = getattr(canonical_profile, "semantic_embedding", None)
+            if isinstance(guest_sem, list) and len(guest_sem) >= 2:
+                if not (isinstance(can_sem, list) and len(can_sem) >= 2):
+                    canonical_profile.semantic_embedding = list(guest_sem)
+                else:
+                    from core.services.embeddings import compute_weighted_centroid
+                    blended_sem = compute_weighted_centroid([(can_sem, 1.0), (guest_sem, 1.0)])
+                    if blended_sem is not None:
+                        canonical_profile.semantic_embedding = blended_sem
 
             # 7. Increment version counter
             canonical_profile.version = (canonical_profile.version or 1) + 1

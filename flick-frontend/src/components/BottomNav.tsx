@@ -43,13 +43,15 @@ export default function BottomNav({ current }: BottomNavProps) {
             {isActive && (
               <motion.div
                 layoutId={shouldReduceMotion ? undefined : "bottomNavActivePill"}
+                initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
                 transition={{
                   type: "spring",
                   stiffness: 420,
                   damping: 34,
                   mass: 0.8,
                 }}
-                className="absolute inset-x-1 inset-y-0 rounded-xl bg-primary/10 border border-primary/20 pointer-events-none -z-10"
+                className="absolute inset-x-1 inset-y-0 rounded-xl bg-primary/10 border border-primary/20 apple-glass-pill-mobile pointer-events-none -z-10"
               />
             )}
 

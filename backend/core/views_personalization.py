@@ -23,7 +23,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.models import Genre, Movie
+from core.models import Genre, Movie, UserMovieExposure
 from core.serializers import MovieSerializer
 from core.services.archive_shelves import TMDB_GENRE_MAP, ArchiveShelvesService
 from core.services.double_feature import DoubleFeatureService
@@ -94,6 +94,15 @@ class CuratorsSelectionView(APIView):
                     "confidence": "COLD_START",
                 }
                 movies_out.append(ArchiveShelvesService._format_movie(m, explanation=expl))
+
+        if user and movies_out:
+            try:
+                UserMovieExposure.record_exposures(
+                    user,
+                    [m.get("id") for m in movies_out if isinstance(m, dict) and m.get("id")],
+                )
+            except Exception as exc:
+                logger.warning(f"[CuratorsSelectionView] Failed to record UserMovieExposure: {exc}")
 
         return Response(
             {
@@ -380,6 +389,19 @@ class SoloQuickPickView(APIView):
                 expl = expl_by_id.get(item.get("id"))
                 if expl and expl.get("confidence") != "COLD_START" and str(expl.get("reason", "")).strip():
                     item["explanation"] = expl
+
+        if user and selected_movies:
+            try:
+                exposed_ids = []
+                for m in selected_movies:
+                    mid = m.get("id") if isinstance(m, dict) else getattr(m, "id", None)
+                    if mid:
+                        exposed_ids.append(mid)
+                if exposed_ids:
+                    UserMovieExposure.record_exposures(user, exposed_ids)
+            except Exception as exc:
+                logger.warning(f"[SoloQuickPickView] Failed to record UserMovieExposure: {exc}")
+
         return Response(
             {
                 "success": True,
@@ -388,6 +410,179 @@ class SoloQuickPickView(APIView):
                 "personalized": is_personalized,
                 "confidence": confidence,
                 "pool_info": result["pool_info"],
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class SoloQuickPickFeedbackView(APIView):
+    """
+    Persist Solo Quick-Pick card feedback into the unified InteractionLog ledger:
+    POST /api/solo-quick-pick/feedback/
+
+    Actions:
+    - shortlist (+1.0 positive taste signal)
+    - pass (-0.4 lighter contextual negative signal, NOT a permanent Swipe.DISLIKE)
+    - watch_tonight (+2.5 strong positive intent signal)
+    - undo (cancels the matching prior active solo feedback entry cleanly)
+    """
+
+    authentication_classes = [TokenAuthentication, SessionAuthentication]
+    permission_classes = [AllowAny]
+
+    _ACTION_TO_EVENT = {
+        "shortlist": ("solo_shortlist", 1.0),
+        "pass": ("solo_pass", -0.4),
+        "watch_tonight": ("solo_watch_tonight", 2.5),
+    }
+
+    def post(self, request):
+        from django.db import transaction
+        from core.models import InteractionLog
+        from core.services.taste_engine import TasteEngineService
+
+        if not getattr(request, "user", None) or not request.user.is_authenticated:
+            return Response(
+                {"success": True, "recorded": False, "reason": "unauthenticated"},
+                status=status.HTTP_200_OK,
+            )
+
+        data = request.data if isinstance(request.data, dict) else {}
+        raw_movie_id = data.get("movie_id")
+        raw_action = str(data.get("action") or "").strip().lower()
+        undone_action = str(data.get("undone_action") or "").strip().lower()
+        client_event_id = str(
+            data.get("client_event_id")
+            or request.headers.get("Idempotency-Key")
+            or request.headers.get("X-Idempotency-Key")
+            or ""
+        ).strip()[:80]
+
+        if raw_movie_id is None or raw_action not in (*self._ACTION_TO_EVENT.keys(), "undo"):
+            return Response(
+                {"success": False, "error": "Valid movie_id and action are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            movie_id = int(raw_movie_id)
+        except (TypeError, ValueError):
+            return Response(
+                {"success": False, "error": "movie_id must be an integer."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        movie = Movie.objects.filter(id=movie_id).first()
+        if not movie:
+            return Response(
+                {"success": False, "error": "Movie not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        context_meta: Dict[str, Any] = {"source": "solo_quick_pick"}
+        if client_event_id:
+            context_meta["client_event_id"] = client_event_id
+        for key in ("mood", "intensity"):
+            val = data.get(key)
+            if isinstance(val, str) and val.strip():
+                context_meta[key] = val.strip()[:48]
+
+        recorded = False
+        idempotent_replay = False
+
+        with transaction.atomic():
+            if client_event_id and InteractionLog.objects.filter(
+                user=request.user,
+                movie=movie,
+                metadata__client_event_id=client_event_id,
+            ).exists():
+                idempotent_replay = True
+            else:
+                solo_event_types = ("solo_shortlist", "solo_pass", "solo_watch_tonight", "undo")
+                latest_solo = (
+                    InteractionLog.objects.filter(
+                        user=request.user,
+                        movie=movie,
+                        event_type__in=solo_event_types,
+                    )
+                    .order_by("-created_at", "-id")
+                    .first()
+                )
+
+                if raw_action == "undo":
+                    expected_target = (
+                        self._ACTION_TO_EVENT[undone_action][0]
+                        if undone_action in self._ACTION_TO_EVENT
+                        else None
+                    )
+                    target_log = None
+                    if latest_solo and latest_solo.event_type != "undo":
+                        if not expected_target or latest_solo.event_type == expected_target:
+                            target_log = latest_solo
+                    if target_log is None and expected_target:
+                        # Scan in case a newer unrelated solo action occurred first
+                        candidates = list(
+                            InteractionLog.objects.filter(
+                                user=request.user,
+                                movie=movie,
+                                event_type__in=(expected_target, "undo"),
+                            ).order_by("-created_at", "-id")[:10]
+                        )
+                        undo_balance = 0
+                        for ev in candidates:
+                            if ev.event_type == "undo":
+                                meta_u = ev.metadata if isinstance(ev.metadata, dict) else {}
+                                if meta_u.get("undone_reaction") == expected_target:
+                                    undo_balance += 1
+                            elif ev.event_type == expected_target:
+                                if undo_balance > 0:
+                                    undo_balance -= 1
+                                else:
+                                    target_log = ev
+                                    break
+
+                    if target_log is not None:
+                        undo_meta = {
+                            **context_meta,
+                            "undone_reaction": target_log.event_type,
+                            "undone_log_id": str(target_log.id),
+                        }
+                        InteractionLog.objects.create(
+                            user=request.user,
+                            movie=movie,
+                            event_type="undo",
+                            weight=-float(target_log.weight),
+                            metadata=undo_meta,
+                            processing_status="pending",
+                        )
+                        recorded = True
+                    else:
+                        idempotent_replay = True
+                else:
+                    event_type, weight = self._ACTION_TO_EVENT[raw_action]
+                    if latest_solo and latest_solo.event_type == event_type:
+                        idempotent_replay = True
+                    else:
+                        InteractionLog.objects.create(
+                            user=request.user,
+                            movie=movie,
+                            event_type=event_type,
+                            weight=weight,
+                            metadata=context_meta,
+                            processing_status="pending",
+                        )
+                        recorded = True
+
+        if recorded:
+            TasteEngineService.schedule_taste_sync(request.user.id)
+
+        return Response(
+            {
+                "success": True,
+                "recorded": recorded,
+                "idempotent": idempotent_replay,
+                "action": raw_action,
+                "movie_id": movie.id,
             },
             status=status.HTTP_200_OK,
         )

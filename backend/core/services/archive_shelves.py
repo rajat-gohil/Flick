@@ -26,10 +26,10 @@ from core.models import (
     Genre,
     InteractionLog,
     Movie,
-    MovieExposure,
     MovieKeyword,
     MovieTag,
     Swipe,
+    UserMovieExposure,
     UserTasteProfile,
 )
 from core.serializers import MovieSerializer
@@ -657,19 +657,11 @@ class ArchiveShelvesService:
         # Zero previous user exposure
         exposed_ids: Set[int] = set()
         if actor_ids:
-            try:
-                exp_qs = MovieExposure.objects.filter(user_id__in=actor_ids).values_list(
-                    "movie_id", flat=True
-                )
-                exposed_ids.update(exp_qs)
-            except Exception:
-                try:
-                    exp_qs = MovieExposure.objects.filter(user__in=actor_ids).values_list(
-                        "movie_id", flat=True
-                    )
-                    exposed_ids.update(exp_qs)
-                except Exception:
-                    pass
+            exp_qs = UserMovieExposure.objects.filter(
+                user_id__in=actor_ids,
+                exposed_count__gt=0,
+            ).values_list("movie_id", flat=True)
+            exposed_ids.update(exp_qs)
             log_qs = InteractionLog.objects.filter(user_id__in=actor_ids).values_list(
                 "movie_id", flat=True
             )

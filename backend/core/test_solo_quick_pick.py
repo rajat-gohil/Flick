@@ -140,7 +140,7 @@ class SoloQuickPickViewTests(TestCase):
         self.assertEqual(len(res.data["movies"]), 10)
 
     def test_genre_filter_and_scifi_alias(self):
-        scifi = Genre.objects.create(name="Science Fiction", tmdb_id=878)
+        scifi = Genre.objects.get_or_create(tmdb_id=878, defaults={"name": "Science Fiction"})[0]
         scifi_movie = Movie.objects.create(
             title="Orbit Station",
             overview="Sci-Fi classic",
@@ -484,14 +484,22 @@ class SoloQuickPickRetrievalAndMoodTests(TestCase):
 
     def test_personalized_constraints_applied_before_merging_and_meta_only(self):
         from core.models import InteractionLog
+        from core.services.taste_engine import TasteEngineService
 
-        # User has interaction history -> meta_only reports has_taste_history=True
+        # User with unsynced interaction history but empty learned_weights reports honest COLD_START
         InteractionLog.objects.create(
             user=self.user,
             movie=self.m_live_thriller,
             event_type="swipe_like",
         )
         self.client.force_authenticate(user=self.user)
+        unsynced_meta = self.client.get(self.url, {"meta_only": "1"})
+        self.assertEqual(unsynced_meta.status_code, status.HTTP_200_OK)
+        self.assertFalse(unsynced_meta.data["has_taste_history"])
+        self.assertEqual(unsynced_meta.data["confidence"], "COLD_START")
+
+        # Once taste profile weights exist -> meta_only reports has_taste_history=True
+        TasteEngineService.recompute_user_taste_profile(self.user)
         meta_res = self.client.get(self.url, {"meta_only": "1"})
         self.assertEqual(meta_res.status_code, status.HTTP_200_OK)
         self.assertTrue(meta_res.data["has_taste_history"])
@@ -542,3 +550,248 @@ class SoloQuickPickRetrievalAndMoodTests(TestCase):
         # Because diversity caps primary genre at 3 when other genres exist, Top Comedy doesn't take all 10 slots
         comedy_only_top10 = sum(1 for t in titles if t.startswith("Top Comedy"))
         self.assertLess(comedy_only_top10, 10)
+
+    def test_filtered_deck_stays_personalized_beyond_unfiltered_top_50_and_excludes_swiped(self):
+        """
+        Returning user filtering e.g. ?language=hi gets personalized taste ranking over
+        Hindi candidates even when global unfiltered top-50 consists purely of English films,
+        and previously swiped/matched movies are excluded from the deck.
+        """
+        from datetime import date
+        from core.models import InteractionLog, Match, Session, Swipe, UserTasteProfile
+
+        scifi = Genre.objects.get_or_create(tmdb_id=878, defaults={"name": "Science Fiction"})[0]
+        UserTasteProfile.objects.create(
+            user=self.user,
+            learned_weights={
+                "genres": {"Science Fiction": 6.0, "Comedy": -2.0},
+                "tags": {},
+                "keywords": {},
+                "directors": {"Rajkumar Hirani": 3.0},
+                "cast": {},
+            },
+        )
+        for i in range(10):
+            m_en = Movie.objects.create(
+                title=f"English SciFi Giant {i}",
+                overview="Space odyssey",
+                original_language="en",
+                release_date=date(2021, 1, 1),
+                rating=9.5 - i * 0.01,
+                vote_count=10000,
+                poster_path=f"/enscifi_{i}.jpg",
+                tmdb_id=95000 + i,
+                provenance="tmdb_catalogue",
+                display_ready=True,
+                recommendable=True,
+            )
+            m_en.genres.add(scifi)
+            if i == 0:
+                InteractionLog.objects.create(
+                    user=self.user,
+                    movie=m_en,
+                    event_type="superlike",
+                    weight=3.0,
+                    processing_status="processed",
+                )
+
+        # Ensure >55 English films outscore Hindi films globally
+        for i in range(55):
+            m_extra = Movie.objects.create(
+                title=f"English Fill {i}",
+                overview="Sci-Fi fill",
+                original_language="en",
+                release_date=date(2021, 1, 1),
+                rating=9.0 - i * 0.01,
+                vote_count=8000,
+                poster_path=f"/enfill_{i}.jpg",
+                tmdb_id=96000 + i,
+                provenance="tmdb_catalogue",
+                display_ready=True,
+                recommendable=True,
+            )
+            m_extra.genres.add(scifi)
+
+        hi_scifi = Movie.objects.create(
+            title="Hindi SciFi Match",
+            overview="Futuristic Indian sci-fi",
+            original_language="hi",
+            release_date=date(2022, 1, 1),
+            rating=7.4,
+            vote_count=1200,
+            poster_path="/hiscifi.jpg",
+            tmdb_id=97001,
+            provenance="tmdb_catalogue",
+            display_ready=True,
+            recommendable=True,
+        )
+        hi_scifi.genres.add(scifi)
+
+        hi_comedy = Movie.objects.create(
+            title="Hindi Disliked Genre",
+            overview="Comedy film",
+            original_language="hi",
+            release_date=date(2022, 1, 1),
+            rating=8.2,
+            vote_count=2000,
+            poster_path="/hicom.jpg",
+            tmdb_id=97002,
+            provenance="tmdb_catalogue",
+            display_ready=True,
+            recommendable=True,
+        )
+        hi_comedy.genres.add(self.g_comedy)
+
+        # m_hindi_thriller from setUp is matched -> must be excluded automatically
+        sess = Session.objects.create(code="SOLOEX", host=self.user)
+        Match.objects.create(session=sess, movie=self.m_hindi_thriller)
+        Swipe.objects.create(session=sess, user=self.user, movie=self.m_anim_comedy, reaction=Swipe.DISLIKE)
+
+        self.client.force_authenticate(user=self.user)
+        res = self.client.get(self.url, {"language": "hi"})
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(res.data["personalized"])
+        self.assertNotEqual(res.data["confidence"], "COLD_START")
+
+        returned_ids = [m["id"] for m in res.data["movies"]]
+        self.assertNotIn(self.m_hindi_thriller.id, returned_ids)
+        self.assertIn(hi_scifi.id, returned_ids)
+        if hi_comedy.id in returned_ids:
+            self.assertLess(returned_ids.index(hi_scifi.id), returned_ids.index(hi_comedy.id))
+
+    def test_solo_quick_pick_feedback_shortlist_pass_watch_tonight_and_undo(self):
+        """
+        Solo Quick-Pick shortlist (+1.0), contextual pass (-0.4), watch_tonight (+2.5),
+        and undo update UserTasteProfile cleanly without retries/double-counting or permanently
+        banning contextually passed titles.
+        """
+        from core.models import InteractionLog, Swipe, UserTasteProfile
+
+        fb_url = reverse("solo-quick-pick-feedback")
+
+        # Unauthenticated request returns 200 noop cleanly without triggering 401 auth errors
+        anon_res = self.client.post(
+            fb_url, {"movie_id": self.m_anim_comedy.id, "action": "shortlist"}, format="json"
+        )
+        self.assertEqual(anon_res.status_code, status.HTTP_200_OK)
+        self.assertFalse(anon_res.data["recorded"])
+
+        self.client.force_authenticate(user=self.user)
+
+        # 1. Contextual pass updates weights gently (-0.4) WITHOUT creating a permanent Swipe.DISLIKE
+        pass_res = self.client.post(
+            fb_url,
+            {
+                "movie_id": self.m_live_thriller.id,
+                "action": "pass",
+                "client_event_id": "evt-pass-1",
+                "mood": "thrilled_pumped",
+            },
+            format="json",
+        )
+        self.assertEqual(pass_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(pass_res.data["recorded"])
+        self.assertFalse(Swipe.objects.filter(user=self.user, movie=self.m_live_thriller).exists())
+        tp = UserTasteProfile.objects.get(user=self.user)
+        self.assertAlmostEqual(tp.learned_weights["genres"]["Thriller"], -0.4, places=3)
+
+        # Retry with same client_event_id is idempotent (no double-count)
+        pass_retry = self.client.post(
+            fb_url,
+            {"movie_id": self.m_live_thriller.id, "action": "pass", "client_event_id": "evt-pass-1"},
+            format="json",
+        )
+        self.assertTrue(pass_retry.data["idempotent"])
+        tp.refresh_from_db()
+        self.assertAlmostEqual(tp.learned_weights["genres"]["Thriller"], -0.4, places=3)
+
+        # Passed title still remains eligible for future Solo Quick-Pick decks (not permanently excluded)
+        deck_res = self.client.get(self.url, {"genres": "Thriller"})
+        self.assertIn(self.m_live_thriller.id, [m["id"] for m in deck_res.data["movies"]])
+
+        # 2. Undo cancels contextual pass cleanly back to 0.0
+        undo_res = self.client.post(
+            fb_url,
+            {"movie_id": self.m_live_thriller.id, "action": "undo", "undone_action": "pass"},
+            format="json",
+        )
+        self.assertTrue(undo_res.data["recorded"])
+        tp.refresh_from_db()
+        self.assertAlmostEqual(tp.learned_weights["genres"]["Thriller"], 0.0, places=3)
+
+        # 3. Shortlist (+1.0) and Watch Tonight (+2.5) accumulate strong positive signal
+        self.client.post(
+            fb_url, {"movie_id": self.m_anim_comedy.id, "action": "shortlist"}, format="json"
+        )
+        self.client.post(
+            fb_url, {"movie_id": self.m_anim_comedy.id, "action": "watch_tonight"}, format="json"
+        )
+        tp.refresh_from_db()
+        self.assertAlmostEqual(tp.learned_weights["genres"]["Animation"], 3.5, places=3)
+        self.assertAlmostEqual(tp.learned_weights["genres"]["Comedy"], 3.5, places=3)
+        self.assertEqual(
+            InteractionLog.objects.filter(user=self.user, processing_status="pending").count(), 0
+        )
+
+    def test_solo_quick_pick_records_user_exposure_and_relaxation_excludes_swiped(self):
+        """
+        1. Serving a Solo Quick-Pick deck to an authenticated user persists UserMovieExposure
+           with cooldown deduplication on immediate repeat requests.
+        2. Pool-shortage relaxation counts exclude already-swiped/matched movies so counts
+           accurately reflect newly discoverable titles.
+        """
+        from datetime import date
+        from core.models import Genre, Movie, Session, Swipe, UserMovieExposure
+
+        self.client.force_authenticate(user=self.user)
+
+        # 1. Exposure recording + immediate repeat cooldown deduplication
+        res1 = self.client.get(self.url, {"genres": "Thriller"})
+        self.assertEqual(res1.status_code, status.HTTP_200_OK)
+        served_ids = [m["id"] for m in res1.data["movies"]]
+        baseline_thriller_count = len(served_ids)
+        self.assertIn(self.m_live_thriller.id, served_ids)
+
+        exp = UserMovieExposure.objects.get(user=self.user, movie=self.m_live_thriller)
+        self.assertEqual(exp.exposed_count, 1)
+
+        res2 = self.client.get(self.url, {"genres": "Thriller"})
+        self.assertEqual(res2.status_code, status.HTTP_200_OK)
+        exp.refresh_from_db()
+        self.assertEqual(exp.exposed_count, 1)
+
+        # 2. Relaxation estimated_count excludes already-swiped movies
+        g_thriller = Genre.objects.get(name="Thriller")
+        swiped_thriller = Movie.objects.create(
+            tmdb_id=998877,
+            title="Already Swiped Thriller",
+            rating=8.2,
+            vote_count=1500,
+            release_date=date(2020, 1, 1),
+            original_language="en",
+            display_ready=True,
+            recommendable=True,
+            provenance="tmdb_catalogue",
+            credits_summary={"runtime": 115},
+            tmdb_genre_ids=[g_thriller.tmdb_id],
+        )
+        swiped_thriller.genres.add(g_thriller)
+        sess = Session.objects.create(code="RELAX1", host=self.user)
+        Swipe.objects.create(session=sess, user=self.user, movie=swiped_thriller, reaction=Swipe.DISLIKE)
+
+        # Require <= 60m so deck is smaller than limit and offers removing max_runtime
+        short_res = self.client.get(self.url, {"genres": "Thriller", "max_runtime": 60})
+        self.assertEqual(short_res.status_code, status.HTTP_200_OK)
+        relax_opts = short_res.data["pool_info"]["relaxation_options"]
+        rt_opt = next((opt for opt in relax_opts if opt["filter"] == "max_runtime"), None)
+        self.assertIsNotNone(rt_opt)
+        # swiped_thriller must be excluded from estimated_count (matches unswiped baseline count)
+        self.assertEqual(rt_opt["estimated_count"], baseline_thriller_count)
+
+        # Verify _count_eligible-backed relaxation (removing era filter) also excludes swiped_thriller
+        era_res = self.client.get(self.url, {"genres": "Thriller", "era": "classic"})
+        self.assertEqual(era_res.status_code, status.HTTP_200_OK)
+        era_opts = era_res.data["pool_info"]["relaxation_options"]
+        era_opt = next((opt for opt in era_opts if opt["filter"] == "era"), None)
+        self.assertIsNotNone(era_opt)
+        self.assertEqual(era_opt["estimated_count"], baseline_thriller_count)

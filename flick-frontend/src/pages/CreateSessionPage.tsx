@@ -429,6 +429,15 @@ export default function CreateSessionPage() {
     }
   }
 
+  function shuffleItems<T>(items: T[]): T[] {
+    const arr = [...items];
+    for (let i = arr.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
   async function quickStartSession() {
     if (isCreatingRef.current) return;
     isCreatingRef.current = true;
@@ -438,22 +447,34 @@ export default function CreateSessionPage() {
     try {
       const defaultIndustry: Industry = "mixed";
       const defaultLanguages = ["en", "hi"];
-      let quickGenreIds = [7, 4, 1]; // Drama, Comedy, Action canonical fallbacks
+      // Randomize 3 popular genres on every Quick Start instead of picking the same fixed trio
+      const fallbackPopularIds = [7, 4, 1, 17, 14, 13, 2, 15];
+      let quickGenreIds = shuffleItems(fallbackPopularIds).slice(0, 3);
       try {
         const gRes = await apiRequest(`/api/genres/?industry=${defaultIndustry}`);
         if (Array.isArray(gRes?.genres) && gRes.genres.length > 0) {
-          const preferredNames = new Set(["drama", "comedy", "action", "thriller", "romance"]);
+          const preferredNames = new Set([
+            "drama",
+            "comedy",
+            "action",
+            "thriller",
+            "romance",
+            "mystery",
+            "adventure",
+            "science fiction",
+            "crime",
+          ]);
           const matchedIds = (gRes.genres as Genre[])
             .filter((g) => preferredNames.has(g.name.toLowerCase()))
-            .slice(0, 3)
             .map((g) => g.id);
-          quickGenreIds =
-            matchedIds.length > 0
+          const candidatePool =
+            matchedIds.length >= 3
               ? matchedIds
-              : (gRes.genres as Genre[]).slice(0, 3).map((g) => g.id);
+              : (gRes.genres as Genre[]).map((g) => g.id);
+          quickGenreIds = shuffleItems(candidatePool).slice(0, 3);
         }
       } catch {
-        // Fallback to default canonical IDs above
+        // Fallback to shuffled default canonical IDs above
       }
 
       const sessionData = await apiRequest("/api/sessions/create/", {

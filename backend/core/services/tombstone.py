@@ -21,7 +21,7 @@ from django.db import models, transaction
 from core.models import (
     GuestProfile,
     InteractionLog,
-    MovieExposure,
+    UserMovieExposure,
     UserProfile,
     UserTasteProfile,
 )
@@ -111,9 +111,8 @@ class TombstoneService:
             taste_deleted_tuple = UserTasteProfile.objects.filter(user=user).delete()
             taste_deleted = taste_deleted_tuple[0]
 
-            # 4. Delete MovieExposure if user field exists
-            if any(f.name == "user" for f in MovieExposure._meta.get_fields()):
-                MovieExposure.objects.filter(user=user).delete()
+            # 4. Delete per-user MovieExposure records
+            UserMovieExposure.objects.filter(user=user).delete()
 
             # 5. Delete UserProfile, GuestProfile, AnalyticsIdentity, AccountAcquisition,
             # and scrub invitation attribution identifiers

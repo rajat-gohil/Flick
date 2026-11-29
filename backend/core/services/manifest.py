@@ -247,7 +247,41 @@ class ManifestCompilerService:
     """
 
     @staticmethod
+    def _extract_profile_weights(
+        profile: Optional[UserTasteProfile],
+    ) -> Tuple[Dict[str, float], Dict[str, float], Dict[str, float], Dict[str, float], Dict[str, float], Dict[str, Any]]:
+        genre_weights: Dict[str, float] = {}
+        tag_weights: Dict[str, float] = {}
+        keyword_weights: Dict[str, float] = {}
+        director_weights: Dict[str, float] = {}
+        cast_weights: Dict[str, float] = {}
+        hard_exclusions: Dict[str, Any] = {}
+        if not profile:
+            return genre_weights, tag_weights, keyword_weights, director_weights, cast_weights, hard_exclusions
+
+        lw = profile.learned_weights or {}
+        if isinstance(lw.get("genres"), dict):
+            genre_weights = {str(k): float(v) for k, v in lw["genres"].items()}
+        if isinstance(lw.get("tags"), dict):
+            tag_weights = {str(k): float(v) for k, v in lw["tags"].items()}
+        if isinstance(lw.get("keywords"), dict):
+            keyword_weights = {str(k): float(v) for k, v in lw["keywords"].items()}
+        if isinstance(lw.get("directors"), dict):
+            director_weights = {str(k): float(v) for k, v in lw["directors"].items()}
+        if isinstance(lw.get("cast"), dict):
+            cast_weights = {str(k): float(v) for k, v in lw["cast"].items()}
+        if not (genre_weights or tag_weights or keyword_weights or director_weights or cast_weights) and lw:
+            for k, v in lw.items():
+                if isinstance(v, (int, float)):
+                    keyword_weights[str(k)] = float(v)
+        if isinstance(profile.hard_exclusions, dict):
+            hard_exclusions = profile.hard_exclusions
+
+        return genre_weights, tag_weights, keyword_weights, director_weights, cast_weights, hard_exclusions
+
+    @classmethod
     def _extract_user_preference_data(
+        cls,
         raw_prefs: Optional[Dict[str, Any]],
         fallback_profile: Optional[UserTasteProfile] = None,
         user: Optional[Any] = None,
@@ -255,20 +289,9 @@ class ManifestCompilerService:
     ) -> UserPreferenceData:
         """
         Converts raw occasion questionnaire responses or UserTasteProfile into UserPreferenceData.
-        Extracts and applies accumulated learned feedback from InteractionLog if user or interaction_logs is provided.
-        Incorporates persistent learned taste weights from UserTasteProfile via IdentityLinkingService.
+        Uses persistent per-attribute learned taste weights from UserTasteProfile when present,
+        falling back to scalar InteractionLog feedback only when structured profile weights are empty.
         """
-        learned_score: Optional[float] = None
-        logs = interaction_logs
-        if logs is None and user is not None:
-            try:
-                logs = list(InteractionLog.objects.filter(user=user).order_by("created_at"))
-            except Exception:
-                logs = None
-
-        if logs:
-            learned_score = compute_learned_feedback_from_logs(logs)
-
         # Resolve canonical user and taste profile via IdentityLinkingService
         canonical_user = user
         if user is not None and hasattr(user, "id"):
@@ -289,31 +312,42 @@ class ManifestCompilerService:
         if not profile:
             profile = fallback_profile
 
-        # Extract learned taste weights from profile
-        genre_weights: Dict[str, float] = {}
-        tag_weights: Dict[str, float] = {}
-        keyword_weights: Dict[str, float] = {}
-        hard_exclusions: Dict[str, Any] = {}
-        if profile:
-            lw = profile.learned_weights or {}
-            if isinstance(lw.get("genres"), dict):
-                genre_weights = {str(k): float(v) for k, v in lw["genres"].items()}
-            if isinstance(lw.get("tags"), dict):
-                tag_weights = {str(k): float(v) for k, v in lw["tags"].items()}
-            if isinstance(lw.get("keywords"), dict):
-                keyword_weights = {str(k): float(v) for k, v in lw["keywords"].items()}
-            if not genre_weights and not tag_weights and not keyword_weights and lw:
-                for k, v in lw.items():
-                    if isinstance(v, (int, float)):
-                        keyword_weights[str(k)] = float(v)
-            if isinstance(profile.hard_exclusions, dict):
-                hard_exclusions = profile.hard_exclusions
+        (
+            genre_weights,
+            tag_weights,
+            keyword_weights,
+            director_weights,
+            cast_weights,
+            hard_exclusions,
+        ) = cls._extract_profile_weights(profile)
+
+        has_structured_weights = bool(
+            genre_weights or tag_weights or keyword_weights or director_weights or cast_weights
+        )
+
+        learned_score: Optional[float] = None
+        if not has_structured_weights:
+            logs = interaction_logs
+            if logs is None and user is not None:
+                try:
+                    logs = list(InteractionLog.objects.filter(user=user).order_by("created_at"))
+                except Exception:
+                    logs = None
+            if logs:
+                learned_score = compute_learned_feedback_from_logs(logs)
 
         norm_prefs = normalize_user_preferences(raw_prefs)
 
+        from core.services.embeddings import SemanticEmbeddingService, is_valid_vector
+
+        user_sem_vec = None
+        if profile and is_valid_vector(getattr(profile, "semantic_embedding", None)):
+            user_sem_vec = [float(x) for x in profile.semantic_embedding]
+
         if not raw_prefs and profile:
+            moods_list = list(profile.emotional_tonality or [])
             return UserPreferenceData(
-                moods=list(profile.emotional_tonality or []),
+                moods=moods_list,
                 narrative=list(profile.narrative_structures or []),
                 themes=list(profile.thematic_interests or []),
                 experience=profile.viewing_rhythm or "balanced",
@@ -323,11 +357,16 @@ class ManifestCompilerService:
                 genre_weights=genre_weights,
                 tag_weights=tag_weights,
                 keyword_weights=keyword_weights,
+                director_weights=director_weights,
+                cast_weights=cast_weights,
                 hard_exclusions=hard_exclusions,
+                semantic_embedding=user_sem_vec,
+                semantic_mood_vector=SemanticEmbeddingService.get_combined_mood_vector(moods_list),
             )
 
+        moods_list = norm_prefs["moods"]
         return UserPreferenceData(
-            moods=norm_prefs["moods"],
+            moods=moods_list,
             narrative=norm_prefs["narrative"],
             themes=norm_prefs["themes"],
             experience=norm_prefs["experience"],
@@ -340,7 +379,11 @@ class ManifestCompilerService:
             genre_weights=genre_weights,
             tag_weights=tag_weights,
             keyword_weights=keyword_weights,
+            director_weights=director_weights,
+            cast_weights=cast_weights,
             hard_exclusions=hard_exclusions,
+            semantic_embedding=user_sem_vec,
+            semantic_mood_vector=SemanticEmbeddingService.get_combined_mood_vector(moods_list),
         )
 
     @classmethod
@@ -354,6 +397,8 @@ class ManifestCompilerService:
         host_floor: Optional[float] = None,
         host_user: Optional[Any] = None,
         guest_user: Optional[Any] = None,
+        exploration_seed: Optional[str] = None,
+        exploration_jitter: float = 0.0,
     ) -> List[Dict[str, Any]]:
         """
         Compiles candidate movies into a screening manifest.
@@ -375,50 +420,52 @@ class ManifestCompilerService:
         g_floor = guest_floor if guest_floor is not None else DEFAULT_RELEVANCE_FLOOR_GUEST
         h_floor = host_floor if host_floor is not None else DEFAULT_RELEVANCE_FLOOR_HOST
 
-        # If user objects supplied and preferences don't have explicit learned score, compute from logs
-        if host_user:
-            if host_prefs.direct_learned_score is None:
+        # If user objects supplied without structured taste weights, hydrate profile weights or fall back to logs
+        def _hydrate_participant_feedback(participant_user: Optional[Any], prefs: UserPreferenceData) -> None:
+            if not participant_user:
+                return
+            has_structured = bool(
+                prefs.genre_weights
+                or prefs.tag_weights
+                or prefs.keyword_weights
+                or prefs.director_weights
+                or prefs.cast_weights
+            )
+            if not has_structured:
                 try:
-                    h_logs = list(InteractionLog.objects.filter(user=host_user).order_by("created_at"))
-                    if h_logs:
-                        host_prefs.direct_learned_score = compute_learned_feedback_from_logs(h_logs)
+                    profile = getattr(participant_user, "taste_profile", None)
+                    if profile and profile.learned_weights:
+                        gw, tw, kw, dw, cw, he = cls._extract_profile_weights(profile)
+                        prefs.genre_weights = gw
+                        prefs.tag_weights = tw
+                        prefs.keyword_weights = kw
+                        prefs.director_weights = dw
+                        prefs.cast_weights = cw
+                        if he and not prefs.hard_exclusions:
+                            prefs.hard_exclusions = he
+                        has_structured = bool(gw or tw or kw or dw or cw)
+                    if profile and prefs.semantic_embedding is None:
+                        from core.services.embeddings import is_valid_vector
+                        if is_valid_vector(getattr(profile, "semantic_embedding", None)):
+                            prefs.semantic_embedding = [float(x) for x in profile.semantic_embedding]
                 except Exception:
                     pass
-            if not host_prefs.genre_weights and not host_prefs.keyword_weights:
+            if prefs.moods and prefs.semantic_mood_vector is None:
                 try:
-                    hp = getattr(host_user, "taste_profile", None)
-                    if hp and hp.learned_weights:
-                        lw = hp.learned_weights
-                        if isinstance(lw.get("genres"), dict):
-                            host_prefs.genre_weights = {str(k): float(v) for k, v in lw["genres"].items()}
-                        if isinstance(lw.get("tags"), dict):
-                            host_prefs.tag_weights = {str(k): float(v) for k, v in lw["tags"].items()}
-                        if isinstance(lw.get("keywords"), dict):
-                            host_prefs.keyword_weights = {str(k): float(v) for k, v in lw["keywords"].items()}
+                    from core.services.embeddings import SemanticEmbeddingService
+                    prefs.semantic_mood_vector = SemanticEmbeddingService.get_combined_mood_vector(prefs.moods)
+                except Exception:
+                    pass
+            if not has_structured and prefs.direct_learned_score is None:
+                try:
+                    p_logs = list(InteractionLog.objects.filter(user=participant_user).order_by("created_at"))
+                    if p_logs:
+                        prefs.direct_learned_score = compute_learned_feedback_from_logs(p_logs)
                 except Exception:
                     pass
 
-        if guest_user:
-            if guest_prefs.direct_learned_score is None:
-                try:
-                    g_logs = list(InteractionLog.objects.filter(user=guest_user).order_by("created_at"))
-                    if g_logs:
-                        guest_prefs.direct_learned_score = compute_learned_feedback_from_logs(g_logs)
-                except Exception:
-                    pass
-            if not guest_prefs.genre_weights and not guest_prefs.keyword_weights:
-                try:
-                    gp = getattr(guest_user, "taste_profile", None)
-                    if gp and gp.learned_weights:
-                        lw = gp.learned_weights
-                        if isinstance(lw.get("genres"), dict):
-                            guest_prefs.genre_weights = {str(k): float(v) for k, v in lw["genres"].items()}
-                        if isinstance(lw.get("tags"), dict):
-                            guest_prefs.tag_weights = {str(k): float(v) for k, v in lw["tags"].items()}
-                        if isinstance(lw.get("keywords"), dict):
-                            guest_prefs.keyword_weights = {str(k): float(v) for k, v in lw["keywords"].items()}
-                except Exception:
-                    pass
+        _hydrate_participant_feedback(host_user, host_prefs)
+        _hydrate_participant_feedback(guest_user, guest_prefs)
 
         # Score all candidate movies
         scorer = CollaborativeDeckScorer()
@@ -428,10 +475,29 @@ class ManifestCompilerService:
             guest_prefs=guest_prefs,
         )
 
+        jitter_by_id: Optional[Dict[int, float]] = None
+        if exploration_seed and exploration_jitter > 0.0:
+            import random
+            rng = random.Random(str(exploration_seed))
+            jitter_by_id = {
+                c.movie_id: rng.uniform(-exploration_jitter, exploration_jitter)
+                for c in scored_candidates
+            }
+
         if pool_size >= NORMAL_MANIFEST_SIZE:
-            return cls._compile_normal_manifest(scored_candidates, guest_floor=g_floor, host_floor=h_floor)
+            return cls._compile_normal_manifest(
+                scored_candidates,
+                guest_floor=g_floor,
+                host_floor=h_floor,
+                jitter_by_id=jitter_by_id,
+            )
         else:
-            return cls._compile_boutique_manifest(scored_candidates, guest_floor=g_floor, host_floor=h_floor)
+            return cls._compile_boutique_manifest(
+                scored_candidates,
+                guest_floor=g_floor,
+                host_floor=h_floor,
+                jitter_by_id=jitter_by_id,
+            )
 
     @classmethod
     def _compile_normal_manifest(
@@ -439,18 +505,20 @@ class ManifestCompilerService:
         scored: List[ScoredCandidate],
         guest_floor: float = DEFAULT_RELEVANCE_FLOOR_GUEST,
         host_floor: float = DEFAULT_RELEVANCE_FLOOR_HOST,
+        jitter_by_id: Optional[Dict[int, float]] = None,
     ) -> List[Dict[str, Any]]:
         """
         Compiles Normal Mode manifest (40 unique cards, 16 Consensus, 12 Host, 12 Guest).
         Cadence: [C, H, G, C, H, G, C, C, H, G] repeated 4 times.
         """
         assigned_ids: Set[int] = set()
+        jmap = jitter_by_id or {}
 
         # 1. Consensus selection (16 cards): Top consensus score descending
         consensus_sorted = sorted(
             scored,
             key=lambda c: (
-                c.consensus_score,
+                c.consensus_score + jmap.get(c.movie_id, 0.0),
                 float(getattr(c.movie, "rating", 0.0) or 0.0),
                 int(getattr(c.movie, "vote_count", 0) or 0),
                 c.tmdb_id,
@@ -470,7 +538,7 @@ class ManifestCompilerService:
         host_sorted = sorted(
             scored,
             key=lambda c: (
-                c.relevance_host,
+                c.relevance_host + jmap.get(c.movie_id, 0.0),
                 c.relevance_guest,
                 float(getattr(c.movie, "rating", 0.0) or 0.0),
                 c.tmdb_id,
@@ -500,7 +568,7 @@ class ManifestCompilerService:
         guest_sorted = sorted(
             scored,
             key=lambda c: (
-                c.relevance_guest,
+                c.relevance_guest + jmap.get(c.movie_id, 0.0),
                 c.relevance_host,
                 float(getattr(c.movie, "rating", 0.0) or 0.0),
                 c.tmdb_id,
@@ -591,6 +659,7 @@ class ManifestCompilerService:
         scored: List[ScoredCandidate],
         guest_floor: float = DEFAULT_RELEVANCE_FLOOR_GUEST,
         host_floor: float = DEFAULT_RELEVANCE_FLOOR_HOST,
+        jitter_by_id: Optional[Dict[int, float]] = None,
     ) -> List[Dict[str, Any]]:
         """
         Compiles Boutique Mode manifest for 16 <= N <= 39 candidates.
@@ -605,12 +674,13 @@ class ManifestCompilerService:
         n_g = allocation["guest_priority"]
 
         assigned_ids: Set[int] = set()
+        jmap = jitter_by_id or {}
 
         # 1. Consensus selection: Top n_c candidates
         consensus_sorted = sorted(
             scored,
             key=lambda c: (
-                c.consensus_score,
+                c.consensus_score + jmap.get(c.movie_id, 0.0),
                 float(getattr(c.movie, "rating", 0.0) or 0.0),
                 int(getattr(c.movie, "vote_count", 0) or 0),
                 c.tmdb_id,
@@ -630,7 +700,7 @@ class ManifestCompilerService:
         host_sorted = sorted(
             scored,
             key=lambda c: (
-                c.relevance_host,
+                c.relevance_host + jmap.get(c.movie_id, 0.0),
                 c.relevance_guest,
                 float(getattr(c.movie, "rating", 0.0) or 0.0),
                 c.tmdb_id,
@@ -659,7 +729,7 @@ class ManifestCompilerService:
         guest_sorted = sorted(
             scored,
             key=lambda c: (
-                c.relevance_guest,
+                c.relevance_guest + jmap.get(c.movie_id, 0.0),
                 c.relevance_host,
                 float(getattr(c.movie, "rating", 0.0) or 0.0),
                 c.tmdb_id,
@@ -842,7 +912,16 @@ class ManifestCompilerService:
             user=session.guest,
         )
 
-        # Compile manifest
+        # Apply exploration variety when participants clicked "Skip & Start Swiping"
+        host_raw = agreement.host_soft_preferences if isinstance(agreement.host_soft_preferences, dict) else {}
+        guest_raw = agreement.guest_soft_preferences if isinstance(agreement.guest_soft_preferences, dict) else {}
+        is_quick_skip = bool(host_raw.get("quick_skip") or guest_raw.get("quick_skip"))
+        seed_parts = [str(getattr(session, "id", "")), str(getattr(session, "code", ""))]
+        if host_raw.get("exploration_seed"):
+            seed_parts.append(str(host_raw["exploration_seed"]))
+        if guest_raw.get("exploration_seed"):
+            seed_parts.append(str(guest_raw["exploration_seed"]))
+
         manifest = cls.compile_manifest(
             candidates=candidate_pool.candidates,
             host_prefs=host_prefs,
@@ -850,6 +929,8 @@ class ManifestCompilerService:
             pool_type=candidate_pool.pool_type,
             host_user=session.host,
             guest_user=session.guest,
+            exploration_seed=":".join(seed_parts) if is_quick_skip else None,
+            exploration_jitter=0.08 if is_quick_skip else 0.0,
         )
 
         # Apply prioritized movies (e.g., from Curator's Double Feature) if eligible

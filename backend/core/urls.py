@@ -69,6 +69,7 @@ from .views_personalization import (
     CompleteCatalogueView,
     DoubleFeatureView,
     SoloQuickPickView,
+    SoloQuickPickFeedbackView,
 )
 
 urlpatterns = [
@@ -136,6 +137,7 @@ urlpatterns = [
     path('your-archive/', YourArchiveView.as_view(), name='your-archive'),
     path('catalogue/', CompleteCatalogueView.as_view(), name='complete-catalogue'),
     path('solo-quick-pick/', SoloQuickPickView.as_view(), name='solo-quick-pick'),
+    path('solo-quick-pick/feedback/', SoloQuickPickFeedbackView.as_view(), name='solo-quick-pick-feedback'),
     # Privacy-Safe Viral Loop & K-Factor Attribution
     path('analytics/acquisition/', AnalyticsAcquisitionView.as_view(), name='analytics-acquisition'),
     path('sessions/<int:session_id>/invitations/', SessionInvitationCreateView.as_view(), name='session-invitation-create'),

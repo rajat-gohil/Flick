@@ -29,7 +29,6 @@ from core.models import (
     LinkType,
     Match,
     Movie,
-    MovieExposure,
     MovieKeyword,
     MovieTag,
     Session,

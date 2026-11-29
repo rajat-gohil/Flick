@@ -334,3 +334,43 @@ class ScoringServiceTestCase(TestCase):
         self.assertLessEqual(res.relevance, 1.0)
         self.assertEqual(res.details["movie_id"], movie.id)
         self.assertEqual(res.details["title"], "Action Blast")
+
+    def test_from_movie_infers_heuristics_and_scores_credits(self):
+        horror = Genre.objects.get_or_create(tmdb_id=27, defaults={"name": "Horror"})[0]
+        rich_movie = Movie.objects.create(
+            tmdb_id=54321,
+            title="Atmospheric Haunting",
+            overview="A slow burn psychological ghost story about grief and paranoia.",
+            rating=8.1,
+            vote_count=1500,
+            release_date=date(2020, 10, 15),
+            credits_summary={
+                "runtime": 138,
+                "directors": [{"id": 10, "name": "Ari Aster", "job": "Director"}],
+                "cast": [{"id": 11, "name": "Toni Collette"}],
+            },
+        )
+        rich_movie.genres.add(horror)
+
+        intel = MovieIntelligenceData.from_movie(rich_movie)
+        self.assertGreater(intel.confidence_tone, 0.35)
+        self.assertGreater(intel.confidence_pacing, 0.35)
+        self.assertGreater(intel.tonality_distribution.get("scary", 0.0), 0.5)
+        self.assertEqual(intel.directors, ["Ari Aster"])
+        self.assertEqual(intel.cast, ["Toni Collette"])
+
+        prefs_match = UserPreferenceData(
+            moods=["scary", "dark"],
+            experience="heavy",
+            genre_weights={"Horror": 2.0},
+            director_weights={"Ari Aster": 3.0},
+            cast_weights={"Toni Collette": 2.0},
+        )
+        prefs_neutral = UserPreferenceData(moods=["scary", "dark"], experience="heavy")
+        res_match = self.scorer.score(rich_movie, prefs_match)
+        res_neutral = self.scorer.score(rich_movie, prefs_neutral)
+
+        self.assertGreater(res_match.s_learned, 0.0)
+        self.assertIn("director:Ari Aster", res_match.details["matched_positive_attributes"])
+        self.assertIn("cast:Toni Collette", res_match.details["matched_positive_attributes"])
+        self.assertGreater(res_match.relevance, res_neutral.relevance)

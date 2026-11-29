@@ -489,6 +489,10 @@ def handle_catalogue_enrichment(
         # Atomic eligibility recalculation under row lock
         recalculate_movie_eligibility(updated_movie, commit=True)
 
+    # Non-fatal semantic embedding refresh (runs outside transaction; no-op when GEMINI_API_KEY unset)
+    from core.services.embeddings import SemanticEmbeddingService
+    embedding_updated = SemanticEmbeddingService.maybe_embed_movie_after_enrichment(updated_movie)
+
     return {
         "status": "enriched",
         "movie_id": movie_id,
@@ -496,5 +500,6 @@ def handle_catalogue_enrichment(
         "recommendable": updated_movie.recommendable,
         "genres_count": len(genre_objs),
         "keywords_count": len(keyword_objs),
+        "embedding_updated": embedding_updated,
         "last_enriched_at": now.isoformat(),
     }

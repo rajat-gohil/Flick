@@ -337,6 +337,17 @@ class DeckAdvancementService:
 
         next_card_payload = cls._build_card_payload(manifest, current_index + 1)
 
+        try:
+            from core.models import UserMovieExposure
+            UserMovieExposure.record_exposures(user, [card_payload["movie_id"]])
+        except Exception as exc:
+            matching_logger.warning(
+                "Non-fatal UserMovieExposure recording failure for user=%s movie=%s: %s",
+                getattr(user, "id", None),
+                card_payload.get("movie_id"),
+                exc,
+            )
+
         return {
             "session_id": session.id,
             "card_index": current_index,
@@ -665,7 +676,10 @@ class DeckAdvancementService:
                     "reaction": reaction,
                 }, timeout=86400)
             cache.set(f"idemp:swipe:{session_id}:{user.id}:{card_index}:{movie_id}", fresh_payload, timeout=86400)
-            return fresh_payload
+
+        from core.services.taste_engine import TasteEngineService
+        TasteEngineService.schedule_taste_sync(user)
+        return fresh_payload
 
     @classmethod
     def undo_card_response(
@@ -681,7 +695,7 @@ class DeckAdvancementService:
         - Can only undo the immediately preceding card for that participant.
         - Cannot undo if a mutual match was already formed for this movie.
         - Regresses participant cursor and joint resolution cursor safely.
-        - Logs an undo event in InteractionLog.
+        - Logs an undo event in InteractionLog with the undone reaction and inverse weight.
         """
         with transaction.atomic():
             if connection.vendor == "postgresql":
@@ -709,8 +723,20 @@ class DeckAdvancementService:
             if Match.objects.filter(session=session, movie_id=movie_id).exists():
                 raise UndoNotPermittedError("Cannot undo a swipe once a mutual match has been formed.")
 
-            # Delete the user's swipe
-            Swipe.objects.filter(session=session, user=user, movie_id=movie_id).delete()
+            # Capture undone reaction before deletion so TasteEngineService reverses exact weight
+            existing_swipe = Swipe.objects.filter(session=session, user=user, movie_id=movie_id).first()
+            undone_reaction = existing_swipe.reaction if existing_swipe else ""
+            if undone_reaction == Swipe.LIKE:
+                undo_weight = -1.0
+            elif undone_reaction == Swipe.DISLIKE:
+                undo_weight = 1.2
+            elif undone_reaction == Swipe.SUPERLIKE:
+                undo_weight = -3.0
+            else:
+                undo_weight = 0.0
+
+            if existing_swipe:
+                existing_swipe.delete()
 
             # Record undo interaction
             InteractionLog.objects.create(
@@ -718,7 +744,8 @@ class DeckAdvancementService:
                 session=session,
                 movie_id=movie_id,
                 event_type="undo",
-                weight=0.0,
+                weight=undo_weight,
+                metadata={"undone_reaction": undone_reaction} if undone_reaction else {},
             )
 
             # Regress cursor
@@ -732,7 +759,7 @@ class DeckAdvancementService:
             agreement.save(update_fields=["host_card_index", "guest_card_index", "resolved_card_index", "updated_at"])
 
             manifest = agreement.deck_manifest or []
-            return {
+            undo_payload = {
                 "success": True,
                 "card_index": card_index,
                 "host_card_index": agreement.host_card_index,
@@ -741,3 +768,7 @@ class DeckAdvancementService:
                 "card": cls._build_card_payload(manifest, card_index),
                 "next_card": cls._build_card_payload(manifest, card_index + 1),
             }
+
+        from core.services.taste_engine import TasteEngineService
+        TasteEngineService.schedule_taste_sync(user)
+        return undo_payload

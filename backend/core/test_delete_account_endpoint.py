@@ -21,6 +21,7 @@ from core.models import (
     InteractionLog,
     Movie,
     UserIdentityLink,
+    UserMovieExposure,
     UserProfile,
     UserTasteProfile,
 )
@@ -50,9 +51,10 @@ class DeleteAccountEndpointTests(TestCase):
             recommendable=True,
         )
 
-        # Create user profile, taste profile, and interaction logs
+        # Create user profile, taste profile, exposure record, and interaction logs
         UserProfile.objects.create(user=self.user, display_name="Test Dossier")
         UserTasteProfile.objects.create(user=self.user, learned_weights={"genres": {"Mystery": 2.0}})
+        UserMovieExposure.objects.create(user=self.user, movie=self.movie, exposed_count=2)
         self.log1 = InteractionLog.objects.create(
             user=self.user,
             movie=self.movie,
@@ -118,9 +120,10 @@ class DeleteAccountEndpointTests(TestCase):
         # 2. Token deleted
         self.assertFalse(Token.objects.filter(key=self.token.key).exists())
 
-        # 3. UserProfile and UserTasteProfile deleted
+        # 3. UserProfile, UserTasteProfile, and UserMovieExposure deleted
         self.assertFalse(UserProfile.objects.filter(user_id=user_id).exists())
         self.assertFalse(UserTasteProfile.objects.filter(user_id=user_id).exists())
+        self.assertFalse(UserMovieExposure.objects.filter(user_id=user_id).exists())
 
         # 4. UserIdentityLink purged
         self.assertFalse(UserIdentityLink.objects.filter(canonical_user_id=user_id).exists())

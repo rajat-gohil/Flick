@@ -73,6 +73,12 @@ TMDB_RATELIMIT_ALLOW_IN_MEMORY = (
     os.getenv("TMDB_RATELIMIT_ALLOW_IN_MEMORY", "true").lower() in ("true", "1", "yes")
 )
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_EMBEDDING_MODEL = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001").strip() or "gemini-embedding-001"
+try:
+    GEMINI_EMBEDDING_DIMENSIONS = max(128, min(3072, int(os.getenv("GEMINI_EMBEDDING_DIMENSIONS", "256"))))
+except (TypeError, ValueError):
+    GEMINI_EMBEDDING_DIMENSIONS = 256
 FIREBASE_SERVER_KEY = os.getenv("FIREBASE_SERVER_KEY", "")
 
 # Application definition

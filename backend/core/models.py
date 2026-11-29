@@ -1,4 +1,5 @@
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 from django.conf import settings
 from django.db import models
@@ -214,6 +215,10 @@ class Movie(models.Model):
     credits_summary = models.JSONField(default=dict, blank=True)
     last_enriched_at = models.DateTimeField(null=True, blank=True)
     metadata_content_hash = models.CharField(max_length=64, blank=True, default='')
+    semantic_embedding = models.JSONField(null=True, blank=True)
+    embedding_source_hash = models.CharField(max_length=64, blank=True, default='', db_index=True)
+    embedding_model = models.CharField(max_length=64, blank=True, default='')
+    embedding_updated_at = models.DateTimeField(null=True, blank=True)
 
     def recalculate_eligibility(self, commit: bool = False):
         from core.services.catalogue_eligibility import recalculate_movie_eligibility
@@ -429,6 +434,115 @@ class MovieExposure(models.Model):
 
     def __str__(self):
         return f"{self.movie.title} — {self.exposed_count}"
+
+
+class UserMovieExposure(models.Model):
+    """Per-user impression/exposure tracking for anti-repetition and freshness penalties."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="user_movie_exposures",
+    )
+    movie = models.ForeignKey(
+        Movie,
+        on_delete=models.CASCADE,
+        related_name="user_exposures",
+    )
+    exposed_count = models.IntegerField(default=0)
+    last_exposed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "movie"],
+                name="unique_user_movie_exposure",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["user", "last_exposed_at"]),
+        ]
+
+    def __str__(self):
+        return f"UserMovieExposure(user={self.user_id}, movie={self.movie_id}, count={self.exposed_count})"
+
+    @classmethod
+    def record_exposures(cls, user_or_id, movie_ids, now=None, cooldown_minutes=30):
+        """
+        Records per-user movie exposures with cooldown deduplication.
+        Increments `exposed_count` at most once per `(user, movie)` within `cooldown_minutes`.
+        """
+        if user_or_id is None:
+            return 0
+        if hasattr(user_or_id, "is_authenticated") and not user_or_id.is_authenticated:
+            return 0
+        user_id = getattr(user_or_id, "id", user_or_id)
+        if not isinstance(user_id, int) or isinstance(user_id, bool) or user_id <= 0:
+            return 0
+
+        clean_ids_set = set()
+        for raw_id in movie_ids or ():
+            if isinstance(raw_id, bool):
+                continue
+            try:
+                mid = int(raw_id)
+            except (TypeError, ValueError):
+                continue
+            if mid > 0:
+                clean_ids_set.add(mid)
+        if not clean_ids_set:
+            return 0
+        clean_ids = sorted(clean_ids_set)
+
+        now = now or timezone.now()
+        cutoff = None
+        if cooldown_minutes is not None and cooldown_minutes > 0:
+            cutoff = now - timedelta(minutes=cooldown_minutes)
+
+        existing = {
+            row.movie_id: row
+            for row in cls.objects.filter(user_id=user_id, movie_id__in=clean_ids)
+        }
+        eligible_existing_ids = [
+            mid
+            for mid, row in existing.items()
+            if cutoff is None or row.last_exposed_at is None or row.last_exposed_at <= cutoff
+        ]
+
+        recorded = 0
+        if eligible_existing_ids:
+            upd_qs = cls.objects.filter(user_id=user_id, movie_id__in=eligible_existing_ids)
+            if cutoff is not None:
+                upd_qs = upd_qs.filter(
+                    models.Q(last_exposed_at__isnull=True) | models.Q(last_exposed_at__lte=cutoff)
+                )
+            recorded += upd_qs.update(
+                exposed_count=models.F("exposed_count") + 1,
+                last_exposed_at=now,
+            )
+
+        missing_ids = [mid for mid in clean_ids if mid not in existing]
+        if missing_ids:
+            valid_missing_set = set(
+                Movie.objects.filter(id__in=missing_ids).values_list("id", flat=True)
+            )
+            valid_missing_ids = [mid for mid in missing_ids if mid in valid_missing_set]
+            if valid_missing_ids:
+                cls.objects.bulk_create(
+                    [
+                        cls(
+                            user_id=user_id,
+                            movie_id=mid,
+                            exposed_count=1,
+                            last_exposed_at=now,
+                        )
+                        for mid in valid_missing_ids
+                    ],
+                    ignore_conflicts=True,
+                )
+                recorded += len(valid_missing_ids)
+
+        return recorded
 
 
 class SessionStats(models.Model):
@@ -788,6 +902,11 @@ class UserTasteProfile(models.Model):
 
     # Learned feedback weights
     learned_weights = models.JSONField(default=dict, blank=True, help_text="Accumulated taste weights from interaction logs")
+    semantic_embedding = models.JSONField(
+        null=True,
+        blank=True,
+        help_text="Cached L2-normalized semantic taste vector synthesized from embedded interaction logs",
+    )
     version = models.PositiveIntegerField(default=1, help_text="Profile mutation version counter")
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -990,6 +1109,9 @@ class InteractionLog(models.Model):
             ("superlike", "Super Like"),
             ("match", "Match Formed"),
             ("watchlist_add", "Watchlist Addition"),
+            ("solo_shortlist", "Solo Shortlist"),
+            ("solo_pass", "Solo Contextual Pass"),
+            ("solo_watch_tonight", "Solo Watch Tonight"),
             ("modal_open", "Detail Modal Opened"),
             ("undo", "Swipe Undo"),
         ]
@@ -1430,12 +1552,34 @@ class SessionJoinAttribution(models.Model):
         return f"SessionJoinAttribution(session={self.session_id}, method={self.join_method})"
 
 
+class SemanticMoodVector(models.Model):
+    """
+    Precomputed semantic embedding vectors for natural-language Solo moods
+    and curated qualitative tone prompts (e.g. 'mind_blown', 'dark', 'tense').
+    """
+    mood_key = models.CharField(max_length=64, unique=True)
+    prompt_text = models.TextField()
+    prompt_hash = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    embedding = models.JSONField(null=True, blank=True)
+    embedding_model = models.CharField(max_length=64, blank=True, default="")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"SemanticMoodVector({self.mood_key}, model={self.embedding_model or 'unset'})"
+
+
 # -------------------------------------------------
 # Wire Catalogue Eligibility Signals
 # -------------------------------------------------
 try:
     from core.services.catalogue_eligibility import register_eligibility_signals
     register_eligibility_signals()
+except Exception:
+    pass
+
+try:
+    from core.services.embeddings import register_embedding_signals
+    register_embedding_signals()
 except Exception:
     pass
 

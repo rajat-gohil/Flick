@@ -87,12 +87,13 @@ describe("SoloQuickPickPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
+    localStorage.clear();
   });
 
-  it("shows single-screen setup card for cold-start users without auto-loading a deck", async () => {
-    mockApiRequest.mockResolvedValueOnce(mockMetaResponse());
+  it("shows simplified initial setup for cold-start users with collapsed optional preferences and md:pb-10 spacing", async () => {
+    mockApiRequest.mockResolvedValueOnce(mockMetaResponse({ runtime_available_count: 0 }));
 
-    render(
+    const { container } = render(
       <MemoryRouter>
         <SoloQuickPickPage />
       </MemoryRouter>
@@ -102,19 +103,71 @@ describe("SoloQuickPickPage", () => {
       expect(mockApiRequest).toHaveBeenCalledWith("/api/solo-quick-pick/?meta_only=1");
     });
 
-    expect(screen.getByText(/1\. What are you in the mood for\?/i)).toBeInTheDocument();
-    expect(screen.getByText(/2\. Narrow it down/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /3\. More filters \(optional\)/i })).toHaveAttribute(
-      "aria-expanded",
-      "false"
-    );
-    expect(screen.getByRole("button", { name: /Find my movies/i })).toBeInTheDocument();
+    // BottomNav overlap fix: md:pb-10 keeps pb-24 active from 640px-767px
+    expect(container.firstChild).toHaveClass("pb-24", "md:pb-10");
+    expect(container.firstChild).not.toHaveClass("sm:pb-10");
+
+    expect(screen.getByRole("heading", { name: /What are we watching tonight\?/i })).toBeInTheDocument();
+    expect(screen.getByText(/Pick a mood or skip straight to recommendations/i)).toBeInTheDocument();
+
+    expect(screen.getByRole("button", { name: /Something funny/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Something exciting/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Something mind-bending/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Something dark/i })).toBeInTheDocument();
+
+    expect(screen.getByRole("button", { name: /Find me a movie/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Surprise me/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Use My Taste/i })).not.toBeInTheDocument();
+
+    const adjustBtn = screen.getByRole("button", { name: /Adjust preferences \(optional\)/i });
+    expect(adjustBtn).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByLabelText("Language")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Runtime metadata isn't populated yet for the local catalogue/i)
+    ).not.toBeInTheDocument();
     expect(screen.queryByTestId("swipe-card")).not.toBeInTheDocument();
     expect(mockApiRequest).toHaveBeenCalledTimes(1);
   });
 
-  it("shows Use My Taste and Surprise Me shortcuts for returning users while keeping manual setup", async () => {
+  it("maps natural-language mood choices to existing backend values", async () => {
+    const moodCases: Array<[RegExp, string]> = [
+      [/Something funny/i, "laughing_light"],
+      [/Something exciting/i, "thrilled_pumped"],
+      [/Something mind-bending/i, "mind_blown"],
+      [/Something dark/i, "unsettled_haunted"],
+    ];
+
+    for (const [labelRe, backendMood] of moodCases) {
+      vi.clearAllMocks();
+      sessionStorage.clear();
+      mockApiRequest
+        .mockResolvedValueOnce(mockMetaResponse())
+        .mockResolvedValueOnce({
+          success: true,
+          movies: makeMovies(2),
+          count: 2,
+        });
+
+      const { unmount } = render(
+        <MemoryRouter>
+          <SoloQuickPickPage />
+        </MemoryRouter>
+      );
+
+      await waitFor(() => expect(mockApiRequest).toHaveBeenCalledTimes(1));
+      fireEvent.click(screen.getByRole("button", { name: labelRe }));
+      fireEvent.click(screen.getByRole("button", { name: /Find me a movie/i }));
+
+      await waitFor(() => {
+        expect(mockApiRequest).toHaveBeenLastCalledWith(
+          `/api/solo-quick-pick/?limit=10&mood=${backendMood}`
+        );
+      });
+      unmount();
+    }
+  });
+
+  it("shows Use My Taste only when has_taste_history is true and keeps Surprise me accessible", async () => {
     mockApiRequest
       .mockResolvedValueOnce(
         mockMetaResponse({ has_taste_history: true, confidence: "HIGH" })
@@ -135,9 +188,8 @@ describe("SoloQuickPickPage", () => {
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /Use My Taste/i })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /Surprise Me/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Surprise me/i })).toBeInTheDocument();
     });
-    expect(screen.getByText(/1\. What are you in the mood for\?/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Use My Taste/i }));
 
@@ -146,7 +198,6 @@ describe("SoloQuickPickPage", () => {
       expect(screen.getByTestId("swipe-card")).toHaveTextContent("Movie 1");
     });
 
-    // Change setup and trigger Surprise Me
     fireEvent.click(screen.getByRole("button", { name: /Change Setup/i }));
     mockApiRequest.mockResolvedValueOnce({
       success: true,
@@ -155,14 +206,14 @@ describe("SoloQuickPickPage", () => {
       personalized: false,
       confidence: "COLD_START",
     });
-    fireEvent.click(screen.getByRole("button", { name: /Surprise Me/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Surprise me/i }));
 
     await waitFor(() => {
       expect(mockApiRequest).toHaveBeenLastCalledWith("/api/solo-quick-pick/?limit=10&mode=surprise");
     });
   });
 
-  it("submits mood, intensity, language, era, runtime, format, and AND genres via progressive disclosure", async () => {
+  it("submits mood and expanded optional preferences (intensity, language, era, runtime, format, AND genres) and preserves selections on collapse/reopen", async () => {
     mockApiRequest
       .mockResolvedValueOnce(mockMetaResponse({ runtime_available_count: 0 }))
       .mockResolvedValueOnce({
@@ -179,31 +230,158 @@ describe("SoloQuickPickPage", () => {
       </MemoryRouter>
     );
 
-    await waitFor(() => {
-      expect(
-        screen.getByText(/Runtime metadata isn't populated yet for the local catalogue/i)
-      ).toBeInTheDocument();
-    });
+    await waitFor(() => expect(mockApiRequest).toHaveBeenCalledTimes(1));
 
-    fireEvent.click(screen.getByRole("button", { name: /Unsettled & Haunted/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Something dark/i }));
+
+    const adjustBtn = screen.getByRole("button", { name: /Adjust preferences \(optional\)/i });
+    fireEvent.click(adjustBtn);
+    expect(adjustBtn).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByText(/Runtime metadata isn't populated yet for the local catalogue/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/No preferences are applied unless you choose them/i)
+    ).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: /Full commitment/i }));
     fireEvent.change(screen.getByLabelText("Language"), { target: { value: "hi" } });
     fireEvent.change(screen.getByLabelText("Release era"), { target: { value: "2010s" } });
     fireEvent.click(screen.getByRole("button", { name: /≤ 2h$/i }));
-
-    fireEvent.click(screen.getByRole("button", { name: /3\. More filters \(optional\)/i }));
     expect(screen.getByText(/Movies must match all selected genres/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Animation$/i }));
     fireEvent.click(screen.getByRole("button", { name: /^Horror$/i }));
     fireEvent.click(screen.getByRole("button", { name: /^Thriller$/i }));
 
-    fireEvent.click(screen.getByRole("button", { name: /Find my movies/i }));
+    // Collapse & reopen preserves all selections
+    fireEvent.click(adjustBtn);
+    expect(screen.queryByLabelText("Language")).not.toBeInTheDocument();
+    fireEvent.click(adjustBtn);
+    expect(screen.getByLabelText("Language")).toHaveValue("hi");
+    expect(screen.getByLabelText("Release era")).toHaveValue("2010s");
+
+    fireEvent.click(screen.getByRole("button", { name: /Find me a movie/i }));
 
     await waitFor(() => {
       expect(mockApiRequest).toHaveBeenLastCalledWith(
         "/api/solo-quick-pick/?limit=10&mood=unsettled_haunted&intensity=heavy&language=hi&era=2010s&media_format=animation&genres=Horror%2CThriller&max_runtime=120"
       );
       expect(screen.getByTestId("swipe-card")).toHaveTextContent("Movie 1");
+    });
+  });
+
+  it("shows Clear action for persisted preferences and resets filter state without clearing unrelated session data", async () => {
+    mockApiRequest.mockResolvedValueOnce(mockMetaResponse({ has_taste_history: true }));
+    sessionStorage.setItem("unrelated_session_key", "keep-me");
+    sessionStorage.setItem(
+      "flick_solo_quick_pick_v2",
+      JSON.stringify({
+        phase: "setup",
+        deck: [],
+        currentIndex: 0,
+        shortlisted: [],
+        passed: [],
+        undoHistory: [],
+        committedMovie: null,
+        selectedMood: "unsettled_haunted",
+        selectedIntensity: "heavy",
+        selectedLanguage: "en",
+        selectedEra: "recent",
+        selectedFormat: "animation",
+        selectedGenres: ["Horror"],
+        maxRuntime: 120,
+        poolInfo: null,
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <SoloQuickPickPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(mockApiRequest).toHaveBeenCalledTimes(1));
+
+    // Drawer remains collapsed initially even with persisted optional preferences
+    const adjustBtn = screen.getByRole("button", { name: /Adjust preferences \(optional\)/i });
+    expect(adjustBtn).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: /Something dark/i })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+
+    const clearBtn = screen.getByRole("button", { name: /^Clear$/i });
+    fireEvent.click(clearBtn);
+
+    expect(screen.queryByRole("button", { name: /^Clear$/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Something dark/i })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+    expect(screen.getByRole("button", { name: /Use My Taste/i })).toBeInTheDocument();
+    expect(sessionStorage.getItem("unrelated_session_key")).toBe("keep-me");
+
+    const saved = JSON.parse(sessionStorage.getItem("flick_solo_quick_pick_v2") || "{}");
+    expect(saved.selectedMood).toBeNull();
+    expect(saved.selectedIntensity).toBeNull();
+    expect(saved.selectedLanguage).toBeNull();
+    expect(saved.selectedEra).toBeNull();
+    expect(saved.selectedFormat).toBe("any");
+    expect(saved.selectedGenres).toEqual([]);
+    expect(saved.maxRuntime).toBeNull();
+    sessionStorage.removeItem("unrelated_session_key");
+  });
+
+  it("supports mid-deck Filters drawer, refreshes recommendations, and excludes already swiped cards", async () => {
+    mockApiRequest
+      .mockResolvedValueOnce(mockMetaResponse())
+      .mockResolvedValueOnce({
+        success: true,
+        movies: makeMovies(3),
+        count: 3,
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        movies: [
+          {
+            id: 99,
+            title: "Fresh Filtered Movie",
+            release_year: 2022,
+            runtime: 105,
+            rating: 8.4,
+            genres: ["Comedy"],
+            poster_url: "https://example.com/99.jpg",
+          },
+        ],
+        count: 1,
+      });
+
+    render(
+      <MemoryRouter>
+        <SoloQuickPickPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(mockApiRequest).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: /Find me a movie/i }));
+    await waitFor(() => expect(screen.getByTestId("swipe-card")).toHaveTextContent("Movie 1"));
+
+    // Swipe Movie 1 (Pass) and Movie 2 (Shortlist)
+    fireEvent.click(screen.getByRole("button", { name: /^Pass$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Shortlist$/i }));
+    expect(screen.getByTestId("swipe-card")).toHaveTextContent("Movie 3");
+
+    // Open mid-deck Filters drawer and apply new mood + language filter
+    fireEvent.click(screen.getByRole("button", { name: /^Filters$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Something funny/i }));
+    fireEvent.change(screen.getByLabelText("Language"), { target: { value: "hi" } });
+    fireEvent.click(screen.getByRole("button", { name: /Apply Filters/i }));
+
+    await waitFor(() => {
+      expect(mockApiRequest).toHaveBeenLastCalledWith(
+        "/api/solo-quick-pick/?limit=10&mood=laughing_light&language=hi&exclude_ids=1%2C2"
+      );
+      expect(screen.getByTestId("swipe-card")).toHaveTextContent("Fresh Filtered Movie");
     });
   });
 
@@ -242,10 +420,10 @@ describe("SoloQuickPickPage", () => {
 
     await waitFor(() => expect(mockApiRequest).toHaveBeenCalledTimes(1));
 
-    fireEvent.click(screen.getByRole("button", { name: /3\. More filters \(optional\)/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Adjust preferences \(optional\)/i }));
     fireEvent.click(screen.getByRole("button", { name: /^Animation$/i }));
     fireEvent.click(screen.getByRole("button", { name: /^Horror$/i }));
-    fireEvent.click(screen.getByRole("button", { name: /Find my movies/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Find me a movie/i }));
 
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(/Showing 3 matching movies/i);
@@ -298,8 +476,9 @@ describe("SoloQuickPickPage", () => {
 
     await waitFor(() => expect(mockApiRequest).toHaveBeenCalledTimes(1));
 
+    fireEvent.click(screen.getByRole("button", { name: /Adjust preferences \(optional\)/i }));
     fireEvent.click(screen.getByRole("button", { name: /≤ 90m/i }));
-    fireEvent.click(screen.getByRole("button", { name: /Find my movies/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Find me a movie/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/Runtime data unavailable for matching movies/i)).toBeInTheDocument();
@@ -318,6 +497,7 @@ describe("SoloQuickPickPage", () => {
   });
 
   it("preserves Pass, Shortlist, Undo, Watch Tonight, Review Passed, and comparison decision flows", async () => {
+    localStorage.setItem("auth_token", "test-solo-token");
     mockApiRequest
       .mockResolvedValueOnce(mockMetaResponse())
       .mockResolvedValueOnce({
@@ -333,7 +513,7 @@ describe("SoloQuickPickPage", () => {
     );
 
     await waitFor(() => expect(mockApiRequest).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole("button", { name: /Find my movies/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Find me a movie/i }));
 
     await waitFor(() => {
       expect(screen.getByTestId("swipe-card")).toHaveTextContent("Movie 1");
@@ -365,6 +545,18 @@ describe("SoloQuickPickPage", () => {
       expect(screen.getByTestId("streaming-3")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /^Pass$/i })).not.toBeInTheDocument();
     });
+
+    const feedbackCalls = mockApiRequest.mock.calls.filter(
+      (call) => call[0] === "/api/solo-quick-pick/feedback/"
+    );
+    expect(feedbackCalls.length).toBeGreaterThanOrEqual(5);
+    const parsedActions = feedbackCalls.map((call) => JSON.parse(String((call[1] as { body?: string })?.body ?? "{}")));
+    expect(parsedActions.some((p) => p.movie_id === 1 && p.action === "pass")).toBe(true);
+    expect(
+      parsedActions.some((p) => p.movie_id === 1 && p.action === "undo" && p.undone_action === "pass")
+    ).toBe(true);
+    expect(parsedActions.some((p) => p.movie_id === 1 && p.action === "shortlist")).toBe(true);
+    expect(parsedActions.some((p) => p.movie_id === 3 && p.action === "watch_tonight")).toBe(true);
   });
 
   it("restores valid sessionStorage deck state without refetching and rejects malformed state", async () => {
@@ -376,7 +568,7 @@ describe("SoloQuickPickPage", () => {
       </MemoryRouter>
     );
     await waitFor(() => {
-      expect(screen.getByText(/Dial in tonight's pick/i)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /What are we watching tonight\?/i })).toBeInTheDocument();
     });
     unmount();
 
@@ -428,7 +620,7 @@ describe("SoloQuickPickPage", () => {
     );
 
     await waitFor(() => expect(mockApiRequest).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole("button", { name: /Find my movies/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Find me a movie/i }));
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("Network error");

@@ -39,18 +39,22 @@ from __future__ import annotations
 import collections
 import datetime
 import logging
+import math
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, Union
 
+from types import SimpleNamespace
 from django.contrib.auth import get_user_model
 from django.db import models
 from django.utils import timezone
 
 from core.models import (
     InteractionLog,
+    Match,
     Movie,
-    MovieExposure,
     Swipe,
+    UserMovieExposure,
     UserTasteProfile,
+    WatchlistItem,
 )
 
 logger = logging.getLogger(__name__)
@@ -218,31 +222,42 @@ class PersonalizedRecommendationEngine:
     @classmethod
     def get_user_exposures(cls, actor_ids: List[int]) -> Dict[int, Any]:
         """
-        Fetches MovieExposure records strictly isolated to user_id__in=actor_ids.
-        Safely handles schemas or mocks where user or user_id is present.
+        Fetches UserMovieExposure records strictly isolated to user_id__in=actor_ids,
+        merging counts and latest exposure timestamps across multiple linked actors.
         """
-        exposure_map: Dict[int, Any] = {}
-        # Try user_id__in first (standard for mock and schema isolation)
-        try:
-            exps = MovieExposure.objects.filter(user_id__in=actor_ids)
-            for exp in exps:
-                m_id = getattr(exp, "movie_id", None) or getattr(exp.movie, "id", None)
-                if m_id is not None:
-                    exposure_map[m_id] = exp
-            return exposure_map
-        except Exception:
-            pass
+        if not actor_ids:
+            return {}
 
-        # Try user__in
+        exposure_map: Dict[int, Any] = {}
         try:
-            exps = MovieExposure.objects.filter(user__in=actor_ids)
-            for exp in exps:
-                m_id = getattr(exp, "movie_id", None) or getattr(exp.movie, "id", None)
-                if m_id is not None:
-                    exposure_map[m_id] = exp
+            exps = UserMovieExposure.objects.filter(user_id__in=actor_ids)
+        except Exception as exc:
+            logger.warning("Failed to query UserMovieExposure for actors=%s: %s", actor_ids, exc)
             return exposure_map
-        except Exception:
-            pass
+
+        for exp in exps:
+            m_id = getattr(exp, "movie_id", None) or getattr(getattr(exp, "movie", None), "id", None)
+            if m_id is None:
+                continue
+            existing = exposure_map.get(m_id)
+            if existing is None:
+                exposure_map[m_id] = exp
+                continue
+
+            cur_count = getattr(existing, "exposed_count", 0) or 0
+            add_count = getattr(exp, "exposed_count", 0) or 0
+            cur_ts = getattr(existing, "last_exposed_at", None)
+            new_ts = getattr(exp, "last_exposed_at", None)
+            if cur_ts is not None and new_ts is not None:
+                latest_ts = max(cur_ts, new_ts)
+            else:
+                latest_ts = cur_ts if cur_ts is not None else new_ts
+
+            exposure_map[m_id] = SimpleNamespace(
+                movie_id=m_id,
+                exposed_count=cur_count + add_count,
+                last_exposed_at=latest_ts,
+            )
 
         return exposure_map
 
@@ -276,23 +291,43 @@ class PersonalizedRecommendationEngine:
         return min(cls.MAX_FATIGUE, max(0.0, penalty))
 
     @classmethod
-    def get_primary_genre(cls, movie: Movie) -> str:
-        """Extracts the primary canonical genre name for diversity clamping."""
-        # Check pre-fetched or related genres
+    def get_primary_genre(
+        cls,
+        movie: Movie,
+        preferred_genre_weights: Optional[Dict[str, float]] = None,
+    ) -> str:
+        """
+        Extracts the primary canonical genre name for diversity clamping.
+        When preferred_genre_weights is provided, selects the movie's genre with the
+        strongest positive taste signal so TMDB's alphabetical/first 'Drama' ordering
+        doesn't mask a user's actual genre affinity (e.g. Science Fiction).
+        """
+        genre_names: List[str] = []
         try:
             for g in movie.genres.all():
                 if g.name:
-                    return str(g.name).strip()
+                    genre_names.append(str(g.name).strip())
         except Exception:
             pass
 
-        # Fallback to tmdb_genre_ids
-        if movie.tmdb_genre_ids:
+        if not genre_names and movie.tmdb_genre_ids:
             for gid in movie.tmdb_genre_ids:
                 if gid in TMDB_GENRE_MAP:
-                    return TMDB_GENRE_MAP[gid]
+                    genre_names.append(TMDB_GENRE_MAP[gid])
 
-        return "General"
+        if not genre_names:
+            return "General"
+
+        if preferred_genre_weights:
+            ranked = sorted(
+                genre_names,
+                key=lambda g_name: (preferred_genre_weights.get(g_name, 0.0), -genre_names.index(g_name)),
+                reverse=True,
+            )
+            if preferred_genre_weights.get(ranked[0], 0.0) > 0.0:
+                return ranked[0]
+
+        return genre_names[0]
 
     @classmethod
     def determine_movie_era(cls, release_date: Optional[datetime.date]) -> Optional[str]:
@@ -322,6 +357,9 @@ class PersonalizedRecommendationEngine:
         liked_tags: List[str],
         liked_keywords: List[str],
         matched_era: Optional[str],
+        liked_directors: Optional[List[str]] = None,
+        liked_cast: Optional[List[str]] = None,
+        semantic_similarity: Optional[float] = None,
     ) -> Dict[str, Any]:
         """
         Generates a grounded explanation dictionary:
@@ -334,24 +372,42 @@ class PersonalizedRecommendationEngine:
                 "confidence": "COLD_START",
             }
 
+        directors_list = list(liked_directors or [])
+        cast_list = list(liked_cast or [])
+
         matched_signals: List[str] = []
         matched_signals.extend(liked_genres)
         matched_signals.extend(liked_tags)
         matched_signals.extend(liked_keywords)
+        matched_signals.extend(directors_list)
+        matched_signals.extend(cast_list)
         if matched_era:
             matched_signals.append(matched_era)
+        has_semantic_match = semantic_similarity is not None and semantic_similarity >= 0.30
+        if has_semantic_match:
+            matched_signals.append("thematic plot similarity")
 
         # Build grounded reason string
         reason = ""
         top_genre = liked_genres[0] if liked_genres else None
         top_tag = liked_tags[0] if liked_tags else None
         top_keyword = liked_keywords[0] if liked_keywords else None
+        top_director = directors_list[0] if directors_list else None
+        top_cast = cast_list[0] if cast_list else None
 
-        if top_genre and (top_tag or top_keyword):
+        if top_genre and top_director:
+            reason = f"Because you liked {_pluralize_genre(top_genre)} directed by {top_director}"
+            if matched_era:
+                reason += f" • Strong alignment with your preferred era ({matched_era})"
+        elif top_genre and (top_tag or top_keyword):
             feature = top_tag if top_tag else top_keyword
             reason = f"Because you liked {_pluralize_genre(top_genre)} with {feature}"
             if matched_era:
                 reason += f" • Strong alignment with your preferred era ({matched_era})"
+        elif top_genre and top_cast:
+            reason = f"Because you liked {_pluralize_genre(top_genre)} starring {top_cast}"
+        elif top_director:
+            reason = f"From director {top_director}, matching your recent favorites"
         elif top_genre:
             if len(liked_genres) >= 2:
                 reason = f"Because you liked {_pluralize_genre(liked_genres[0])} and {_pluralize_genre(liked_genres[1])}"
@@ -359,6 +415,8 @@ class PersonalizedRecommendationEngine:
                 reason = f"Because you liked {_pluralize_genre(top_genre)}"
             if matched_era:
                 reason += f" • Strong alignment with your preferred era ({matched_era})"
+        elif top_cast:
+            reason = f"Featuring {top_cast} from films you've enjoyed"
         elif matched_era:
             reason = f"Strong alignment with your preferred era ({matched_era})"
             if top_tag:
@@ -367,6 +425,8 @@ class PersonalizedRecommendationEngine:
             reason = f"Because you liked films featuring {top_tag}"
         elif top_keyword:
             reason = f"Because you liked stories exploring {top_keyword}"
+        elif has_semantic_match:
+            reason = "Thematically similar to movies you've enjoyed"
         else:
             reason = "Recommended based on your taste profile"
 
@@ -376,49 +436,87 @@ class PersonalizedRecommendationEngine:
             "confidence": confidence,
         }
 
+    @staticmethod
+    def _saturated_channel_score(
+        matched_pairs: List[Tuple[str, float]],
+        saturation_scale: float,
+        diminishing_base: float = 0.55,
+    ) -> float:
+        """
+        Compute bounded contribution from positive matched features with smooth
+        tanh saturation per feature and geometric decay across overlapping attributes.
+        Prevents high-frequency genres (e.g. Drama) or tag-heavy films from drowning
+        quality, creator affinity, and fatigue.
+        """
+        if not matched_pairs:
+            return 0.0
+        ordered = sorted(matched_pairs, key=lambda pair: pair[1], reverse=True)
+        total = 0.0
+        for idx, (_, raw_w) in enumerate(ordered):
+            saturated = math.tanh(float(raw_w) / saturation_scale) * saturation_scale
+            total += saturated * (diminishing_base ** idx)
+        return total
+
     @classmethod
-    def get_recommendations(
+    def get_excluded_movie_ids_for_actors(
         cls,
-        user: Any,
-        limit: int = 20,
-        offset: int = 0,
-        exclude_movie_ids: Optional[Set[int]] = None,
-        min_quality: float = 0.0,
-        apply_diversity: bool = True,
-        shelf_context: Optional[str] = None,
-    ) -> Dict[str, Any]:
+        actor_ids: Sequence[int],
+        *,
+        include_disliked: bool = True,
+        include_watched: bool = True,
+        include_swiped: bool = False,
+        include_matched: bool = False,
+    ) -> Set[int]:
         """
-        Generates personalized movie recommendations.
-
-        Arguments:
-            user: User instance or user ID.
-            limit: Number of recommendations to return (default 20).
-            offset: Offset for pagination (default 0).
-            exclude_movie_ids: Set of movie IDs to exclude from candidate pool.
-            min_quality: Minimum Bayesian quality threshold (0.0 to 10.0).
-            apply_diversity: If True, clamps max 3 movies per primary genre in top 15.
-            shelf_context: Optional context string (e.g. 'because_you_liked', 'trending').
-
-        Returns:
-            {
-                'movies': [list of annotated movies],
-                'confidence': str,
-                'total_candidates': int,
-                'user_id': user.id
-            }
+        Resolve movie IDs to automatically exclude for a set of canonical/linked actor IDs:
+        - Explicitly disliked movies (latest Swipe reaction == DISLIKE)
+        - Watched WatchlistItem movies
+        - Optionally all Swiped or Matched movies (used by Solo Quick-Pick / interactive decks).
         """
+        if not actor_ids:
+            return set()
+        excluded: Set[int] = set()
+
+        if include_swiped:
+            excluded.update(
+                Swipe.objects.filter(user_id__in=actor_ids).values_list("movie_id", flat=True)
+            )
+        elif include_disliked:
+            latest_by_movie: Dict[int, str] = {}
+            for mid, reaction in (
+                Swipe.objects.filter(user_id__in=actor_ids)
+                .order_by("created_at", "id")
+                .values_list("movie_id", "reaction")
+            ):
+                latest_by_movie[int(mid)] = reaction
+            excluded.update(mid for mid, r in latest_by_movie.items() if r == Swipe.DISLIKE)
+
+        if include_watched:
+            excluded.update(
+                WatchlistItem.objects.filter(user_id__in=actor_ids, watched=True)
+                .values_list("movie_id", flat=True)
+            )
+
+        if include_matched:
+            excluded.update(
+                Match.objects.filter(
+                    models.Q(session__host_id__in=actor_ids) | models.Q(session__guest_id__in=actor_ids)
+                ).values_list("movie_id", flat=True)
+            )
+
+        return excluded
+
+    @classmethod
+    def load_user_taste_context(cls, user: Any) -> Dict[str, Any]:
+        """Resolve canonical user identity, confidence tier, taste weights, exclusions, and exposures."""
         canonical_user = cls._resolve_user(user)
         canonical_user_id = canonical_user.id
-
-        # 1. Resolve canonical identity and all linked actor IDs
         actor_ids = cls.get_actor_ids(canonical_user)
 
-        # 2. Query interactions across all linked actor IDs with strict account isolation
         interaction_count = InteractionLog.objects.filter(user_id__in=actor_ids).count()
         swipe_count = Swipe.objects.filter(user_id__in=actor_ids).count()
         total_interactions = max(interaction_count, swipe_count)
 
-        # Categorize confidence
         if total_interactions >= 10:
             confidence = "HIGH"
         elif total_interactions >= 3:
@@ -428,17 +526,16 @@ class PersonalizedRecommendationEngine:
         else:
             confidence = "COLD_START"
 
-        # 3. Fetch canonical UserTasteProfile
         taste_profile = UserTasteProfile.objects.filter(user_id=canonical_user_id).first()
-
         learned_weights: Dict[str, Any] = {}
         if taste_profile and isinstance(taste_profile.learned_weights, dict):
             learned_weights = taste_profile.learned_weights
 
-        # Check if profile has any non-empty learned weights
         genre_weights: Dict[str, float] = {}
         tag_weights: Dict[str, float] = {}
         keyword_weights: Dict[str, float] = {}
+        director_weights: Dict[str, float] = {}
+        cast_weights: Dict[str, float] = {}
 
         if isinstance(learned_weights.get("genres"), dict):
             genre_weights = {str(k): float(v) for k, v in learned_weights["genres"].items()}
@@ -446,20 +543,40 @@ class PersonalizedRecommendationEngine:
             tag_weights = {str(k): float(v) for k, v in learned_weights["tags"].items()}
         if isinstance(learned_weights.get("keywords"), dict):
             keyword_weights = {str(k): float(v) for k, v in learned_weights["keywords"].items()}
+        if isinstance(learned_weights.get("directors"), dict):
+            director_weights = {str(k): float(v) for k, v in learned_weights["directors"].items()}
+        if isinstance(learned_weights.get("cast"), dict):
+            cast_weights = {str(k): float(v) for k, v in learned_weights["cast"].items()}
 
-        # Top-level fallback if learned_weights is flat
-        if not genre_weights and not tag_weights and not keyword_weights and learned_weights:
+        if not (genre_weights or tag_weights or keyword_weights or director_weights or cast_weights) and learned_weights:
             for k, v in learned_weights.items():
                 if isinstance(v, (int, float)):
                     keyword_weights[str(k)] = float(v)
 
-        has_taste_data = bool(genre_weights or tag_weights or keyword_weights)
-        is_cold_start = (confidence == "COLD_START") or (not has_taste_data and total_interactions == 0)
+        def _has_nonzero_weights(weight_dict: Dict[str, float]) -> bool:
+            for val in weight_dict.values():
+                try:
+                    if abs(float(val)) > 1e-9:
+                        return True
+                except (TypeError, ValueError):
+                    pass
+            return False
 
+        from core.services.embeddings import is_valid_vector
+
+        semantic_embedding: Optional[List[float]] = None
+        if taste_profile and is_valid_vector(getattr(taste_profile, "semantic_embedding", None)):
+            semantic_embedding = [float(x) for x in taste_profile.semantic_embedding]
+
+        has_taste_data = any(
+            _has_nonzero_weights(d)
+            for d in (genre_weights, tag_weights, keyword_weights, director_weights, cast_weights)
+        ) or (semantic_embedding is not None)
+        # Empty or neutralized learned_weights must report honest COLD_START rather than false confidence
+        is_cold_start = (confidence == "COLD_START") or (not has_taste_data)
         if is_cold_start:
             confidence = "COLD_START"
 
-        # Extract preferred eras and hard exclusions
         preferred_eras: List[str] = []
         hard_exclusions: Dict[str, Any] = {}
         if taste_profile:
@@ -472,183 +589,384 @@ class PersonalizedRecommendationEngine:
         if "excluded_genre_ids" in hard_exclusions and isinstance(hard_exclusions["excluded_genre_ids"], list):
             excluded_genre_ids = {int(gid) for gid in hard_exclusions["excluded_genre_ids"]}
 
-        # 4. Fetch MovieExposure records strictly isolated to actor_ids
-        exposure_map = cls.get_user_exposures(actor_ids)
-        now = timezone.now()
+        return {
+            "canonical_user": canonical_user,
+            "canonical_user_id": canonical_user_id,
+            "actor_ids": actor_ids,
+            "confidence": confidence,
+            "is_cold_start": is_cold_start,
+            "genre_weights": genre_weights,
+            "tag_weights": tag_weights,
+            "keyword_weights": keyword_weights,
+            "director_weights": director_weights,
+            "cast_weights": cast_weights,
+            "semantic_embedding": semantic_embedding,
+            "preferred_eras": preferred_eras,
+            "excluded_genre_ids": excluded_genre_ids,
+            "exposure_map": cls.get_user_exposures(actor_ids),
+            "now": timezone.now(),
+        }
 
-        # 5. Build candidate pool
+    @classmethod
+    def score_movie_for_context(
+        cls,
+        movie: Movie,
+        ctx: Dict[str, Any],
+        *,
+        min_quality: float = 0.0,
+    ) -> Optional[Dict[str, Any]]:
+        """Score a single candidate movie against a preloaded user taste context."""
+        from core.services.taste_engine import TasteEngineService
+
+        excluded_genre_ids: Set[int] = ctx.get("excluded_genre_ids") or set()
+        if excluded_genre_ids:
+            movie_genre_ids = set()
+            if movie.tmdb_genre_ids:
+                movie_genre_ids.update(int(gid) for gid in movie.tmdb_genre_ids)
+            try:
+                for g in movie.genres.all():
+                    if getattr(g, "tmdb_id", None):
+                        movie_genre_ids.add(int(g.tmdb_id))
+            except Exception:
+                pass
+            if movie_genre_ids.intersection(excluded_genre_ids):
+                return None
+
+        quality_bonus = cls.compute_bayesian_quality(
+            vote_average=movie.rating,
+            vote_count=movie.vote_count,
+            release_date=movie.release_date,
+        )
+
+        if min_quality > 0.0:
+            movie_rating = float(movie.rating or 0.0)
+            if quality_bonus < min_quality and movie_rating < min_quality:
+                return None
+
+        exp = ctx["exposure_map"].get(movie.id)
+        fatigue_penalty = cls.compute_fatigue_penalty(exp, now=ctx["now"])
+
+        movie_genres: Set[str] = set()
+        try:
+            for g in movie.genres.all():
+                if g.name:
+                    movie_genres.add(str(g.name).strip())
+        except Exception:
+            pass
+        if not movie_genres and movie.tmdb_genre_ids:
+            for gid in movie.tmdb_genre_ids:
+                if gid in TMDB_GENRE_MAP:
+                    movie_genres.add(TMDB_GENRE_MAP[gid])
+
+        movie_tags: Set[str] = set()
+        try:
+            for t in movie.tags.all():
+                if t.name:
+                    movie_tags.add(str(t.name).strip())
+        except Exception:
+            pass
+
+        movie_keywords: Set[str] = set()
+        try:
+            for k in movie.keywords.all():
+                if k.name:
+                    movie_keywords.add(str(k.name).strip())
+        except Exception:
+            pass
+
+        movie_directors, movie_cast = TasteEngineService.extract_credits(
+            getattr(movie, "credits_summary", None)
+        )
+
+        genre_weights: Dict[str, float] = ctx["genre_weights"]
+        primary_genre = cls.get_primary_genre(
+            movie,
+            preferred_genre_weights=None if ctx["is_cold_start"] else genre_weights,
+        )
+        movie_era = cls.determine_movie_era(movie.release_date)
+        decade_bucket = (movie.release_date.year // 10) * 10 if getattr(movie, "release_date", None) else None
+
+        if ctx["is_cold_start"]:
+            popularity_tiebreak = math.log1p(max(0, int(movie.vote_count or 0))) * 0.04
+            final_score = quality_bonus + popularity_tiebreak - fatigue_penalty
+            explanation = cls.generate_explanation(
+                confidence="COLD_START",
+                liked_genres=[],
+                liked_tags=[],
+                liked_keywords=[],
+                matched_era=None,
+            )
+        else:
+            tag_weights: Dict[str, float] = ctx["tag_weights"]
+            keyword_weights: Dict[str, float] = ctx["keyword_weights"]
+            director_weights: Dict[str, float] = ctx["director_weights"]
+            cast_weights: Dict[str, float] = ctx["cast_weights"]
+            preferred_eras: List[str] = ctx["preferred_eras"]
+
+            liked_genres_list: List[Tuple[str, float]] = []
+            liked_tags_list: List[Tuple[str, float]] = []
+            liked_keywords_list: List[Tuple[str, float]] = []
+            liked_directors_list: List[Tuple[str, float]] = []
+            liked_cast_list: List[Tuple[str, float]] = []
+            negative_penalty = 0.0
+
+            def _partition(names: Sequence[str], wmap: Dict[str, float], neg_mult: float) -> List[Tuple[str, float]]:
+                nonlocal negative_penalty
+                pos: List[Tuple[str, float]] = []
+                for n in names:
+                    w = wmap.get(n, 0.0)
+                    if w > 0:
+                        pos.append((n, w))
+                    elif w < 0:
+                        negative_penalty += min(8.0, abs(w)) * neg_mult
+                pos.sort(key=lambda x: x[1], reverse=True)
+                return pos
+
+            liked_genres_list = _partition(list(movie_genres), genre_weights, 1.5)
+            liked_tags_list = _partition(list(movie_tags), tag_weights, 1.2)
+            liked_keywords_list = _partition(list(movie_keywords), keyword_weights, 1.2)
+            liked_directors_list = _partition(movie_directors, director_weights, 1.4)
+            liked_cast_list = _partition(movie_cast, cast_weights, 1.1)
+
+            genre_score = cls._saturated_channel_score(liked_genres_list, saturation_scale=7.0, diminishing_base=0.60)
+            tag_score = cls._saturated_channel_score(liked_tags_list, saturation_scale=5.0, diminishing_base=0.55)
+            keyword_score = cls._saturated_channel_score(liked_keywords_list, saturation_scale=5.0, diminishing_base=0.50)
+            director_score = cls._saturated_channel_score(liked_directors_list, saturation_scale=4.0, diminishing_base=0.65)
+            cast_score = cls._saturated_channel_score(liked_cast_list, saturation_scale=4.0, diminishing_base=0.50)
+
+            era_bonus = 0.0
+            matched_era_str: Optional[str] = None
+            if movie_era and preferred_eras:
+                if movie_era in preferred_eras or (movie_era == "1990s" and "90s" in preferred_eras):
+                    era_bonus = 2.0
+                    matched_era_str = movie_era
+
+            popularity_tiebreak = math.log1p(max(0, int(movie.vote_count or 0))) * 0.03
+
+            from core.services.embeddings import cosine_similarity
+
+            semantic_sim: Optional[float] = None
+            semantic_score_adj = 0.0
+            user_sem_vec = ctx.get("semantic_embedding")
+            movie_sem_vec = getattr(movie, "semantic_embedding", None)
+            if user_sem_vec and movie_sem_vec:
+                semantic_sim = cosine_similarity(user_sem_vec, movie_sem_vec)
+                if semantic_sim is not None:
+                    if semantic_sim >= 0.0:
+                        semantic_score_adj = semantic_sim * 9.0
+                    else:
+                        semantic_score_adj = semantic_sim * 6.0
+
+            final_score = (
+                (genre_score * 2.0)
+                + (tag_score * 1.5)
+                + (keyword_score * 1.2)
+                + (director_score * 2.2)
+                + (cast_score * 1.3)
+                + (quality_bonus * 0.65)
+                + popularity_tiebreak
+                + era_bonus
+                + semantic_score_adj
+                - negative_penalty
+                - fatigue_penalty
+            )
+
+            explanation = cls.generate_explanation(
+                confidence=ctx["confidence"],
+                liked_genres=[g for g, _ in liked_genres_list],
+                liked_tags=[t for t, _ in liked_tags_list],
+                liked_keywords=[k for k, _ in liked_keywords_list],
+                matched_era=matched_era_str,
+                liked_directors=[d for d, _ in liked_directors_list],
+                liked_cast=[c for c, _ in liked_cast_list],
+                semantic_similarity=semantic_sim,
+            )
+
+        return {
+            "movie": movie,
+            "score": final_score,
+            "quality_bonus": quality_bonus,
+            "fatigue_penalty": fatigue_penalty,
+            "semantic_similarity": round(semantic_sim, 4) if (not ctx["is_cold_start"] and semantic_sim is not None) else None,
+            "primary_genre": primary_genre,
+            "movie_genres": movie_genres,
+            "movie_directors": set(movie_directors),
+            "decade": decade_bucket,
+            "explanation": explanation,
+        }
+
+    @staticmethod
+    def _select_mmr_top_k(
+        scored_candidates: List[Dict[str, Any]],
+        *,
+        top_k: int = 15,
+        max_per_genre: int = 3,
+        cold_start: bool = False,
+    ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+        """
+        Deterministically select top-k items using Soft Maximal Marginal Relevance (MMR)
+        while strictly enforcing `max_per_genre` primary genre slots in top-k.
+        overflow retains any remaining candidates sorted by base relevance score.
+        """
+        if not scored_candidates:
+            return [], []
+
+        selected: List[Dict[str, Any]] = []
+        skipped_by_cap: List[Dict[str, Any]] = []
+        remaining = list(scored_candidates)
+        genre_counts: collections.defaultdict[str, int] = collections.defaultdict(int)
+        director_counts: collections.defaultdict[str, int] = collections.defaultdict(int)
+        decade_counts: collections.defaultdict[Optional[int], int] = collections.defaultdict(int)
+
+        penalty_scale = 0.75 if cold_start else 2.2
+
+        while remaining and len(selected) < top_k:
+            best_idx: Optional[int] = None
+            best_mmr = -float("inf")
+            window = min(len(remaining), 120)
+
+            for idx in range(window):
+                cand = remaining[idx]
+                p_genre = cand["primary_genre"]
+                if genre_counts[p_genre] >= max_per_genre:
+                    continue
+
+                if not selected:
+                    best_idx = idx
+                    best_mmr = cand["score"]
+                    break
+
+                # Compute similarity penalty against recently selected deck context
+                max_genre_jacc = 0.0
+                cand_genres = cand.get("movie_genres") or set()
+                if cand_genres:
+                    for prev in selected[-6:]:
+                        prev_genres = prev.get("movie_genres") or set()
+                        union_len = len(cand_genres | prev_genres)
+                        if union_len > 0:
+                            jacc = len(cand_genres & prev_genres) / union_len
+                            if jacc > max_genre_jacc:
+                                max_genre_jacc = jacc
+
+                director_repeat = sum(1 for d in (cand.get("movie_directors") or set()) if director_counts[d] > 0)
+                dec = cand.get("decade")
+                decade_repeat = max(0, decade_counts[dec] - 2) if dec is not None else 0
+
+                diversity_penalty = penalty_scale * (
+                    (0.80 * max_genre_jacc)
+                    + (0.35 * genre_counts[p_genre])
+                    + (1.35 * director_repeat)
+                    + (0.35 * decade_repeat)
+                )
+                mmr_score = cand["score"] - diversity_penalty
+                if mmr_score > best_mmr:
+                    best_mmr = mmr_score
+                    best_idx = idx
+
+            if best_idx is None:
+                # No eligible candidate within window below genre cap; move first blocked out if cap exhausted
+                while remaining and len(selected) < top_k:
+                    cand = remaining.pop(0)
+                    p_genre = cand["primary_genre"]
+                    if genre_counts[p_genre] < max_per_genre:
+                        selected.append(cand)
+                        genre_counts[p_genre] += 1
+                        for d in cand.get("movie_directors") or set():
+                            director_counts[d] += 1
+                        decade_counts[cand.get("decade")] += 1
+                    else:
+                        skipped_by_cap.append(cand)
+                break
+
+            chosen = remaining.pop(best_idx)
+            selected.append(chosen)
+            genre_counts[chosen["primary_genre"]] += 1
+            for d in chosen.get("movie_directors") or set():
+                director_counts[d] += 1
+            decade_counts[chosen.get("decade")] += 1
+
+        overflow = skipped_by_cap + remaining
+        overflow.sort(
+            key=lambda item: (
+                item["score"],
+                item["quality_bonus"],
+                float(item["movie"].rating or 0.0),
+                int(item["movie"].vote_count or 0),
+                -int(item["movie"].id or 0),
+            ),
+            reverse=True,
+        )
+        return selected, overflow
+
+    @classmethod
+    def get_recommendations(
+        cls,
+        user: Any,
+        limit: int = 20,
+        offset: int = 0,
+        exclude_movie_ids: Optional[Set[int]] = None,
+        min_quality: float = 0.0,
+        apply_diversity: bool = True,
+        shelf_context: Optional[str] = None,
+        exclude_interacted: bool = False,
+    ) -> Dict[str, Any]:
+        """
+        Generates personalized movie recommendations.
+
+        Arguments:
+            user: User instance or user ID.
+            limit: Number of recommendations to return (default 20).
+            offset: Offset for pagination (default 0).
+            exclude_movie_ids: Set of movie IDs to exclude from candidate pool.
+            min_quality: Minimum Bayesian quality threshold (0.0 to 10.0).
+            apply_diversity: If True, applies Soft MMR diversity + max 3 per primary genre in top 15.
+            shelf_context: Optional context string (e.g. 'solo_quick_pick', 'because_you_liked').
+            exclude_interacted: When True (or shelf_context=='solo_quick_pick'), also exclude
+                all prior Swipes and room Matches for linked actors.
+
+        Returns:
+            {
+                'movies': [list of annotated movies],
+                'confidence': str,
+                'total_candidates': int,
+                'user_id': user.id
+            }
+        """
+        ctx = cls.load_user_taste_context(user)
+        canonical_user_id = ctx["canonical_user_id"]
+        actor_ids = ctx["actor_ids"]
+        confidence = ctx["confidence"]
+        is_cold_start = ctx["is_cold_start"]
+
+        # Automatically exclude disliked & watched movies, plus swiped/matched in interactive contexts
+        exclude_all_swipes_matches = exclude_interacted or (shelf_context == "solo_quick_pick")
+        auto_excluded_ids = cls.get_excluded_movie_ids_for_actors(
+            actor_ids,
+            include_disliked=True,
+            include_watched=True,
+            include_swiped=exclude_all_swipes_matches,
+            include_matched=exclude_all_swipes_matches,
+        )
+        effective_exclude_ids: Set[int] = set(exclude_movie_ids or set()) | auto_excluded_ids
+
+        # Build candidate pool
         candidate_qs = Movie.objects.filter(
             display_ready=True,
             recommendable=True,
             provenance__in=["tmdb_catalogue", "manual_curated"],
         )
 
-        if exclude_movie_ids:
-            candidate_qs = candidate_qs.exclude(id__in=exclude_movie_ids)
+        if effective_exclude_ids:
+            candidate_qs = candidate_qs.exclude(id__in=effective_exclude_ids)
 
         # Prefetch genres, tags, keywords for high performance
         candidate_qs = candidate_qs.prefetch_related("genres", "tags", "keywords")
 
         scored_candidates: List[Dict[str, Any]] = []
-
         for movie in candidate_qs:
-            # Check hard exclusions
-            if excluded_genre_ids:
-                movie_genre_ids = set()
-                if movie.tmdb_genre_ids:
-                    movie_genre_ids.update(int(gid) for gid in movie.tmdb_genre_ids)
-                try:
-                    for g in movie.genres.all():
-                        if getattr(g, "tmdb_id", None):
-                            movie_genre_ids.add(int(g.tmdb_id))
-                except Exception:
-                    pass
-                if movie_genre_ids.intersection(excluded_genre_ids):
-                    continue
-
-            # Calculate Bayesian quality bonus [0.0, 10.0]
-            quality_bonus = cls.compute_bayesian_quality(
-                vote_average=movie.rating,
-                vote_count=movie.vote_count,
-                release_date=movie.release_date,
-            )
-
-            # Apply min_quality threshold if set
-            if min_quality > 0.0:
-                movie_rating = float(movie.rating or 0.0)
-                if quality_bonus < min_quality and movie_rating < min_quality:
-                    continue
-
-            # Calculate fatigue penalty from user-specific exposures
-            exp = exposure_map.get(movie.id)
-            fatigue_penalty = cls.compute_fatigue_penalty(exp, now=now)
-
-            # Extract movie metadata
-            movie_genres: Set[str] = set()
-            try:
-                for g in movie.genres.all():
-                    if g.name:
-                        movie_genres.add(str(g.name).strip())
-            except Exception:
-                pass
-
-            if not movie_genres and movie.tmdb_genre_ids:
-                for gid in movie.tmdb_genre_ids:
-                    if gid in TMDB_GENRE_MAP:
-                        movie_genres.add(TMDB_GENRE_MAP[gid])
-
-            movie_tags: Set[str] = set()
-            try:
-                for t in movie.tags.all():
-                    if t.name:
-                        movie_tags.add(str(t.name).strip())
-            except Exception:
-                pass
-
-            movie_keywords: Set[str] = set()
-            try:
-                for k in movie.keywords.all():
-                    if k.name:
-                        movie_keywords.add(str(k.name).strip())
-            except Exception:
-                pass
-
-            primary_genre = cls.get_primary_genre(movie)
-            movie_era = cls.determine_movie_era(movie.release_date)
-
-            if is_cold_start:
-                # Cold-start ranking relies purely on Bayesian quality minus fatigue
-                final_score = quality_bonus - fatigue_penalty
-                explanation = cls.generate_explanation(
-                    confidence="COLD_START",
-                    liked_genres=[],
-                    liked_tags=[],
-                    liked_keywords=[],
-                    matched_era=None,
-                )
-            else:
-                # Content-based scoring combining learned weights with negative penalties
-                genre_score = 0.0
-                tag_score = 0.0
-                keyword_score = 0.0
-                negative_penalty = 0.0
-
-                liked_genres_list: List[Tuple[str, float]] = []
-                liked_tags_list: List[Tuple[str, float]] = []
-                liked_keywords_list: List[Tuple[str, float]] = []
-
-                # Genre matching
-                for g_name in movie_genres:
-                    w = genre_weights.get(g_name, 0.0)
-                    if w > 0:
-                        genre_score += w
-                        liked_genres_list.append((g_name, w))
-                    elif w < 0:
-                        # Negative penalty for disliked genres
-                        negative_penalty += abs(w) * 1.5
-
-                # Tag matching
-                for t_name in movie_tags:
-                    w = tag_weights.get(t_name, 0.0)
-                    if w > 0:
-                        tag_score += w
-                        liked_tags_list.append((t_name, w))
-                    elif w < 0:
-                        # Negative penalty for disliked tags
-                        negative_penalty += abs(w) * 1.2
-
-                # Keyword matching
-                for k_name in movie_keywords:
-                    w = keyword_weights.get(k_name, 0.0)
-                    if w > 0:
-                        keyword_score += w
-                        liked_keywords_list.append((k_name, w))
-                    elif w < 0:
-                        # Negative penalty for disliked keywords
-                        negative_penalty += abs(w) * 1.2
-
-                # Era alignment
-                era_bonus = 0.0
-                matched_era_str: Optional[str] = None
-                if movie_era and preferred_eras:
-                    if movie_era in preferred_eras or (movie_era == "1990s" and "90s" in preferred_eras):
-                        era_bonus = 2.0
-                        matched_era_str = movie_era
-
-                # Sort matched signals by descending positive weight
-                liked_genres_list.sort(key=lambda x: x[1], reverse=True)
-                liked_tags_list.sort(key=lambda x: x[1], reverse=True)
-                liked_keywords_list.sort(key=lambda x: x[1], reverse=True)
-
-                # Composite personalized score:
-                # Content alignment is primary, supplemented by Bayesian quality and era alignment,
-                # penalized by disliked attributes and exposure fatigue.
-                final_score = (
-                    (genre_score * 2.0)
-                    + (tag_score * 1.5)
-                    + (keyword_score * 1.2)
-                    + (quality_bonus * 0.5)
-                    + era_bonus
-                    - negative_penalty
-                    - fatigue_penalty
-                )
-
-                explanation = cls.generate_explanation(
-                    confidence=confidence,
-                    liked_genres=[g for g, _ in liked_genres_list],
-                    liked_tags=[t for t, _ in liked_tags_list],
-                    liked_keywords=[k for k, _ in liked_keywords_list],
-                    matched_era=matched_era_str,
-                )
-
-            scored_candidates.append({
-                "movie": movie,
-                "score": final_score,
-                "quality_bonus": quality_bonus,
-                "fatigue_penalty": fatigue_penalty,
-                "primary_genre": primary_genre,
-                "explanation": explanation,
-            })
+            item = cls.score_movie_for_context(movie, ctx, min_quality=min_quality)
+            if item is not None:
+                scored_candidates.append(item)
 
         # Deterministic sorting:
         # Score desc, Bayesian quality desc, rating desc, vote_count desc, movie.id asc
@@ -663,29 +981,16 @@ class PersonalizedRecommendationEngine:
             reverse=True,
         )
 
-        # 6. Diversity & Novelty Clamping:
-        # Max 3 movies per primary genre in top 15 when apply_diversity is True
+        # Diversity & Novelty Clamping via Soft MMR + max 3 per primary genre in top 15
         if apply_diversity:
-            top_15: List[Dict[str, Any]] = []
-            overflow: List[Dict[str, Any]] = []
-            genre_counts: collections.defaultdict[str, int] = collections.defaultdict(int)
-
-            for item in scored_candidates:
-                p_genre = item["primary_genre"]
-                if len(top_15) < 15:
-                    if genre_counts[p_genre] < 3:
-                        top_15.append(item)
-                        genre_counts[p_genre] += 1
-                    else:
-                        overflow.append(item)
-                else:
-                    overflow.append(item)
-
+            top_15, overflow = cls._select_mmr_top_k(
+                scored_candidates,
+                top_k=15,
+                max_per_genre=3,
+                cold_start=is_cold_start,
+            )
             total_candidates = len(top_15) + len(overflow)
 
-            # Strict top-15 genre clamping invariant:
-            # If top_15 has fewer than 15 items, overflow items (which were clamped because
-            # their genre already reached 3) are held back until position 16 (index 15+).
             safe_offset = max(0, offset)
             safe_limit = max(0, limit)
 
@@ -708,7 +1013,7 @@ class PersonalizedRecommendationEngine:
             safe_limit = max(0, limit)
             paginated_items = ranked_items[safe_offset : safe_offset + safe_limit]
 
-        # 8. Annotate Movie objects
+        # Annotate Movie objects
         annotated_movies: List[Movie] = []
         for item in paginated_items:
             m = item["movie"]

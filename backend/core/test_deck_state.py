@@ -754,3 +754,71 @@ class DeckStateConcurrencyTests(TransactionTestCase):
 
         self.agreement.refresh_from_db()
         self.assertEqual(self.agreement.host_card_index, 1)
+
+    def test_room_swipe_syncs_taste_profile_and_undo_reverses_exact_weight(self):
+        """
+        DeckAdvancementService.record_swipe_response immediately updates UserTasteProfile
+        without double-counting on retries, and undo reverses the undone reaction cleanly.
+        """
+        from core.models import Genre, UserTasteProfile
+
+        m0_id = self.manifest[0]["movie_id"]
+        movie0 = Movie.objects.get(id=m0_id)
+        scifi = Genre.objects.get_or_create(tmdb_id=878, defaults={"name": "Science Fiction"})[0]
+        movie0.genres.add(scifi)
+
+        res = DeckAdvancementService.record_swipe_response(
+            session_id=self.session.id,
+            user=self.host,
+            card_index=0,
+            movie_id=m0_id,
+            reaction="superlike",
+            idempotency_key="room-sync-1",
+        )
+        self.assertTrue(res["success"])
+
+        profile = UserTasteProfile.objects.get(user=self.host)
+        self.assertAlmostEqual(profile.learned_weights["genres"]["Science Fiction"], 3.0, places=3)
+
+        # Duplicate retry must not double-count
+        retry = DeckAdvancementService.record_swipe_response(
+            session_id=self.session.id,
+            user=self.host,
+            card_index=0,
+            movie_id=m0_id,
+            reaction="superlike",
+            idempotency_key="room-sync-1",
+        )
+        self.assertTrue(retry["idempotent"])
+        profile.refresh_from_db()
+        self.assertAlmostEqual(profile.learned_weights["genres"]["Science Fiction"], 3.0, places=3)
+
+        # Undo cancels superlike (+3.0 -> 0.0) in UserTasteProfile
+        undo_res = DeckAdvancementService.undo_card_response(
+            session_id=self.session.id,
+            user=self.host,
+            card_index=0,
+            movie_id=m0_id,
+        )
+        self.assertTrue(undo_res["success"])
+        profile.refresh_from_db()
+        self.assertAlmostEqual(profile.learned_weights["genres"]["Science Fiction"], 0.0, places=3)
+
+    def test_get_current_delivery_card_records_active_card_exposure_with_cooldown(self):
+        from core.models import UserMovieExposure
+
+        agreement = DeckAdvancementService.get_or_initialize_agreement(self.session)
+        manifest = agreement.deck_manifest
+        m0_id = manifest[0]["movie_id"]
+        m1_id = manifest[1]["movie_id"]
+
+        DeckAdvancementService.get_current_delivery_card(self.session, self.host)
+        exp0 = UserMovieExposure.objects.get(user=self.host, movie_id=m0_id)
+        self.assertEqual(exp0.exposed_count, 1)
+        # Prefetched next_card must not count as exposed yet
+        self.assertFalse(UserMovieExposure.objects.filter(user=self.host, movie_id=m1_id).exists())
+
+        # Immediate repeat delivery within cooldown window must not inflate count
+        DeckAdvancementService.get_current_delivery_card(self.session, self.host)
+        exp0.refresh_from_db()
+        self.assertEqual(exp0.exposed_count, 1)

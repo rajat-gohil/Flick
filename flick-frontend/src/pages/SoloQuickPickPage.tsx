@@ -20,27 +20,27 @@ const MOOD_OPTIONS: Array<{
 }> = [
   {
     value: "laughing_light",
-    label: "Laughing & Light",
-    hint: "Comedy, warmth, feel-good",
+    label: "Something funny",
+    hint: "Light, fun, entertaining",
     icon: "theater_comedy",
   },
   {
     value: "thrilled_pumped",
-    label: "Thrilled & Pumped",
-    hint: "Action, pace, high stakes",
+    label: "Something exciting",
+    hint: "Action, suspense, thrills",
     icon: "bolt",
   },
   {
-    value: "unsettled_haunted",
-    label: "Unsettled & Haunted",
-    hint: "Horror, suspense, eerie",
-    icon: "dark_mode",
+    value: "mind_blown",
+    label: "Something mind-bending",
+    hint: "Twists, mysteries, surprises",
+    icon: "psychology",
   },
   {
-    value: "mind_blown",
-    label: "Mind-Blown",
-    hint: "Sci-fi, twists, mystery",
-    icon: "psychology",
+    value: "unsettled_haunted",
+    label: "Something dark",
+    hint: "Horror, eerie, unsettling",
+    icon: "dark_mode",
   },
 ];
 
@@ -308,9 +308,7 @@ export default function SoloQuickPickPage() {
   const [maxRuntime, setMaxRuntime] = useState<number | null>(initial?.maxRuntime ?? null);
   const [poolInfo, setPoolInfo] = useState<PoolInfo | null>(initial?.poolInfo ?? null);
   const [setupMeta, setSetupMeta] = useState<SetupMetadata | null>(null);
-  const [showMoreFilters, setShowMoreFilters] = useState<boolean>(
-    Boolean((initial?.selectedFormat && initial.selectedFormat !== "any") || (initial?.selectedGenres?.length ?? 0) > 0)
-  );
+  const [showPreferences, setShowPreferences] = useState<boolean>(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [posterLoaded, setPosterLoaded] = useState(false);
@@ -321,7 +319,39 @@ export default function SoloQuickPickPage() {
   const [swipeNotice, setSwipeNotice] = useState<{ text: string; tone: "shortlist" | "pass" | "undo" } | null>(null);
   const swipeNoticeTimerRef = useRef<number | null>(null);
   const requestSeqRef = useRef(0);
+  const feedbackSeqRef = useRef(0);
   const activeCardDragX = useMotionValue(0);
+
+  const sendSoloFeedback = useCallback(
+    (
+      movie: Movie,
+      action: "shortlist" | "pass" | "watch_tonight" | "undo",
+      undoneAction?: "shortlist" | "pass" | "watch_tonight"
+    ) => {
+      if (typeof movie.id !== "number") return;
+      if (typeof window === "undefined" || !window.localStorage.getItem("auth_token")) return;
+      feedbackSeqRef.current += 1;
+      const clientEventId = `sqp_${action}_${movie.id}_${Date.now()}_${feedbackSeqRef.current}`;
+      const bodyPayload: Record<string, unknown> = {
+        movie_id: movie.id,
+        action,
+        client_event_id: clientEventId,
+      };
+      if (undoneAction) bodyPayload.undone_action = undoneAction;
+      if (selectedMood) bodyPayload.mood = selectedMood;
+      if (selectedIntensity) bodyPayload.intensity = selectedIntensity;
+
+      void Promise.resolve(
+        apiRequest("/api/solo-quick-pick/feedback/", {
+          method: "POST",
+          body: JSON.stringify(bodyPayload),
+        })
+      ).catch(() => {
+        // Solo Quick-Pick remains fluid even if background telemetry/feedback fails
+      });
+    },
+    [selectedMood, selectedIntensity]
+  );
 
   const showSwipeNotice = useCallback((text: string, tone: "shortlist" | "pass" | "undo") => {
     setSwipeNotice({ text, tone });
@@ -528,6 +558,7 @@ export default function SoloQuickPickPage() {
 
       const nextIndex = currentIndex + 1;
       setPosterLoaded(false);
+      sendSoloFeedback(currentMovie, action);
       showSwipeNotice(
         action === "shortlist" ? `Shortlisted ${currentMovie.title}` : `Passed ${currentMovie.title}`,
         action === "shortlist" ? "shortlist" : "pass"
@@ -539,7 +570,7 @@ export default function SoloQuickPickPage() {
         setCurrentIndex(nextIndex);
       }
     },
-    [actionsDisabled, activeCardDragX, currentMovie, currentIndex, deck.length, showSwipeNotice]
+    [actionsDisabled, activeCardDragX, currentMovie, currentIndex, deck.length, sendSoloFeedback, showSwipeNotice]
   );
 
   const handleUndo = useCallback(() => {
@@ -556,13 +587,18 @@ export default function SoloQuickPickPage() {
     setCurrentIndex(last.index);
     setPosterLoaded(false);
     setPhase("deck");
+    sendSoloFeedback(last.movie, "undo", last.action);
     showSwipeNotice(`Undid ${last.movie.title}`, "undo");
-  }, [actionsDisabled, activeCardDragX, undoHistory, showSwipeNotice]);
+  }, [actionsDisabled, activeCardDragX, undoHistory, sendSoloFeedback, showSwipeNotice]);
 
-  const handleCommitWatchTonight = useCallback((movie: Movie) => {
-    setCommittedMovie(movie);
-    setPhase("decision");
-  }, []);
+  const handleCommitWatchTonight = useCallback(
+    (movie: Movie) => {
+      sendSoloFeedback(movie, "watch_tonight");
+      setCommittedMovie(movie);
+      setPhase("decision");
+    },
+    [sendSoloFeedback]
+  );
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -634,7 +670,7 @@ export default function SoloQuickPickPage() {
     fetchDeck({ excludeIds: seenIds });
   };
 
-  const handleRelaxFilters = () => {
+  const handleClearPreferences = () => {
     if (loading) return;
     setSelectedMood(null);
     setSelectedIntensity(null);
@@ -643,6 +679,11 @@ export default function SoloQuickPickPage() {
     setSelectedFormat("any");
     setSelectedGenres([]);
     setMaxRuntime(null);
+  };
+
+  const handleRelaxFilters = () => {
+    if (loading) return;
+    handleClearPreferences();
     fetchDeck({
       mood: null,
       intensity: null,
@@ -761,14 +802,15 @@ export default function SoloQuickPickPage() {
     );
   };
 
-  const activeFilterCount =
-    (selectedMood ? 1 : 0) +
+  const optionalPreferenceCount =
     (selectedIntensity ? 1 : 0) +
     (selectedLanguage ? 1 : 0) +
     (selectedEra ? 1 : 0) +
     (selectedFormat !== "any" ? 1 : 0) +
     selectedGenres.length +
     (maxRuntime !== null ? 1 : 0);
+
+  const activeFilterCount = (selectedMood ? 1 : 0) + optionalPreferenceCount;
 
   const languageOptions: Array<{ code: string; label: string }> =
     setupMeta?.available_languages && setupMeta.available_languages.length > 0
@@ -803,64 +845,146 @@ export default function SoloQuickPickPage() {
     );
   };
 
-  const renderFilterControls = () => (
-    <div className="space-y-6">
-      {/* 1. Mood + Optional Intensity */}
-      <div className="space-y-3">
-        <div>
-          <h3 className="text-sm font-semibold text-foreground">
-            1. What are you in the mood for?
-          </h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Optional — shapes genres, themes, and pacing.
-          </p>
-        </div>
+  const renderMoodChoices = () => (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      {MOOD_OPTIONS.map((opt) => {
+        const active = selectedMood === opt.value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            aria-pressed={active}
+            onClick={() => setSelectedMood(active ? null : opt.value)}
+            className={`min-h-12 px-3.5 py-2.5 rounded-xl border text-left flex items-start gap-3 transition cursor-pointer ${
+              active
+                ? "border-primary bg-primary/10 text-foreground ring-1 ring-primary/30"
+                : "border-border/80 bg-card/60 text-foreground hover:bg-muted/70"
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`material-symbols-outlined text-[20px] mt-0.5 shrink-0 ${
+                active ? "text-primary" : "text-muted-foreground"
+              }`}
+            >
+              {opt.icon}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold leading-tight">{opt.label}</span>
+              <span className="block text-xs text-muted-foreground mt-0.5">{opt.hint}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {MOOD_OPTIONS.map((opt) => {
-            const active = selectedMood === opt.value;
+  const renderOptionalPreferencesFields = () => (
+    <div className="space-y-4 pt-3">
+      <p className="text-xs text-muted-foreground">
+        No preferences are applied unless you choose them.
+      </p>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-muted-foreground mr-1">Intensity</span>
+        {INTENSITY_OPTIONS.map((opt) => {
+          const active = selectedIntensity === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setSelectedIntensity(active ? null : opt.value)}
+              className={`min-h-9 px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
+                active
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-background text-foreground border-border hover:bg-muted"
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label className="space-y-1.5 block">
+          <span className="text-xs font-medium text-muted-foreground block">Language</span>
+          <select
+            aria-label="Language"
+            value={selectedLanguage ?? ""}
+            onChange={(e) => setSelectedLanguage(e.target.value || null)}
+            className="w-full min-h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <option value="">Any language</option>
+            {languageOptions.map((lang) => (
+              <option key={lang.code} value={lang.code}>
+                {lang.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="space-y-1.5 block">
+          <span className="text-xs font-medium text-muted-foreground block">Release era</span>
+          <select
+            aria-label="Release era"
+            value={selectedEra ?? ""}
+            onChange={(e) => setSelectedEra(e.target.value || null)}
+            className="w-full min-h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            {ERA_OPTIONS.map((era) => (
+              <option key={era.label} value={era.value ?? ""}>
+                {era.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="space-y-1.5">
+        <span className="text-xs font-medium text-muted-foreground block">
+          Maximum runtime
+        </span>
+        <div className="flex flex-wrap gap-2">
+          {RUNTIME_OPTIONS.map((opt) => {
+            const active = maxRuntime === opt.value;
             return (
               <button
-                key={opt.value}
+                key={opt.label}
                 type="button"
+                onClick={() => setMaxRuntime(opt.value)}
                 aria-pressed={active}
-                onClick={() => setSelectedMood(active ? null : opt.value)}
-                className={`min-h-12 px-3.5 py-2.5 rounded-xl border text-left flex items-start gap-3 transition cursor-pointer ${
+                className={`min-h-9 px-3.5 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
                   active
-                    ? "border-primary bg-primary/10 text-foreground ring-1 ring-primary/30"
-                    : "border-border bg-background text-foreground hover:bg-muted/70"
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-background text-foreground border-border hover:bg-muted"
                 }`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`material-symbols-outlined text-[20px] mt-0.5 shrink-0 ${
-                    active ? "text-primary" : "text-muted-foreground"
-                  }`}
-                >
-                  {opt.icon}
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold leading-tight">{opt.label}</span>
-                  <span className="block text-xs text-muted-foreground mt-0.5">{opt.hint}</span>
-                </span>
+                {opt.label}
               </button>
             );
           })}
         </div>
+        {setupMeta && setupMeta.runtime_available_count === 0 && (
+          <p className="text-[11px] text-muted-foreground">
+            Runtime metadata isn&apos;t populated yet for the local catalogue — applying a strict runtime limit may return 0 matches.
+          </p>
+        )}
+      </div>
 
-        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-          <span className="text-xs font-medium text-muted-foreground mr-1">
-            Intensity (optional):
-          </span>
-          {INTENSITY_OPTIONS.map((opt) => {
-            const active = selectedIntensity === opt.value;
+      <div className="space-y-1.5">
+        <span className="text-xs font-medium text-muted-foreground block">Format</span>
+        <div className="flex flex-wrap gap-2">
+          {FORMAT_OPTIONS.map((opt) => {
+            const active = selectedFormat === opt.value;
             return (
               <button
                 key={opt.value}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setSelectedIntensity(active ? null : opt.value)}
-                className={`min-h-10 sm:min-h-8 px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
+                onClick={() => setSelectedFormat(opt.value)}
+                className={`min-h-9 px-3.5 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
                   active
                     ? "bg-primary text-primary-foreground border-primary"
                     : "bg-background text-foreground border-border hover:bg-muted"
@@ -873,221 +997,146 @@ export default function SoloQuickPickPage() {
         </div>
       </div>
 
-      {/* 2. Narrow it down: Language, Era, Max Runtime */}
-      <div className="space-y-3 border-t border-border/70 pt-5">
-        <div>
-          <h3 className="text-sm font-semibold text-foreground">2. Narrow it down</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Optional preferences with sensible defaults.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <label className="space-y-1.5 block">
-            <span className="text-xs font-medium text-muted-foreground block">Language</span>
-            <select
-              aria-label="Language"
-              value={selectedLanguage ?? ""}
-              onChange={(e) => setSelectedLanguage(e.target.value || null)}
-              className="w-full min-h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <option value="">Any language</option>
-              {languageOptions.map((lang) => (
-                <option key={lang.code} value={lang.code}>
-                  {lang.label}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="space-y-1.5 block">
-            <span className="text-xs font-medium text-muted-foreground block">Release era</span>
-            <select
-              aria-label="Release era"
-              value={selectedEra ?? ""}
-              onChange={(e) => setSelectedEra(e.target.value || null)}
-              className="w-full min-h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              {ERA_OPTIONS.map((era) => (
-                <option key={era.label} value={era.value ?? ""}>
-                  {era.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <div className="space-y-1.5">
-          <span className="text-xs font-medium text-muted-foreground block">
-            Maximum runtime (optional)
+      <div className="space-y-2">
+        <div className="flex items-baseline justify-between gap-2 flex-wrap">
+          <span className="text-xs font-medium text-muted-foreground">Genres</span>
+          <span className="text-[11px] text-muted-foreground">
+            Movies must match all selected genres
           </span>
-          <div className="flex flex-wrap gap-2">
-            {RUNTIME_OPTIONS.map((opt) => {
-              const active = maxRuntime === opt.value;
-              return (
-                <button
-                  key={opt.label}
-                  type="button"
-                  onClick={() => setMaxRuntime(opt.value)}
-                  aria-pressed={active}
-                  className={`min-h-10 sm:min-h-9 px-3.5 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
-                    active
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "bg-background text-foreground border-border hover:bg-muted"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-          {setupMeta && setupMeta.runtime_available_count === 0 && (
-            <p className="text-[11px] text-amber-600 dark:text-amber-400">
-              Runtime metadata isn&apos;t populated yet for the local catalogue — applying a strict runtime limit may return 0 matches.
-            </p>
-          )}
         </div>
-      </div>
-
-      {/* 3. Progressive Disclosure: Format & Multi-Genre (AND) */}
-      <div className="border-t border-border/70 pt-4 space-y-3">
-        <button
-          type="button"
-          aria-expanded={showMoreFilters}
-          onClick={() => setShowMoreFilters((prev) => !prev)}
-          className="min-h-10 inline-flex items-center gap-2 text-xs font-semibold text-foreground hover:text-primary transition cursor-pointer"
-        >
-          <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
-            {showMoreFilters ? "expand_less" : "expand_more"}
-          </span>
-          <span>3. More filters (optional)</span>
-          {(selectedFormat !== "any" || selectedGenres.length > 0) && (
-            <span className="px-2 py-0.5 rounded-full bg-primary/12 text-primary text-[11px]">
-              {(selectedFormat !== "any" ? 1 : 0) + selectedGenres.length} active
-            </span>
-          )}
-        </button>
-
-        {showMoreFilters && (
-          <div className="space-y-4 pt-1">
-            <div className="space-y-2">
-              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                Format
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {FORMAT_OPTIONS.map((opt) => {
-                  const active = selectedFormat === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setSelectedFormat(opt.value)}
-                      className={`min-h-10 sm:min-h-9 px-3.5 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
-                        active
-                          ? "bg-primary text-primary-foreground border-primary"
-                          : "bg-background text-foreground border-border hover:bg-muted"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  Genres
-                </p>
-                <span className="text-[11px] text-muted-foreground">
-                  Movies must match all selected genres
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {QUICK_GENRES.map((genre) => {
-                  const active = selectedGenres.includes(genre);
-                  return (
-                    <button
-                      key={genre}
-                      type="button"
-                      onClick={() => toggleGenre(genre)}
-                      aria-pressed={active}
-                      className={`min-h-9 px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
-                        active
-                          ? "bg-primary text-primary-foreground border-primary"
-                          : "bg-background text-foreground border-border hover:bg-muted"
-                      }`}
-                    >
-                      {genre}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Primary Action */}
-      <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-border/70">
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => {
-            setShowFilters(false);
-            fetchDeck();
-          }}
-          className="min-h-11 px-6 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
-        >
-          {loading
-            ? "Finding movies…"
-            : phase === "setup"
-            ? "Find my movies"
-            : "Apply Filters"}
-        </button>
-        {phase === "setup" && (
-          <span className="text-xs text-muted-foreground">Get 10 recommendations</span>
-        )}
-        {activeFilterCount > 0 && (
-          <button
-            type="button"
-            disabled={loading}
-            onClick={handleRelaxFilters}
-            className="min-h-11 px-4 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-muted disabled:opacity-50 transition cursor-pointer ml-auto"
-          >
-            Reset all
-          </button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {QUICK_GENRES.map((genre) => {
+            const active = selectedGenres.includes(genre);
+            return (
+              <button
+                key={genre}
+                type="button"
+                onClick={() => toggleGenre(genre)}
+                aria-pressed={active}
+                className={`min-h-9 px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
+                  active
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-background text-foreground border-border hover:bg-muted"
+                }`}
+              >
+                {genre}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
 
+  const renderPreferencesDrawer = (mode: "setup" | "deck") => (
+    <div className="space-y-4">
+      {mode === "deck" && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-foreground">Mood</h3>
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handleClearPreferences}
+                className="text-xs font-medium text-muted-foreground hover:text-foreground underline underline-offset-4 disabled:opacity-50 cursor-pointer"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          {renderMoodChoices()}
+        </div>
+      )}
+
+      <div>
+        <button
+          type="button"
+          aria-expanded={showPreferences}
+          onClick={() => setShowPreferences((prev) => !prev)}
+          className="min-h-10 inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground transition cursor-pointer"
+        >
+          <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+            {showPreferences ? "expand_less" : "expand_more"}
+          </span>
+          <span>Adjust preferences (optional)</span>
+          {optionalPreferenceCount > 0 && (
+            <span className="px-2 py-0.5 rounded-full bg-primary/12 text-primary text-[11px] font-semibold">
+              {optionalPreferenceCount} active
+            </span>
+          )}
+        </button>
+
+        {showPreferences && (
+          <div className="mt-1 border-t border-border/60">
+            {renderOptionalPreferencesFields()}
+          </div>
+        )}
+      </div>
+
+      {mode === "deck" && (
+        <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-border/60">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => {
+              const swipedIds = [...passed, ...shortlisted]
+                .map((m) => m.id)
+                .filter((id): id is number => typeof id === "number");
+              setShowFilters(false);
+              fetchDeck(swipedIds.length > 0 ? { excludeIds: swipedIds } : undefined);
+            }}
+            className="min-h-10 px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
+          >
+            {loading ? "Finding movies…" : "Apply Filters"}
+          </button>
+          {activeFilterCount > 0 && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => {
+                setShowFilters(false);
+                handleRelaxFilters();
+              }}
+              className="min-h-10 px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-muted disabled:opacity-50 transition cursor-pointer ml-auto"
+            >
+              Reset all
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col pb-24 sm:pb-10">
+    <div className="min-h-screen bg-background text-foreground flex flex-col pb-24 md:pb-10">
       <CinemaHeader />
 
       <main
-        className={`flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 ${
-          phase === "deck" ? "py-3 sm:py-5" : "py-6 sm:py-8"
+        className={`flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 ${
+          phase === "deck" ? "py-3 sm:py-5" : "py-5 sm:py-7"
         }`}
       >
         <div
           className={`flex items-center justify-between gap-3 ${
-            phase === "deck" ? "mb-3 sm:mb-4" : "mb-6"
+            phase === "setup" ? "mb-5" : phase === "deck" ? "mb-3 sm:mb-4" : "mb-5"
           }`}
         >
           <div>
             <p className="text-xs uppercase tracking-widest text-muted-foreground">
-              Just for you
+              Solo Quick-Pick
             </p>
-            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
-              Pick a movie for tonight
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight mt-0.5">
+              What are we watching tonight?
             </h1>
+            {phase === "setup" && (
+              <p className="text-sm text-muted-foreground mt-1">
+                Pick a mood or skip straight to recommendations — no need to overthink it.
+              </p>
+            )}
           </div>
           {phase !== "setup" && (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -1101,7 +1150,13 @@ export default function SoloQuickPickPage() {
               <button
                 type="button"
                 aria-expanded={showFilters}
-                onClick={() => setShowFilters((prev) => !prev)}
+                onClick={() => {
+                  setShowFilters((prev) => {
+                    const next = !prev;
+                    if (next) setShowPreferences(true);
+                    return next;
+                  });
+                }}
                 className={`min-h-10 sm:min-h-9 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition cursor-pointer ${
                   showFilters || activeFilterCount > 0
                     ? "border-primary/40 bg-primary/10 text-primary"
@@ -1141,7 +1196,7 @@ export default function SoloQuickPickPage() {
             aria-label="Movie filters"
             className="mb-4 rounded-2xl border border-border bg-card p-4 sm:p-5"
           >
-            {renderFilterControls()}
+            {renderPreferencesDrawer("deck")}
           </section>
         )}
 
@@ -1161,48 +1216,59 @@ export default function SoloQuickPickPage() {
         )}
 
         {phase === "setup" && !loading && (
-          <section
-            aria-label="Solo Quick-Pick setup"
-            className="rounded-2xl border border-border bg-card p-5 sm:p-7 space-y-6"
-          >
-            {setupMeta?.has_taste_history && (
-              <div className="rounded-xl border border-primary/25 bg-primary/8 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-                    Quick Start
-                  </p>
-                  <p className="text-sm font-medium text-foreground mt-0.5">
-                    Jump straight in using your taste profile, or dial in tonight&apos;s mood below.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <section aria-label="Solo Quick-Pick setup" className="space-y-5">
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-medium text-foreground">
+                  What are you in the mood for?
+                </h2>
+                {activeFilterCount > 0 && (
                   <button
                     type="button"
                     disabled={loading}
-                    onClick={() => fetchDeck({ mode: "taste" })}
-                    className="min-h-11 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
+                    onClick={handleClearPreferences}
+                    className="text-xs font-medium text-muted-foreground hover:text-foreground underline underline-offset-4 disabled:opacity-50 cursor-pointer"
                   >
-                    Use My Taste
+                    Clear
                   </button>
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => fetchDeck({ mode: "surprise" })}
-                    className="min-h-11 px-4 py-2 rounded-xl border border-border bg-background text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50 transition cursor-pointer"
-                  >
-                    Surprise Me
-                  </button>
-                </div>
+                )}
               </div>
-            )}
-
-            <div>
-              <h2 className="text-lg font-semibold">Dial in tonight&apos;s pick</h2>
-              <p className="text-sm text-muted-foreground mt-1">
-                Set your mood or leave everything open, then tap <strong>Find my movies</strong>.
-              </p>
+              {renderMoodChoices()}
             </div>
-            {renderFilterControls()}
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => {
+                  setShowFilters(false);
+                  fetchDeck();
+                }}
+                className="min-h-11 px-6 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
+              >
+                {loading ? "Finding movies…" : "Find me a movie"}
+              </button>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => fetchDeck({ mode: "surprise" })}
+                className="min-h-11 px-4 py-2.5 rounded-xl border border-border bg-background text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50 transition cursor-pointer"
+              >
+                Surprise me
+              </button>
+              {setupMeta?.has_taste_history && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => fetchDeck({ mode: "taste" })}
+                  className="min-h-11 px-4 py-2.5 rounded-xl border border-border bg-background text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50 transition cursor-pointer"
+                >
+                  Use My Taste
+                </button>
+              )}
+            </div>
+
+            {renderPreferencesDrawer("setup")}
           </section>
         )}
 

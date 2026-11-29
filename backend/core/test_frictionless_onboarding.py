@@ -1200,3 +1200,84 @@ class FrictionlessOnboardingConcurrencyTests(TransactionTestCase):
 
         self.assertEqual(reaper_count, [0])
         self.assertTrue(User.objects.filter(id=guest_user.id).exists())
+
+
+class GuestProcessedTasteMergeTests(TransactionTestCase):
+    """Verify guest-to-account merge transfers already-synced guest learning without double-counting."""
+
+    def test_guest_processed_solo_and_room_history_preserves_after_merge(self):
+        from datetime import date, timedelta
+        from core.models import Genre, Movie, UserMovieExposure
+        from core.services.taste_engine import TasteEngineService
+
+        perm = User.objects.create_user(username="perm_merge_target", password="pw")
+        guest = User.objects.create_user(username="guest_live_taste", password="pw")
+        GuestProfile.objects.create(
+            user=guest,
+            is_claimed=False,
+        )
+        scifi = Genre.objects.get_or_create(tmdb_id=878, defaults={"name": "Science Fiction"})[0]
+        movie = Movie.objects.create(
+            tmdb_id=88123,
+            title="Merged SciFi",
+            rating=8.0,
+            vote_count=1000,
+            release_date=date(2021, 1, 1),
+            display_ready=True,
+            recommendable=True,
+            provenance="tmdb_catalogue",
+            tmdb_genre_ids=[878],
+        )
+        movie.genres.add(scifi)
+        movie_guest_only = Movie.objects.create(
+            tmdb_id=88124,
+            title="Guest Only Exposure",
+            rating=7.5,
+            vote_count=900,
+            release_date=date(2020, 1, 1),
+            display_ready=True,
+            recommendable=True,
+            provenance="tmdb_catalogue",
+        )
+        t_earlier = timezone.now() - timedelta(hours=2)
+        t_later = timezone.now() - timedelta(minutes=10)
+        UserMovieExposure.objects.create(user=perm, movie=movie, exposed_count=2, last_exposed_at=t_earlier)
+        UserMovieExposure.objects.create(user=guest, movie=movie, exposed_count=3, last_exposed_at=t_later)
+        UserMovieExposure.objects.create(user=guest, movie=movie_guest_only, exposed_count=1, last_exposed_at=t_later)
+
+        InteractionLog.objects.create(
+            user=guest,
+            movie=movie,
+            event_type="solo_shortlist",
+            weight=1.0,
+            processing_status="pending",
+        )
+        InteractionLog.objects.create(
+            user=guest,
+            movie=movie,
+            event_type="solo_watch_tonight",
+            weight=2.5,
+            processing_status="pending",
+        )
+        # Sync guest taste BEFORE merging (simulates live Phase 1.5 runtime)
+        TasteEngineService.sync_pending_taste_profile(guest)
+        guest_tp = UserTasteProfile.objects.get(user=guest)
+        self.assertAlmostEqual(guest_tp.learned_weights["genres"]["Science Fiction"], 3.5, places=3)
+
+        merge_res = merge_guest_activity(guest, perm)
+        self.assertEqual(merge_res["status"], "merged")
+
+        perm_tp = UserTasteProfile.objects.get(user=perm)
+        self.assertAlmostEqual(perm_tp.learned_weights["genres"]["Science Fiction"], 3.5, places=3)
+        # Re-running recompute stays idempotent (zero double-counting)
+        recompute_res = TasteEngineService.recompute_user_taste_profile(perm, force=True)
+        self.assertAlmostEqual(
+            recompute_res["learned_weights"]["genres"]["Science Fiction"], 3.5, places=3
+        )
+        # UserMovieExposure records reconciled cleanly onto perm with zero guest orphans
+        self.assertEqual(UserMovieExposure.objects.filter(user=guest).count(), 0)
+        merged_exp = UserMovieExposure.objects.get(user=perm, movie=movie)
+        self.assertEqual(merged_exp.exposed_count, 5)
+        self.assertEqual(merged_exp.last_exposed_at, t_later)
+        moved_exp = UserMovieExposure.objects.get(user=perm, movie=movie_guest_only)
+        self.assertEqual(moved_exp.exposed_count, 1)

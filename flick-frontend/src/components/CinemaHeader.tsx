@@ -1,10 +1,34 @@
 import React from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useTheme } from "../context/ThemeContext";
 import { usePrefersReducedMotion } from "../lib/motion";
 import { IconTransition } from "./motion/IconTransition";
 import type { NavTab } from "./BottomNav";
+
+function inferNavTab(pathname: string): NavTab | undefined {
+  if (pathname === "/home" || pathname.startsWith("/solo-quick-pick")) return "home";
+  if (
+    pathname === "/sessions" ||
+    pathname.startsWith("/session") ||
+    pathname.startsWith("/history")
+  ) {
+    return "sessions";
+  }
+  if (pathname.startsWith("/discover")) return "discover";
+  if (pathname.startsWith("/watchlist")) return "watchlist";
+  if (
+    pathname.startsWith("/profile") ||
+    pathname.startsWith("/account-settings") ||
+    pathname.startsWith("/notifications-settings") ||
+    pathname.startsWith("/convert") ||
+    pathname.startsWith("/terms") ||
+    pathname.startsWith("/privacy")
+  ) {
+    return "profile";
+  }
+  return undefined;
+}
 
 interface CinemaHeaderProps {
   current?: NavTab;
@@ -22,8 +46,10 @@ export default function CinemaHeader({
   rightAction,
 }: CinemaHeaderProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { theme, toggleTheme, logoIcon } = useTheme();
   const shouldReduceMotion = usePrefersReducedMotion();
+  const activeTab = current ?? inferNavTab(location.pathname);
 
   const navLinks: { id: NavTab; label: string; path: string }[] = [
     { id: "home",      label: "Home",      path: "/home"      },
@@ -80,16 +106,17 @@ export default function CinemaHeader({
         <nav
           aria-label="Desktop Navigation"
           data-tour="nav-desktop"
-          className="hidden md:flex items-center justify-center gap-0.5 rounded-full bg-surface-secondary/75 border border-border/60 p-1 shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)] shrink-0"
+          className="hidden md:flex isolate items-center justify-center gap-0.5 rounded-full bg-surface-secondary/75 backdrop-blur-md border border-border/60 p-1 shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)] shrink-0"
         >
           {navLinks.map((link) => {
-            const isActive = current === link.id;
+            const isActive = activeTab === link.id;
             return (
-              <button
+              <motion.button
                 key={link.id}
                 type="button"
                 aria-current={isActive ? "page" : undefined}
                 onClick={() => !isActive && navigate(link.path)}
+                whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
                 className={`relative px-4 py-1.5 rounded-full text-sm font-medium transition-colors cursor-pointer select-none ${
                   isActive
                     ? "text-foreground font-semibold"
@@ -99,13 +126,15 @@ export default function CinemaHeader({
                 {isActive && (
                   <motion.span
                     layoutId={shouldReduceMotion ? undefined : "desktopHeaderActivePill"}
+                    initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.92 }}
+                    animate={{ opacity: 1, scale: 1 }}
                     transition={{ type: "spring", stiffness: 460, damping: 34, mass: 0.75 }}
                     aria-hidden="true"
-                    className="absolute inset-0 rounded-full bg-surface border border-border/60 shadow-xs -z-10"
+                    className="absolute inset-0 rounded-full apple-glass-pill pointer-events-none z-0"
                   />
                 )}
                 <span className="relative z-10">{link.label}</span>
-              </button>
+              </motion.button>
             );
           })}
         </nav>
@@ -133,9 +162,10 @@ export default function CinemaHeader({
           <button
             type="button"
             onClick={() => navigate("/profile")}
+            aria-current={activeTab === "profile" ? "page" : undefined}
             className={`flex size-11 sm:size-9 items-center justify-center rounded-full border transition-all active:scale-95 shadow-2xs cursor-pointer ${
-              current === "profile"
-                ? "border-primary/50 text-primary bg-primary/12"
+              activeTab === "profile"
+                ? "apple-glass-pill text-primary border-primary/40"
                 : "border-border/80 bg-surface/90 text-foreground-secondary hover:text-foreground hover:bg-surface-secondary"
             }`}
             aria-label="Profile"

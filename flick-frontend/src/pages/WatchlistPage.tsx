@@ -338,7 +338,12 @@ export default function WatchlistPage() {
           )}
 
           {!loading && filtered.length === 0 && (
-            <div className="flex flex-col items-center gap-3 py-20 text-center">
+            <motion.div
+              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              className="flex flex-col items-center gap-3 py-20 text-center"
+            >
               <span aria-hidden="true" className="material-symbols-outlined text-foreground-secondary text-4xl">bookmark</span>
               <div>
                 <p className="font-editorial text-lg font-bold text-foreground mb-1">
@@ -359,15 +364,16 @@ export default function WatchlistPage() {
                 </p>
               </div>
               {filter === "all" && (
-                <button
+                <motion.button
                   type="button"
+                  whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
                   onClick={() => navigate("/discover")}
                   className="mt-2 h-10 px-5 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-sm transition-colors shadow-xs cursor-pointer"
                 >
                   Browse Movies
-                </button>
+                </motion.button>
               )}
-            </div>
+            </motion.div>
           )}
 
           {!loading && filtered.length > 0 && (
@@ -379,6 +385,7 @@ export default function WatchlistPage() {
                     key={item.id}
                     initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 10 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
+                    whileHover={shouldReduceMotion ? undefined : { y: -2 }}
                     exit={
                       shouldReduceMotion
                         ? { opacity: 0 }

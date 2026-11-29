@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Union
 from django.contrib.auth import get_user_model
 from django.db import models
 
-from core.models import InteractionLog, Movie, MovieExposure, Swipe, UserTasteProfile
+from core.models import InteractionLog, Movie, Swipe, UserMovieExposure, UserTasteProfile
 from core.services.identity_linking import IdentityLinkingService
 
 logger = logging.getLogger(__name__)
@@ -390,12 +390,12 @@ def compute_unexposed_discovery_ratio(
         ).values_list("movie_id", flat=True)
         exposed_movie_ids.update(swipe_ids)
 
-        # 3. MovieExposure (if user field exists)
-        if any(f.name == "user" for f in MovieExposure._meta.get_fields()):
-            exp_ids = MovieExposure.objects.filter(
-                models.Q(user_id__in=actor_ids)
-            ).values_list("movie_id", flat=True)
-            exposed_movie_ids.update(exp_ids)
+        # 3. UserMovieExposure
+        exp_ids = UserMovieExposure.objects.filter(
+            user_id__in=actor_ids,
+            exposed_count__gt=0,
+        ).values_list("movie_id", flat=True)
+        exposed_movie_ids.update(exp_ids)
 
     unexposed_count = 0
     total = len(recommended_movies)

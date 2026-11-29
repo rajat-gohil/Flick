@@ -336,7 +336,7 @@ describe("Curatorial Hooks Whitespace Guard (DiscoverPage)", () => {
       </MemoryRouter>
     );
 
-    const findBtn = await screen.findByRole("button", { name: /Find my movies/i });
+    const findBtn = await screen.findByRole("button", { name: /Find me a movie/i });
     fireEvent.click(findBtn);
 
     expect(await screen.findByText("Because you liked high-stakes crime thrillers")).toBeInTheDocument();

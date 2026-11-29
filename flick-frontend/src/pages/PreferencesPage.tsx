@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { apiRequest } from "../lib/api";
 import { trackEvent } from "../lib/analytics";
+import { DURATION, EASING, SPRING, usePrefersReducedMotion } from "../lib/motion";
 import AnimatedFlickLogo from "../components/AnimatedFlickLogo";
 
 /* ============================
@@ -203,6 +205,7 @@ function OptionIcon({ icon, selected }: { icon: QuestionOption["icon"]; selected
 export default function PreferencesPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const shouldReduceMotion = usePrefersReducedMotion();
 
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string[]>>({
@@ -449,6 +452,8 @@ export default function PreferencesPage() {
         setting: ["anywhere"],
         setting_keywords: [],
         narrative: [],
+        quick_skip: true,
+        exploration_seed: `${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`,
       };
       const response = await apiRequest("/api/sessions/preferences/", {
         method: "POST",
@@ -523,7 +528,12 @@ export default function PreferencesPage() {
     const isReady = partnerStatus === "ready";
     return (
       <div className="bg-background font-sans text-foreground min-h-screen flex flex-col items-center justify-center px-6">
-        <div className="w-full max-w-md flex flex-col items-center text-center gap-6 p-8 rounded-2xl border border-border bg-surface shadow-sm">
+        <motion.div
+          initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 12 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={shouldReduceMotion ? { duration: 0.12 } : SPRING.gentle}
+          className="w-full max-w-md flex flex-col items-center text-center gap-6 p-8 rounded-2xl border border-border bg-surface shadow-sm"
+        >
           <div className={`size-24 rounded-full flex items-center justify-center border transition-all duration-500 ${
             isReady ? "bg-primary/10 border-primary text-primary" : "bg-surface-secondary border-border text-foreground-secondary"
           }`}>
@@ -577,7 +587,7 @@ export default function PreferencesPage() {
               ))}
             </div>
           )}
-        </div>
+        </motion.div>
       </div>
     );
   }
@@ -626,29 +636,39 @@ export default function PreferencesPage() {
         </div>
       </div>
 
-      {/* ── Question Heading + 1-Tap Skip ── */}
-      <div className="px-6 py-4 text-center space-y-2.5">
-        <h1 className="font-editorial text-2xl md:text-3xl font-semibold tracking-tight text-foreground leading-snug">
-          {question.title}
-        </h1>
-        <p className="text-sm text-foreground-secondary max-w-sm mx-auto">{question.subtitle}</p>
-        {currentQuestion === 0 && (
-          <div className="pt-1">
-            <button
-              type="button"
-              onClick={handleSkipWithDefaults}
-              disabled={isSubmitting || hasSubmitted}
-              className="min-h-11 px-5 rounded-full bg-primary/15 hover:bg-primary/25 border border-primary/35 text-primary text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
-            >
-              <span>Skip &amp; Start Swiping</span>
-              <span aria-hidden="true" className="material-symbols-outlined text-[18px]">bolt</span>
-            </button>
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={question.id}
+          initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+          transition={{ duration: DURATION.micro, ease: EASING.easeOutCubic }}
+          className="flex-1 flex flex-col"
+        >
+          {/* ── Question Heading + 1-Tap Skip ── */}
+          <div className="px-6 py-4 text-center space-y-2.5">
+            <h1 className="font-editorial text-2xl md:text-3xl font-semibold tracking-tight text-foreground leading-snug">
+              {question.title}
+            </h1>
+            <p className="text-sm text-foreground-secondary max-w-sm mx-auto">{question.subtitle}</p>
+            {currentQuestion === 0 && (
+              <div className="pt-1">
+                <motion.button
+                  type="button"
+                  whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
+                  onClick={handleSkipWithDefaults}
+                  disabled={isSubmitting || hasSubmitted}
+                  className="min-h-11 px-5 rounded-full bg-primary/15 hover:bg-primary/25 border border-primary/35 text-primary text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+                >
+                  <span>Skip &amp; Start Swiping</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-[18px]">bolt</span>
+                </motion.button>
+              </div>
+            )}
           </div>
-        )}
-      </div>
 
-      {/* ── Options ── */}
-      <div className="flex-1 overflow-y-auto px-6 pb-6">
+          {/* ── Options ── */}
+          <div className="flex-1 overflow-y-auto px-6 pb-6">
 
         {question.layout === "grid" && (
           <div className="grid grid-cols-2 gap-3">
@@ -733,7 +753,9 @@ export default function PreferencesPage() {
             })}
           </div>
         )}
-      </div>
+          </div>
+        </motion.div>
+      </AnimatePresence>
 
       {/* ── Error ── */}
       {error && (

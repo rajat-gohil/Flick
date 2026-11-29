@@ -17,6 +17,7 @@ from core.models import (
     SessionChemistry,
     Swipe,
     UserIdentityLink,
+    UserMovieExposure,
     UserProfile,
     UserTasteProfile,
     UserTasteSignal,
@@ -71,6 +72,7 @@ def verify_zero_orphans(guest_user: Any, permanent_user: Any) -> None:
         "chemistry_b": SessionChemistry.objects.filter(user_b=guest_user).count(),
         "proposals": ConstraintExpansionProposal.objects.filter(initiated_by_user=guest_user).count(),
         "taste_profile": UserTasteProfile.objects.filter(user=guest_user).count(),
+        "user_movie_exposures": UserMovieExposure.objects.filter(user=guest_user).count(),
         "active_tokens": Token.objects.filter(user=guest_user).count(),
     }
 
@@ -282,6 +284,11 @@ def merge_guest_activity(guest_user: Any, permanent_user: Any) -> Dict[str, Any]
                 session.save(update_fields=["guest"])
 
         # Rule 5: core.InteractionLog.user (append-only ledger)
+        has_weighted_guest_logs = (
+            InteractionLog.objects.filter(user=guest_user)
+            .exclude(event_type="app_opened")
+            .exists()
+        )
         InteractionLog.objects.filter(user=guest_user).update(user=permanent_user)
 
         # Rule 6: core.UserTasteSignal.user
@@ -389,6 +396,42 @@ def merge_guest_activity(guest_user: Any, permanent_user: Any) -> Dict[str, Any]
         guest_profile.previous_recovery_expires_at = None
         guest_profile.save()
 
+        # Rule 12b: core.UserMovieExposure (merge exposure counts & timestamps safely)
+        guest_exposures = list(
+            UserMovieExposure.objects.select_for_update().filter(user=guest_user)
+        )
+        if guest_exposures:
+            guest_movie_ids = [exp.movie_id for exp in guest_exposures]
+            existing_perm_exposures = {
+                exp.movie_id: exp
+                for exp in UserMovieExposure.objects.select_for_update().filter(
+                    user=permanent_user,
+                    movie_id__in=guest_movie_ids,
+                )
+            }
+            to_reparent_ids = []
+            to_delete_ids = []
+            for g_exp in guest_exposures:
+                p_exp = existing_perm_exposures.get(g_exp.movie_id)
+                if p_exp is None:
+                    to_reparent_ids.append(g_exp.id)
+                    continue
+                p_ts = p_exp.last_exposed_at
+                g_ts = g_exp.last_exposed_at
+                if p_ts is not None and g_ts is not None:
+                    merged_ts = max(p_ts, g_ts)
+                else:
+                    merged_ts = p_ts if p_ts is not None else g_ts
+                p_exp.exposed_count = (p_exp.exposed_count or 0) + (g_exp.exposed_count or 0)
+                p_exp.last_exposed_at = merged_ts
+                p_exp.save(update_fields=["exposed_count", "last_exposed_at"])
+                to_delete_ids.append(g_exp.id)
+
+            if to_reparent_ids:
+                UserMovieExposure.objects.filter(id__in=to_reparent_ids).update(user=permanent_user)
+            if to_delete_ids:
+                UserMovieExposure.objects.filter(id__in=to_delete_ids).delete()
+
         # Rule 13: core.UserIdentityLink
         existing_link = (
             UserIdentityLink.objects.select_for_update()
@@ -430,14 +473,21 @@ def merge_guest_activity(guest_user: Any, permanent_user: Any) -> Dict[str, Any]
         # -------------------------------------------------------------
         # Step 9: Register Post-Commit External Queue Jobs
         # -------------------------------------------------------------
-        transaction.on_commit(
-            lambda: CatalogueQueueService.enqueue(
+        def _post_merge_hooks() -> None:
+            CatalogueQueueService.enqueue(
                 job_type="recompute_taste_profile",
                 entity_type="user",
                 entity_id=str(permanent_user.id),
                 priority=100,
             )
-        )
+            if has_weighted_guest_logs:
+                from core.services.taste_engine import TasteEngineService
+                TasteEngineService.sync_pending_taste_profile(
+                    permanent_user.id,
+                    force=True,
+                )
+
+        transaction.on_commit(_post_merge_hooks)
 
         # -------------------------------------------------------------
         # Step 10: Return summary dictionary (Transaction Commits)

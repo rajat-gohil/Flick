@@ -2078,6 +2078,22 @@ class SwipeCreateView(APIView):
                             status=status.HTTP_409_CONFLICT
                         )
 
+                    # Log durable interaction event tied 1-to-1 to originating swipe
+                    from .models import InteractionLog
+                    w_val = 3.0 if reaction == Swipe.SUPERLIKE else (1.0 if reaction == Swipe.LIKE else -1.2)
+                    ev_type = f"swipe_{reaction}" if reaction in (Swipe.LIKE, Swipe.DISLIKE) else reaction
+                    InteractionLog.objects.get_or_create(
+                        source_swipe_id=swipe.id,
+                        defaults={
+                            "user": request.user,
+                            "session": session,
+                            "movie": movie,
+                            "event_type": ev_type,
+                            "weight": w_val,
+                            "processing_status": "pending",
+                        },
+                    )
+
                     # Update stats safely using atomic F() expressions
                     SessionStats.objects.get_or_create(session=session)
                     SessionStats.objects.filter(session=session).update(
@@ -2122,6 +2138,14 @@ class SwipeCreateView(APIView):
                             if created:
                                 SessionStats.objects.filter(session=session).update(
                                     total_matches=F("total_matches") + 1
+                                )
+                                InteractionLog.objects.create(
+                                    user=request.user,
+                                    session=session,
+                                    movie=movie,
+                                    event_type="match",
+                                    weight=2.5,
+                                    processing_status="pending",
                                 )
                                 should_notify_match = True
 
@@ -2199,6 +2223,9 @@ class SwipeCreateView(APIView):
                         },
                         status=status.HTTP_500_INTERNAL_SERVER_ERROR
                     )
+
+        from core.services.taste_engine import TasteEngineService
+        TasteEngineService.schedule_taste_sync(request.user.id)
 
         # Post-transaction broadcast
         channel_layer = get_channel_layer()
@@ -2412,6 +2439,9 @@ class SwipeUndoView(APIView):
                         },
                         status=status.HTTP_500_INTERNAL_SERVER_ERROR
                     )
+
+        from core.services.taste_engine import TasteEngineService
+        TasteEngineService.schedule_taste_sync(request.user.id, defer_to_commit=True)
 
         return Response(
             {"success": True, "message": "Swipe undone"},
@@ -4056,6 +4086,17 @@ class WatchlistView(APIView):
                             movie=movie,
                             defaults={"session": session},
                         )
+                        if created:
+                            from .models import InteractionLog
+                            InteractionLog.objects.create(
+                                user=request.user,
+                                movie=movie,
+                                session=session,
+                                event_type="watchlist_add",
+                                weight=2.0,
+                                metadata={"source": "watchlist"},
+                                processing_status="pending",
+                            )
                         results.append({
                             "movie_id": movie.id,
                             "tmdb_id": movie.tmdb_id,
@@ -4065,6 +4106,9 @@ class WatchlistView(APIView):
                         })
 
                 any_created = any(r["created"] for r in results)
+                if any_created:
+                    from core.services.taste_engine import TasteEngineService
+                    TasteEngineService.schedule_taste_sync(request.user.id)
                 return Response(
                     {
                         "success": True,
@@ -4133,6 +4177,19 @@ class WatchlistView(APIView):
             movie=movie,
             defaults={"session": session}
         )
+        if created:
+            from .models import InteractionLog
+            from core.services.taste_engine import TasteEngineService
+            InteractionLog.objects.create(
+                user=request.user,
+                movie=movie,
+                session=session,
+                event_type="watchlist_add",
+                weight=2.0,
+                metadata={"source": "watchlist"},
+                processing_status="pending",
+            )
+            TasteEngineService.schedule_taste_sync(request.user.id)
 
         return Response(
             {
@@ -4184,7 +4241,27 @@ class WatchlistDetailView(APIView):
             models.Q(movie_id=movie_id) | models.Q(movie__tmdb_id=movie_id)
         ).first()
         if item:
+            removed_movie = item.movie
             item.delete()
+            from .models import InteractionLog
+            from core.services.taste_engine import TasteEngineService
+            adds = InteractionLog.objects.filter(
+                user=request.user, movie=removed_movie, event_type="watchlist_add"
+            ).count()
+            undos = InteractionLog.objects.filter(
+                user=request.user, movie=removed_movie, event_type="undo",
+                metadata__undone_reaction="watchlist_add",
+            ).count()
+            if adds > undos:
+                InteractionLog.objects.create(
+                    user=request.user,
+                    movie=removed_movie,
+                    event_type="undo",
+                    weight=-2.0,
+                    metadata={"undone_reaction": "watchlist_add"},
+                    processing_status="pending",
+                )
+                TasteEngineService.schedule_taste_sync(request.user.id)
 
         return Response(
             {"success": True, "message": "Removed from watchlist"},
