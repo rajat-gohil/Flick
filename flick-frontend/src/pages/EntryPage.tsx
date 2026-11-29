@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, type PanInfo } from "framer-motion";
+import confetti from "canvas-confetti";
 import { useTheme } from "../context/ThemeContext";
 import { DURATION, EASING, SPRING, usePrefersReducedMotion } from "../lib/motion";
 import AnimatedFlickLogo from "../components/AnimatedFlickLogo";
@@ -9,6 +10,74 @@ import { IconTransition } from "../components/motion/IconTransition";
 import { ApiError } from "../lib/api";
 import { coordinateGuestProvisioning } from "../services/guestProvisionCoordinator";
 import RecoveryCodeModal from "../components/RecoveryCodeModal";
+
+type DemoMovie = {
+  id: number;
+  title: string;
+  year: number;
+  genre: string;
+  rating: string;
+  runtime: string;
+  tagline: string;
+  bgImage: string;
+  accent: string;
+};
+
+const DEMO_MOVIES: DemoMovie[] = [
+  {
+    id: 1,
+    title: "Interstellar",
+    year: 2014,
+    genre: "Sci-Fi · Adventure",
+    rating: "8.7",
+    runtime: "169m",
+    tagline: "Mankind was born on Earth. It was never meant to die here.",
+    bgImage: "/card-bg-solo.jpg",
+    accent: "from-emerald-950/90 via-zinc-950/75 to-black/95",
+  },
+  {
+    id: 2,
+    title: "3 Idiots",
+    year: 2009,
+    genre: "Comedy · Drama",
+    rating: "8.4",
+    runtime: "170m",
+    tagline: "Aal izz well — two friends search for their lost college buddy.",
+    bgImage: "/card-bg-friend.jpg",
+    accent: "from-teal-950/90 via-zinc-950/75 to-black/95",
+  },
+  {
+    id: 3,
+    title: "Spider-Man: Across the Spider-Verse",
+    year: 2023,
+    genre: "Animation · Action",
+    rating: "8.6",
+    runtime: "140m",
+    tagline: "Miles Morales catapults across the Multiverse.",
+    bgImage: "/card-bg-room-code.jpg",
+    accent: "from-emerald-900/90 via-zinc-950/75 to-black/95",
+  },
+];
+
+const ROTATING_WORDS = ["tonight.", "together.", "in 90s."];
+
+const MARQUEE_CHIPS_ROW_1 = [
+  "90s Thrillers",
+  "Bollywood Comfort",
+  "Under 100 min",
+  "Mind-Bending Sci-Fi",
+  "Date Night Picks",
+  "Cult Classics",
+];
+
+const MARQUEE_CHIPS_ROW_2 = [
+  "Feel-Good Comedies",
+  "Late-Night Mystery",
+  "Oscar Winners",
+  "Hidden Indie Gems",
+  "8.0+ IMDb Rated",
+  "Weekend Binge",
+];
 
 type ProductStep = {
   number: string;
@@ -120,46 +189,90 @@ export default function EntryPage() {
   const [showModal, setShowModal] = useState(false);
   const [activeFaq, setActiveFaq] = useState<number | null>(null);
   const [selectedVibe, setSelectedVibe] = useState<string>(VIBE_TEASERS[0].id);
-  const [failedScreenshots, setFailedScreenshots] = useState<Record<string, boolean>>({});
-  const [{ activeStep, direction }, setStepState] = useState<{
-    activeStep: number;
-    direction: 1 | -1;
-  }>({ activeStep: 0, direction: 1 });
+  const [wordIndex, setWordIndex] = useState(0);
+  const [showJoinInput, setShowJoinInput] = useState(false);
+  const [roomCodeInput, setRoomCodeInput] = useState("");
+  const [demoIndex, setDemoIndex] = useState(0);
+  const [demoLikes, setDemoLikes] = useState(0);
+  const [demoSwipeDir, setDemoSwipeDir] = useState<1 | -1>(1);
+  const [demoMatchedMovie, setDemoMatchedMovie] = useState<DemoMovie | null>(null);
+  const [activeStep, setActiveStep] = useState<number>(0);
 
-  const themeSuffix = theme === "dark" ? "dark" : "light";
-  const currentStep = PRODUCT_STEPS[activeStep];
-  const currentVibe = VIBE_TEASERS.find((v) => v.id === selectedVibe) ?? VIBE_TEASERS[0];
-  const screenshotKey = `${currentStep.slug}-${themeSuffix}`;
-  const screenshotUrl = `/landing/${screenshotKey}.webp`;
+  useEffect(() => {
+    if (shouldReduceMotion) return;
+    const timer = window.setInterval(() => {
+      setWordIndex((prev) => (prev + 1) % ROTATING_WORDS.length);
+    }, 2600);
+    return () => window.clearInterval(timer);
+  }, [shouldReduceMotion]);
 
-  const selectStep = (nextIndex: number, explicitDirection?: 1 | -1) => {
-    const normalized =
-      ((nextIndex % PRODUCT_STEPS.length) + PRODUCT_STEPS.length) % PRODUCT_STEPS.length;
-    setStepState((prev) => {
-      if (normalized === prev.activeStep) return prev;
-      const dir: 1 | -1 =
-        explicitDirection ?? (normalized > prev.activeStep ? 1 : -1);
-      return { activeStep: normalized, direction: dir };
-    });
-  };
+  const handleDemoSwipe = (liked: boolean) => {
+    const currentDemo = DEMO_MOVIES[demoIndex];
+    if (!currentDemo || demoMatchedMovie) return;
+    setDemoSwipeDir(liked ? 1 : -1);
 
-  const handlePreviewDragEnd = (
-    _event: MouseEvent | TouchEvent | PointerEvent,
-    info: PanInfo
-  ) => {
-    if (info.offset.x < -45 || info.velocity.x < -300) {
-      selectStep(activeStep + 1, 1);
-    } else if (info.offset.x > 45 || info.velocity.x > 300) {
-      selectStep(activeStep - 1, -1);
+    const nextLikes = liked ? demoLikes + 1 : demoLikes;
+    if (liked) {
+      setDemoLikes(nextLikes);
+    }
+
+    // Trigger celebratory match on 2nd swipe right (or on final card if liked)
+    if (liked && (nextLikes >= 2 || demoIndex === DEMO_MOVIES.length - 1)) {
+      setDemoMatchedMovie(currentDemo);
+      if (!shouldReduceMotion) {
+        try {
+          void confetti({
+            particleCount: 55,
+            spread: 65,
+            origin: { y: 0.6 },
+          });
+        } catch {
+          // Ignore canvas-confetti errors in headless/test environments
+        }
+      }
+      return;
+    }
+
+    if (demoIndex + 1 < DEMO_MOVIES.length) {
+      setDemoIndex((prev) => prev + 1);
+    } else {
+      setDemoIndex(0);
+      setDemoLikes(0);
     }
   };
 
-  const swipeVariants = {
-    enter: (dir: 1 | -1) =>
-      shouldReduceMotion ? { x: 0, opacity: 1 } : { x: dir * 72, opacity: 0 },
-    center: { x: 0, opacity: 1 },
-    exit: (dir: 1 | -1) =>
-      shouldReduceMotion ? { x: 0, opacity: 1 } : { x: dir * -72, opacity: 0 },
+  const resetDemo = () => {
+    setDemoMatchedMovie(null);
+    setDemoIndex(0);
+    setDemoLikes(0);
+  };
+
+  const handleDemoDragEnd = (
+    _event: MouseEvent | TouchEvent | PointerEvent,
+    info: PanInfo
+  ) => {
+    if (info.offset.x > 65 || info.velocity.x > 350) {
+      handleDemoSwipe(true);
+    } else if (info.offset.x < -65 || info.velocity.x < -350) {
+      handleDemoSwipe(false);
+    }
+  };
+
+  const handleJoinWithCode = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = roomCodeInput.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (cleaned.length >= 4) {
+      navigate(`/join/${cleaned}`);
+    }
+  };
+
+  const currentStep = PRODUCT_STEPS[activeStep];
+  const currentVibe = VIBE_TEASERS.find((v) => v.id === selectedVibe) ?? VIBE_TEASERS[0];
+
+  const selectStep = (nextIndex: number) => {
+    const normalized =
+      ((nextIndex % PRODUCT_STEPS.length) + PRODUCT_STEPS.length) % PRODUCT_STEPS.length;
+    setActiveStep(normalized);
   };
 
   useEffect(() => {
@@ -216,17 +329,48 @@ export default function EntryPage() {
     }
   };
 
-  const markScreenshotFailed = (key: string) => {
-    setFailedScreenshots((prev) => ({ ...prev, [key]: true }));
-  };
-
   return (
     <>
       <div
         data-landing="true"
         className="relative bg-background text-foreground font-sans antialiased min-h-screen min-h-[100dvh] flex flex-col justify-between overflow-x-clip transition-colors duration-200"
       >
-        <AmbientPosterBackdrop className="opacity-40" />
+        <AmbientPosterBackdrop className="opacity-45" />
+
+        {/* Subtle Floating Cinema Chip Marquee */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-16 h-64 overflow-hidden opacity-45 dark:opacity-35 select-none z-0 -rotate-2"
+        >
+          <motion.div
+            animate={shouldReduceMotion ? undefined : { x: ["0%", "-50%"] }}
+            transition={{ duration: 36, repeat: Infinity, ease: "linear" }}
+            className="flex gap-3 w-max mb-3"
+          >
+            {[...MARQUEE_CHIPS_ROW_1, ...MARQUEE_CHIPS_ROW_1].map((chip, idx) => (
+              <span
+                key={`r1-${idx}`}
+                className="px-3.5 py-1.5 rounded-full text-xs font-medium bg-surface/55 backdrop-blur-sm border border-border/50 text-foreground-secondary whitespace-nowrap"
+              >
+                {chip}
+              </span>
+            ))}
+          </motion.div>
+          <motion.div
+            animate={shouldReduceMotion ? undefined : { x: ["-50%", "0%"] }}
+            transition={{ duration: 42, repeat: Infinity, ease: "linear" }}
+            className="flex gap-3 w-max"
+          >
+            {[...MARQUEE_CHIPS_ROW_2, ...MARQUEE_CHIPS_ROW_2].map((chip, idx) => (
+              <span
+                key={`r2-${idx}`}
+                className="px-3.5 py-1.5 rounded-full text-xs font-medium bg-surface/45 backdrop-blur-sm border border-border/40 text-foreground-secondary whitespace-nowrap"
+              >
+                {chip}
+              </span>
+            ))}
+          </motion.div>
+        </div>
 
         {/* Mobile-first Liquid Glass Top Bar */}
         <header className="sticky top-0 z-30 w-full border-b border-border/55 apple-glass-chrome shadow-[0_1px_0_0_color-mix(in_srgb,var(--foreground)_4%,transparent)] transition-colors">
@@ -300,11 +444,26 @@ export default function EntryPage() {
             >
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/25 text-xs font-semibold text-primary mb-4">
                 <span aria-hidden="true" className="size-2 rounded-full bg-primary animate-pulse" />
-                <span>Movie night, minus the 45-min scroll</span>
+                <span>No more 45-minute Netflix scrolling</span>
               </div>
 
-              <h1 className="font-editorial text-[2.25rem] sm:text-5xl lg:text-[3.45rem] font-normal leading-[1.06] tracking-[-0.02em] text-foreground max-w-xl">
-                Find the movie you both want to watch.
+              <h1 className="font-editorial text-[2.35rem] sm:text-5xl lg:text-[3.55rem] font-normal leading-[1.06] tracking-[-0.02em] text-foreground max-w-xl">
+                Stop arguing.
+                <span className="block mt-1">
+                  Swipe &amp; watch{" "}
+                  <AnimatePresence mode="wait">
+                    <motion.span
+                      key={ROTATING_WORDS[wordIndex]}
+                      initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -8 }}
+                      transition={{ duration: DURATION.micro, ease: EASING.easeOutCubic }}
+                      className="inline-block text-primary italic"
+                    >
+                      {ROTATING_WORDS[wordIndex]}
+                    </motion.span>
+                  </AnimatePresence>
+                </span>
               </h1>
 
               <p className="mt-4 sm:mt-5 text-foreground-secondary text-[15px] sm:text-lg max-w-lg leading-relaxed">
@@ -323,7 +482,7 @@ export default function EntryPage() {
                         aria-pressed={active}
                         whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
                         onClick={() => setSelectedVibe(vibe.id)}
-                        className={`relative min-h-10 sm:min-h-8 px-3 rounded-full text-xs font-medium border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                        className={`relative min-h-11 sm:min-h-8 px-3 rounded-full text-xs font-medium border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                           active
                             ? "apple-glass-pill text-foreground font-semibold"
                             : "bg-surface/70 border-border/80 text-foreground-secondary hover:text-foreground hover:bg-surface-secondary"
@@ -396,6 +555,44 @@ export default function EntryPage() {
                 >
                   <span>Watch alone</span>
                 </motion.button>
+              </div>
+
+              {/* Inline Room Code Pill */}
+              <div className="mt-3.5 w-full max-w-sm">
+                {!showJoinInput ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowJoinInput(true)}
+                    className="min-h-11 sm:min-h-9 px-3.5 rounded-full border border-border/75 bg-surface/65 backdrop-blur-sm hover:bg-surface-secondary text-xs font-medium text-foreground-secondary hover:text-foreground transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-primary">
+                      confirmation_number
+                    </span>
+                    <span>Have a room code? Join</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-[14px]">
+                      arrow_forward
+                    </span>
+                  </button>
+                ) : (
+                  <form onSubmit={handleJoinWithCode} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      aria-label="Room code"
+                      value={roomCodeInput}
+                      onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase())}
+                      placeholder="Enter 6-char code"
+                      maxLength={8}
+                      className="h-11 flex-1 min-w-0 rounded-full border border-border bg-surface px-4 text-sm font-semibold tracking-wider uppercase text-foreground placeholder:text-foreground-secondary/65 placeholder:normal-case placeholder:tracking-normal focus-visible:outline-2 focus-visible:outline-focus"
+                    />
+                    <button
+                      type="submit"
+                      disabled={roomCodeInput.trim().length < 4}
+                      className="h-11 px-5 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-semibold disabled:opacity-50 cursor-pointer shrink-0"
+                    >
+                      Join
+                    </button>
+                  </form>
+                )}
               </div>
 
               {/* Desktop Kinfolk Ruled Step Switcher */}
@@ -508,119 +705,176 @@ export default function EntryPage() {
               </div>
             </motion.div>
 
-            {/* Single Product Showcase: Apple-style Mobile Phone Screen Frame (zero URLs) */}
+            {/* Interactive 3-Card Mini Swipe-Demo Inside Apple Phone Frame */}
             <motion.div
               initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: DURATION.gentle, delay: 0.08, ease: EASING.editorial }}
               className="lg:col-span-5 flex flex-col items-center lg:sticky lg:top-24"
             >
-              <div className="relative w-full max-w-[276px] sm:max-w-[304px]">
+              <div className="relative w-full max-w-[292px] sm:max-w-[316px]">
                 {/* Ambient emerald aura behind device */}
                 <div
                   aria-hidden="true"
-                  className="absolute -inset-6 rounded-[3rem] bg-primary/12 blur-2xl pointer-events-none -z-10"
+                  className="absolute -inset-6 rounded-[3rem] bg-primary/14 blur-2xl pointer-events-none -z-10"
                 />
 
                 <div className="rounded-[2.4rem] border border-border/90 bg-surface/95 p-2 sm:p-2.5 shadow-xl ring-1 ring-white/10">
-                  <div className="relative aspect-[390/844] w-full rounded-[1.85rem] overflow-hidden border border-border/75 bg-background">
+                  <div className="relative aspect-[390/760] w-full rounded-[1.85rem] overflow-hidden border border-border/75 bg-[#0B0E0C] flex flex-col justify-between p-3.5 pt-8 pb-5 text-white">
                     {/* Subtle Dynamic Island bezel pill */}
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-20 h-4 w-20 rounded-full bg-black/85 border border-white/10 shadow-xs"
+                      className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-30 h-4 w-20 rounded-full bg-black border border-white/10 shadow-xs"
                     />
 
-                    {failedScreenshots[screenshotKey] ? (
-                      <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center">
-                        <p className="font-editorial text-lg text-foreground">{currentStep.screenTitle}</p>
-                        <p className="mt-2 text-xs text-foreground-secondary leading-relaxed">
-                          {currentStep.summary}
-                        </p>
-                      </div>
-                    ) : (
-                      <AnimatePresence initial={false} custom={direction} mode="popLayout">
-                        <motion.div
-                          key={screenshotKey}
-                          custom={direction}
-                          variants={swipeVariants}
-                          initial="enter"
-                          animate="center"
-                          exit="exit"
-                          transition={{
-                            x: { duration: shouldReduceMotion ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] },
-                            opacity: { duration: shouldReduceMotion ? 0 : 0.2 },
-                          }}
-                          drag={shouldReduceMotion ? false : "x"}
-                          dragConstraints={{ left: 0, right: 0 }}
-                          dragElastic={0.22}
-                          onDragEnd={handlePreviewDragEnd}
-                          className="w-full h-full touch-pan-y cursor-grab active:cursor-grabbing select-none"
-                        >
-                          <img
-                            src={screenshotUrl}
-                            alt={currentStep.alt}
-                            width={780}
-                            height={1688}
-                            draggable={false}
-                            className="w-full h-full object-cover object-top pointer-events-none"
-                            onError={() => markScreenshotFailed(screenshotKey)}
-                          />
-                        </motion.div>
+                    {/* Demo Header Bar */}
+                    <div className="relative z-20 flex items-center justify-between px-1">
+                      <span className="text-[11px] font-semibold uppercase tracking-widest text-emerald-300/90">
+                        Try Swiping
+                      </span>
+                      <span className="text-[11px] tabular-nums text-white/70">
+                        {demoMatchedMovie ? "Matched!" : `${demoIndex + 1} / ${DEMO_MOVIES.length}`}
+                      </span>
+                    </div>
+
+                    {/* Card Stack or Match Celebration */}
+                    <div className="relative flex-1 my-3">
+                      <AnimatePresence mode="wait">
+                        {demoMatchedMovie ? (
+                          <motion.div
+                            key="demo-match"
+                            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.9 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={SPRING.celebration}
+                            className="absolute inset-0 rounded-2xl border border-emerald-400/40 bg-gradient-to-b from-emerald-950/95 via-[#0B100C] to-black p-4 flex flex-col items-center justify-center text-center shadow-lg"
+                          >
+                            <div className="size-12 rounded-full bg-primary/20 border border-primary/40 flex items-center justify-center mb-3 text-emerald-300">
+                              <span className="material-symbols-outlined text-[24px]" style={{ fontVariationSettings: "'FILL' 1" }}>
+                                favorite
+                              </span>
+                            </div>
+                            <span className="px-2.5 py-0.5 rounded-full bg-primary/20 border border-primary/35 text-[10px] font-bold uppercase tracking-widest text-emerald-300 mb-2">
+                              It&apos;s a Match!
+                            </span>
+                            <h3 className="font-editorial text-xl font-semibold text-white leading-tight">
+                              {demoMatchedMovie.title}
+                            </h3>
+                            <p className="mt-1 text-xs text-white/70">
+                              {demoMatchedMovie.year} · {demoMatchedMovie.genre}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={handleStartTogether}
+                              disabled={loading}
+                              className="mt-4 w-full min-h-11 px-3 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-semibold transition-colors cursor-pointer inline-flex items-center justify-center gap-1 shadow-sm"
+                            >
+                              <span>Ready to do this for real? Watch with a friend</span>
+                              <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
+                                arrow_forward
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={resetDemo}
+                              className="mt-2 min-h-9 px-3 text-[11px] font-medium text-white/65 hover:text-white transition-colors cursor-pointer"
+                            >
+                              Replay demo
+                            </button>
+                          </motion.div>
+                        ) : (
+                          <motion.div
+                            key={DEMO_MOVIES[demoIndex].id}
+                            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 10 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={
+                              shouldReduceMotion
+                                ? { opacity: 0 }
+                                : { opacity: 0, x: demoSwipeDir * 180, rotate: demoSwipeDir * 10, transition: { duration: 0.2 } }
+                            }
+                            transition={SPRING.tactile}
+                            drag={shouldReduceMotion ? false : "x"}
+                            dragConstraints={{ left: 0, right: 0 }}
+                            dragElastic={0.45}
+                            onDragEnd={handleDemoDragEnd}
+                            aria-label={`Demo movie card: ${DEMO_MOVIES[demoIndex].title}`}
+                            className="absolute inset-0 rounded-2xl overflow-hidden border border-white/15 shadow-lg cursor-grab active:cursor-grabbing select-none touch-pan-y flex flex-col justify-end"
+                          >
+                            <img
+                              src={DEMO_MOVIES[demoIndex].bgImage}
+                              alt={DEMO_MOVIES[demoIndex].title}
+                              draggable={false}
+                              className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                            />
+                            <div
+                              aria-hidden="true"
+                              className={`absolute inset-0 bg-gradient-to-t ${DEMO_MOVIES[demoIndex].accent}`}
+                            />
+                            <div className="relative z-10 p-4 text-left">
+                              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300 mb-1">
+                                <span className="material-symbols-outlined text-[14px]" style={{ fontVariationSettings: "'FILL' 1" }}>
+                                  star
+                                </span>
+                                <span>{DEMO_MOVIES[demoIndex].rating}</span>
+                                <span className="text-white/50">·</span>
+                                <span className="text-white/80">{DEMO_MOVIES[demoIndex].year}</span>
+                                <span className="text-white/50">·</span>
+                                <span className="text-white/80">{DEMO_MOVIES[demoIndex].runtime}</span>
+                              </div>
+                              <h3 className="font-editorial text-xl font-semibold text-white leading-tight">
+                                {DEMO_MOVIES[demoIndex].title}
+                              </h3>
+                              <p className="text-[11px] font-medium text-emerald-200/80 mt-0.5">
+                                {DEMO_MOVIES[demoIndex].genre}
+                              </p>
+                              <p className="text-xs text-white/75 mt-2 line-clamp-2 leading-relaxed">
+                                {DEMO_MOVIES[demoIndex].tagline}
+                              </p>
+                            </div>
+                          </motion.div>
+                        )}
                       </AnimatePresence>
+                    </div>
+
+                    {/* Tactile Pass / Like Controls */}
+                    {!demoMatchedMovie && (
+                      <div className="relative z-20 flex items-center justify-center gap-4">
+                        <motion.button
+                          type="button"
+                          whileTap={shouldReduceMotion ? undefined : { scale: 0.9 }}
+                          onClick={() => handleDemoSwipe(false)}
+                          aria-label="Pass demo movie"
+                          className="size-12 rounded-full border border-white/20 bg-white/10 hover:bg-rose-500/25 hover:border-rose-400/50 text-white flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <span aria-hidden="true" className="material-symbols-outlined text-[22px]">
+                            close
+                          </span>
+                        </motion.button>
+                        <motion.button
+                          type="button"
+                          whileTap={shouldReduceMotion ? undefined : { scale: 0.9 }}
+                          onClick={() => handleDemoSwipe(true)}
+                          aria-label="Like demo movie"
+                          className="size-12 rounded-full border border-emerald-400/40 bg-primary hover:bg-primary-hover text-primary-foreground flex items-center justify-center transition-colors cursor-pointer shadow-md"
+                        >
+                          <span aria-hidden="true" className="material-symbols-outlined text-[22px]" style={{ fontVariationSettings: "'FILL' 1" }}>
+                            favorite
+                          </span>
+                        </motion.button>
+                      </div>
                     )}
 
                     {/* Home indicator bar */}
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 z-20 h-1 w-24 rounded-full bg-foreground/25"
+                      className="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 z-30 h-1 w-24 rounded-full bg-white/25"
                     />
                   </div>
                 </div>
 
-                {/* Screen Pagination & Caption Below Phone Frame */}
-                <div className="mt-4 flex items-center justify-center gap-3">
-                  <motion.button
-                    type="button"
-                    whileTap={shouldReduceMotion ? undefined : { scale: 0.92 }}
-                    onClick={() => selectStep(activeStep - 1, -1)}
-                    aria-label="Previous preview screen"
-                    className="size-11 sm:size-9 rounded-full border border-border bg-surface text-foreground-secondary hover:text-foreground hover:bg-surface-secondary transition-colors inline-flex items-center justify-center cursor-pointer shadow-2xs"
-                  >
-                    <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
-                      chevron_left
-                    </span>
-                  </motion.button>
-
-                  <div className="flex items-center gap-1.5" aria-hidden="true">
-                    {PRODUCT_STEPS.map((step, idx) => (
-                      <span
-                        key={step.number}
-                        className={`h-1.5 rounded-full transition-all duration-200 ${
-                          idx === activeStep ? "w-5 bg-primary" : "w-1.5 bg-border"
-                        }`}
-                      />
-                    ))}
-                  </div>
-
-                  <motion.button
-                    type="button"
-                    whileTap={shouldReduceMotion ? undefined : { scale: 0.92 }}
-                    onClick={() => selectStep(activeStep + 1, 1)}
-                    aria-label="Next preview screen"
-                    className="size-11 sm:size-9 rounded-full border border-border bg-surface text-foreground-secondary hover:text-foreground hover:bg-surface-secondary transition-colors inline-flex items-center justify-center cursor-pointer shadow-2xs"
-                  >
-                    <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
-                      chevron_right
-                    </span>
-                  </motion.button>
-                </div>
-
-                <div className="mt-2.5 text-center px-2">
-                  <p className="text-xs font-semibold text-foreground">{currentStep.screenTitle}</p>
-                  <p className="mt-1 text-xs text-foreground-secondary leading-relaxed">
-                    {currentStep.summary}
-                  </p>
-                </div>
+                <p className="mt-3 text-center text-xs text-foreground-secondary">
+                  Drag a card or tap ♥ twice to see a live match
+                </p>
               </div>
             </motion.div>
           </div>

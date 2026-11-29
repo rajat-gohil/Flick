@@ -16,13 +16,17 @@ vi.mock("../../lib/api", async (importOriginal) => {
   };
 });
 
-describe("Landing / Entry Page: Mobile-First Single Product Preview", () => {
+vi.mock("canvas-confetti", () => ({
+  default: vi.fn(),
+}));
+
+describe("Landing / Entry Page: Playful Hero, Interactive Swipe Demo & Walkthrough", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
   });
 
-  it("1. Renders focused editorial hero with two clear choices, concise explanation, and quiet Sign In link without competing links", () => {
+  it("1. Renders punchy hero copy, vibe teaser, two clear CTAs, and inline room-code join pill", () => {
     render(
       <ThemeProvider>
         <MemoryRouter initialEntries={["/"]}>
@@ -34,7 +38,10 @@ describe("Landing / Entry Page: Mobile-First Single Product Preview", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: /Find the movie you both want to watch/i })
+      screen.getByRole("heading", { name: /Stop arguing\./i })
+    ).not.toBeNull();
+    expect(
+      screen.getByText(/No more 45-minute Netflix scrolling/i)
     ).not.toBeNull();
     expect(
       screen.getByText(/Pick a movie on your own in seconds, or start a room/i)
@@ -44,15 +51,11 @@ describe("Landing / Entry Page: Mobile-First Single Product Preview", () => {
     expect(screen.getAllByRole("button", { name: /watch alone/i }).length).toBe(1);
     expect(screen.getAllByRole("button", { name: "Sign In" }).length).toBe(1);
 
-    // Competing links and legacy synthetic deck must not clutter the landing page
-    expect(screen.queryByRole("button", { name: /restore key/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /sign up/i })).toBeNull();
-    expect(screen.queryByText(/No account needed to start/i)).toBeNull();
-    expect(screen.queryByLabelText(/Sample movie card preview/i)).toBeNull();
-    expect(screen.queryByText(/flick\.app\//i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Have a room code\? Join/i }));
+    expect(screen.getByLabelText("Room code")).not.toBeNull();
   });
 
-  it("2. Displays a single mobile-screen product preview that switches cleanly across all 4 steps without URL bars", () => {
+  it("2. Runs the interactive 3-card mini swipe demo and triggers It's a Match on 2nd like", async () => {
     render(
       <ThemeProvider>
         <MemoryRouter initialEntries={["/"]}>
@@ -63,46 +66,22 @@ describe("Landing / Entry Page: Mobile-First Single Product Preview", () => {
       </ThemeProvider>
     );
 
-    expect(screen.getByRole("heading", { name: "How it works" })).not.toBeNull();
-    expect(screen.getAllByRole("img").length).toBe(1);
+    expect(screen.getByText("Interstellar")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Like demo movie/i }));
 
-    expect(screen.getByText("Room Setup")).not.toBeNull();
-    expect(screen.getByAltText(/Flick mobile room setup screen/i).getAttribute("src")).toMatch(
-      /\/landing\/room-setup-(light|dark)\.webp/
-    );
+    expect(await screen.findByText("3 Idiots")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Like demo movie/i }));
 
-    fireEvent.click(screen.getByRole("tab", { name: /Swipe/i }));
-    expect(screen.getByText("Live Swipe Room")).not.toBeNull();
-    expect(screen.getByAltText(/Flick mobile swipe room screen/i).getAttribute("src")).toMatch(
-      /\/landing\/swipe-deck-(light|dark)\.webp/
-    );
+    expect(await screen.findByText(/It's a Match!/i)).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: /Ready to do this for real\? Watch with a friend/i })
+    ).not.toBeNull();
 
-    fireEvent.click(screen.getByRole("tab", { name: /Match/i }));
-    expect(screen.getByText("Match Reveal")).not.toBeNull();
-    expect(screen.getByAltText(/Flick mobile match reveal screen/i).getAttribute("src")).toMatch(
-      /\/landing\/match-reveal-(light|dark)\.webp/
-    );
-
-    fireEvent.click(screen.getByRole("tab", { name: /Browse/i }));
-    expect(screen.getByText("Browse Catalogue")).not.toBeNull();
-    expect(screen.getByAltText(/Flick mobile browse screen/i).getAttribute("src")).toMatch(
-      /\/landing\/discover-(light|dark)\.webp/
-    );
-
-    // Desktop ruled list also switches the same single mobile preview
-    const desktopStep2 = screen.getByRole("button", { name: /Swipe privately on your own phones/i });
-    fireEvent.click(desktopStep2);
-    expect(desktopStep2.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText("Live Swipe Room")).not.toBeNull();
-
-    // Previous / Next preview screen buttons advance and rewind cleanly
-    fireEvent.click(screen.getByRole("button", { name: /Next preview screen/i }));
-    expect(screen.getByText("Match Reveal")).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Previous preview screen/i }));
-    expect(screen.getByText("Live Swipe Room")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Replay demo/i }));
+    expect(await screen.findByText("Interstellar")).not.toBeNull();
   });
 
-  it("3. Answers common questions in FAQ accordion and routes Sign In cleanly to /login", () => {
+  it("3. Switches How it works steps, answers FAQ accordion, and routes Sign In to /login", () => {
     render(
       <ThemeProvider>
         <MemoryRouter initialEntries={["/"]}>
@@ -113,6 +92,11 @@ describe("Landing / Entry Page: Mobile-First Single Product Preview", () => {
         </MemoryRouter>
       </ThemeProvider>
     );
+
+    expect(screen.getByRole("heading", { name: "How it works" })).not.toBeNull();
+    const desktopStep2 = screen.getByRole("button", { name: /Swipe privately on your own phones/i });
+    fireEvent.click(desktopStep2);
+    expect(desktopStep2.getAttribute("aria-pressed")).toBe("true");
 
     const faqButton = screen.getByRole("button", { name: /Does Flick stream or play movies/i });
     fireEvent.click(faqButton);
