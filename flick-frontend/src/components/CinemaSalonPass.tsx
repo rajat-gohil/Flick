@@ -37,6 +37,7 @@ export default function CinemaSalonPass({
 
   return (
     <div
+      data-tour="home-join-code"
       className={`relative overflow-hidden group w-full rounded-2xl border border-border bg-surface-secondary/75 p-4 sm:px-6 sm:py-5 flex flex-col gap-3 shadow-2xs ${className}`}
     >
       <AmbientCardBackdrop

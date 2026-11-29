@@ -732,15 +732,15 @@ function SpotlightTourPortal({
         <div className="flex items-center gap-2 min-w-0">
           {currentStep.icon && (
             <span
-              className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-secondary text-primary"
+              className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/12 text-primary shadow-2xs"
               aria-hidden="true"
             >
-              <span className="material-symbols-outlined text-[17px]">
+              <span className="material-symbols-outlined text-[18px]">
                 {currentStep.icon}
               </span>
             </span>
           )}
-          <span className="text-[11px] font-semibold uppercase tracking-widest text-foreground-secondary">
+          <span className="inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-widest text-primary">
             Step {safeIndex + 1} of {steps.length}
           </span>
         </div>
@@ -791,7 +791,7 @@ function SpotlightTourPortal({
           <button
             type="button"
             onClick={handleBack}
-            className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-border bg-surface px-4 text-xs font-semibold text-foreground hover:bg-surface-secondary transition-colors cursor-pointer touch-manipulation ${BUTTON_FOCUS_RING}`}
+            className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-border/80 bg-surface/80 backdrop-blur-md px-4 text-xs font-semibold text-foreground hover:bg-surface-secondary active:scale-[0.97] transition-all cursor-pointer touch-manipulation ${BUTTON_FOCUS_RING}`}
           >
             Back
           </button>
@@ -800,7 +800,7 @@ function SpotlightTourPortal({
           ref={primaryButtonRef}
           type="button"
           onClick={handleNext}
-          className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full bg-primary px-5 text-xs font-semibold tracking-wide text-primary-foreground hover:bg-primary-hover transition-colors shadow-xs cursor-pointer touch-manipulation ${BUTTON_FOCUS_RING}`}
+          className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full bg-primary px-5 text-xs font-semibold tracking-wide text-primary-foreground hover:bg-primary-hover active:scale-[0.97] transition-all shadow-sm cursor-pointer touch-manipulation ${BUTTON_FOCUS_RING}`}
         >
           <span>{nextButtonLabel}</span>
           {!isLastStep && (
@@ -850,7 +850,7 @@ function SpotlightTourPortal({
             y="0"
             width="100%"
             height="100%"
-            fill="rgba(0, 0, 0, 0.72)"
+            fill="rgba(11, 14, 12, 0.72)"
             mask={`url(#${maskId})`}
           />
           {/* Outer theme accent halo */}
@@ -883,7 +883,7 @@ function SpotlightTourPortal({
       ) : (
         <div
           className="fixed inset-0 pointer-events-auto touch-none overscroll-none"
-          style={{ backgroundColor: "rgba(0, 0, 0, 0.72)" }}
+          style={{ backgroundColor: "rgba(11, 14, 12, 0.72)" }}
           aria-hidden="true"
           data-testid="spotlight-tour-backdrop"
           onClick={swallowBackdropInteraction}
@@ -904,7 +904,7 @@ function SpotlightTourPortal({
         data-testid="spotlight-tour-dialog"
         data-tour-step={currentStep.id}
         data-tour-placement={layout.resolvedPlacement}
-        className="fixed top-0 left-0 z-[122] pointer-events-auto max-h-[calc(100dvh-28px)] overflow-y-auto overscroll-contain touch-pan-y rounded-2xl border border-border bg-surface text-foreground shadow-2xl focus:outline-none"
+        className="fixed top-0 left-0 z-[122] pointer-events-auto max-h-[calc(100dvh-28px)] overflow-y-auto overscroll-contain touch-pan-y rounded-2xl border border-primary/25 apple-glass-chrome text-foreground shadow-[0_24px_60px_-16px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.22)] ring-1 ring-primary/15 focus:outline-none"
         style={{
           width: `${layout.tooltipWidth}px`,
           maxWidth: "calc(100% - 24px)",

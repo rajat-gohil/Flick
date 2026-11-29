@@ -1974,9 +1974,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/components/SpotlightTour.tsx": {
-    "mtime": 1794989119.5731733,
-    "seen": 1794989146.8577652,
-    "ast_hash": "d93269f602ccf4a757e6e8458daa5858",
+    "mtime": 1795989216.5282447,
+    "seen": 1795989259.378418,
+    "ast_hash": "baee1786eaee08a5a2e702fa1981d13e",
     "semantic_hash": ""
   },
   "flick-frontend/src/lib/tutorial.ts": {
@@ -2118,9 +2118,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/components/CinemaSalonPass.tsx": {
-    "mtime": 1795810089.4681652,
-    "seen": 1795810124.778938,
-    "ast_hash": "8d42962bb238a8e252801124f4f540af",
+    "mtime": 1795989206.1501372,
+    "seen": 1795989259.378409,
+    "ast_hash": "88942674c7a740e4a9d480703ebe4ceb",
     "semantic_hash": ""
   },
   "flick-frontend/src/components/__tests__/cinemaSalonPass.test.tsx": {
