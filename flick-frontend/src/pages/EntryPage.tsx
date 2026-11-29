@@ -2,9 +2,10 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, type PanInfo } from "framer-motion";
 import { useTheme } from "../context/ThemeContext";
-import { usePrefersReducedMotion } from "../lib/motion";
+import { DURATION, EASING, SPRING, usePrefersReducedMotion } from "../lib/motion";
 import AnimatedFlickLogo from "../components/AnimatedFlickLogo";
 import AmbientPosterBackdrop from "../components/AmbientPosterBackdrop";
+import { IconTransition } from "../components/motion/IconTransition";
 import { ApiError } from "../lib/api";
 import { coordinateGuestProvisioning } from "../services/guestProvisionCoordinator";
 import RecoveryCodeModal from "../components/RecoveryCodeModal";
@@ -62,6 +63,33 @@ const PRODUCT_STEPS: ProductStep[] = [
   },
 ];
 
+const VIBE_TEASERS = [
+  {
+    id: "cozy",
+    label: "Cozy Comedy",
+    icon: "sentiment_satisfied",
+    line: "Feel-good laughs for a low-effort night in.",
+  },
+  {
+    id: "thriller",
+    label: "Late-Night Thriller",
+    icon: "bolt",
+    line: "Edge-of-your-seat twists you'll talk about after.",
+  },
+  {
+    id: "bollywood",
+    label: "Bollywood Hit",
+    icon: "movie_filter",
+    line: "Crowd-pleasing Hindi & regional cinema picks.",
+  },
+  {
+    id: "quick",
+    label: "Under 90 min",
+    icon: "schedule",
+    line: "Tight, punchy films when it's already past 10 PM.",
+  },
+] as const;
+
 const FAQ_ITEMS = [
   {
     q: "Do we both need accounts to use Flick?",
@@ -91,6 +119,7 @@ export default function EntryPage() {
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [activeFaq, setActiveFaq] = useState<number | null>(null);
+  const [selectedVibe, setSelectedVibe] = useState<string>(VIBE_TEASERS[0].id);
   const [failedScreenshots, setFailedScreenshots] = useState<Record<string, boolean>>({});
   const [{ activeStep, direction }, setStepState] = useState<{
     activeStep: number;
@@ -99,6 +128,7 @@ export default function EntryPage() {
 
   const themeSuffix = theme === "dark" ? "dark" : "light";
   const currentStep = PRODUCT_STEPS[activeStep];
+  const currentVibe = VIBE_TEASERS.find((v) => v.id === selectedVibe) ?? VIBE_TEASERS[0];
   const screenshotKey = `${currentStep.slug}-${themeSuffix}`;
   const screenshotUrl = `/landing/${screenshotKey}.webp`;
 
@@ -198,8 +228,8 @@ export default function EntryPage() {
       >
         <AmbientPosterBackdrop className="opacity-40" />
 
-        {/* Mobile-first Top Bar */}
-        <header className="relative z-10 w-full border-b border-border/60">
+        {/* Mobile-first Liquid Glass Top Bar */}
+        <header className="sticky top-0 z-30 w-full border-b border-border/55 apple-glass-chrome shadow-[0_1px_0_0_color-mix(in_srgb,var(--foreground)_4%,transparent)] transition-colors">
           <div className="flex items-center justify-between w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16">
             <a
               href="#top"
@@ -220,32 +250,37 @@ export default function EntryPage() {
             </a>
 
             <nav aria-label="Landing navigation" className="flex items-center gap-1 sm:gap-2">
-              <button
+              <motion.button
                 type="button"
+                whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
                 onClick={() => scrollToSection("how-it-works")}
-                className="min-h-11 sm:min-h-9 inline-flex items-center text-xs sm:text-[13px] font-medium text-foreground-secondary hover:text-foreground transition-colors px-2 sm:px-3 rounded-lg cursor-pointer whitespace-nowrap"
+                className="min-h-11 sm:min-h-9 inline-flex items-center text-xs sm:text-[13px] font-medium text-foreground-secondary hover:text-foreground transition-colors px-2.5 sm:px-3 rounded-full hover:bg-surface-secondary/70 cursor-pointer whitespace-nowrap"
               >
                 How it works
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
                 type="button"
+                whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
                 onClick={() => navigate("/login")}
-                className="min-h-11 sm:min-h-9 inline-flex items-center text-xs sm:text-[13px] font-medium text-foreground-secondary hover:text-foreground transition-colors px-2 sm:px-3 rounded-lg cursor-pointer whitespace-nowrap"
+                className="min-h-11 sm:min-h-9 inline-flex items-center text-xs sm:text-[13px] font-medium text-foreground-secondary hover:text-foreground transition-colors px-2.5 sm:px-3 rounded-full hover:bg-surface-secondary/70 cursor-pointer whitespace-nowrap"
               >
                 Sign In
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
                 type="button"
+                whileTap={shouldReduceMotion ? undefined : { scale: 0.94 }}
                 onClick={toggleTheme}
                 aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-                className="size-10 sm:size-9 rounded-full border border-border bg-surface flex items-center justify-center text-foreground-secondary hover:text-foreground hover:bg-surface-secondary active:scale-[0.99] transition-colors cursor-pointer shrink-0"
+                className="size-11 sm:size-9 rounded-full border border-border/80 bg-surface/90 flex items-center justify-center text-foreground-secondary hover:text-foreground hover:bg-surface-secondary transition-colors cursor-pointer shrink-0 shadow-2xs"
               >
-                <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
-                  {theme === "dark" ? "light_mode" : "dark_mode"}
-                </span>
-              </button>
+                <IconTransition iconKey={theme} sizeClassName="size-[18px]">
+                  <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+                    {theme === "dark" ? "light_mode" : "dark_mode"}
+                  </span>
+                </IconTransition>
+              </motion.button>
             </nav>
           </div>
         </header>
@@ -257,18 +292,64 @@ export default function EntryPage() {
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
             {/* Left Column on Desktop / Top Editorial Hero + Desktop Index */}
-            <div className="lg:col-span-7 flex flex-col items-start text-left">
-              <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-foreground-secondary mb-3 sm:mb-4">
-                Shared film picking
-              </p>
+            <motion.div
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: DURATION.standard, ease: EASING.editorial }}
+              className="lg:col-span-7 flex flex-col items-start text-left"
+            >
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/25 text-xs font-semibold text-primary mb-4">
+                <span aria-hidden="true" className="size-2 rounded-full bg-primary animate-pulse" />
+                <span>Movie night, minus the 45-min scroll</span>
+              </div>
 
-              <h1 className="font-editorial text-[2.15rem] sm:text-5xl lg:text-[3.35rem] font-normal leading-[1.06] tracking-[-0.02em] text-foreground max-w-xl">
+              <h1 className="font-editorial text-[2.25rem] sm:text-5xl lg:text-[3.45rem] font-normal leading-[1.06] tracking-[-0.02em] text-foreground max-w-xl">
                 Find the movie you both want to watch.
               </h1>
 
               <p className="mt-4 sm:mt-5 text-foreground-secondary text-[15px] sm:text-lg max-w-lg leading-relaxed">
                 Pick a movie on your own in seconds, or start a room to swipe with a friend and see only what you both liked.
               </p>
+
+              {/* Interactive Tonight's Vibe Teaser */}
+              <div className="mt-5 w-full max-w-lg">
+                <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Tonight's vibe preview">
+                  {VIBE_TEASERS.map((vibe) => {
+                    const active = selectedVibe === vibe.id;
+                    return (
+                      <motion.button
+                        key={vibe.id}
+                        type="button"
+                        aria-pressed={active}
+                        whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
+                        onClick={() => setSelectedVibe(vibe.id)}
+                        className={`relative min-h-10 sm:min-h-8 px-3 rounded-full text-xs font-medium border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                          active
+                            ? "apple-glass-pill text-foreground font-semibold"
+                            : "bg-surface/70 border-border/80 text-foreground-secondary hover:text-foreground hover:bg-surface-secondary"
+                        }`}
+                      >
+                        <span aria-hidden="true" className={`material-symbols-outlined text-[15px] ${active ? "text-primary" : ""}`}>
+                          {vibe.icon}
+                        </span>
+                        <span>{vibe.label}</span>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={currentVibe.id}
+                    initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                    transition={{ duration: DURATION.micro, ease: EASING.easeOutCubic }}
+                    className="mt-2"
+                  >
+                    <p className="text-xs text-foreground-secondary/90">{currentVibe.line}</p>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
 
               {error && (
                 <div
@@ -282,33 +363,39 @@ export default function EntryPage() {
                 </div>
               )}
 
-              <div className="mt-7 sm:mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
-                <button
+              <div className="mt-6 sm:mt-7 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
+                <motion.button
                   type="button"
+                  whileHover={shouldReduceMotion ? undefined : { y: -1 }}
+                  whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
+                  transition={{ duration: DURATION.micro, ease: EASING.easeOutCubic }}
                   onClick={handleStartTogether}
                   disabled={loading}
-                  className="min-h-12 h-12 px-7 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-sm sm:text-base transition-all duration-150 active:scale-[0.99] inline-flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                  className="min-h-12 h-12 px-7 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-sm sm:text-base transition-colors inline-flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-60 whitespace-nowrap group"
                 >
                   {loading ? (
                     <span className="size-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
                   ) : (
                     <>
                       <span>Watch with a friend</span>
-                      <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+                      <span aria-hidden="true" className="material-symbols-outlined text-[18px] transition-transform duration-150 group-hover:translate-x-0.5">
                         arrow_forward
                       </span>
                     </>
                   )}
-                </button>
+                </motion.button>
 
-                <button
+                <motion.button
                   type="button"
+                  whileHover={shouldReduceMotion ? undefined : { y: -1 }}
+                  whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
+                  transition={{ duration: DURATION.micro, ease: EASING.easeOutCubic }}
                   onClick={handleStartAlone}
                   disabled={loading}
-                  className="min-h-12 h-12 px-7 rounded-full bg-surface hover:bg-surface-secondary border border-border text-foreground font-semibold text-sm sm:text-base transition-colors duration-150 active:scale-[0.99] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                  className="min-h-12 h-12 px-7 rounded-full bg-surface/85 backdrop-blur-md hover:bg-surface-secondary border border-border text-foreground font-semibold text-sm sm:text-base transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 whitespace-nowrap shadow-2xs"
                 >
                   <span>Watch alone</span>
-                </button>
+                </motion.button>
               </div>
 
               {/* Desktop Kinfolk Ruled Step Switcher */}
@@ -334,55 +421,75 @@ export default function EntryPage() {
                   {PRODUCT_STEPS.map((step, idx) => {
                     const isSelected = activeStep === idx;
                     return (
-                      <button
+                      <motion.button
                         key={step.number}
                         type="button"
                         role="tab"
                         aria-selected={isSelected}
+                        whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
                         onClick={() => selectStep(idx)}
-                        className={`min-h-11 px-2 py-2 rounded-xl border text-center transition-colors cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                        className={`relative min-h-11 px-2 py-2 rounded-xl border text-center transition-colors cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
                           isSelected
-                            ? "border-primary bg-primary/10 text-foreground"
+                            ? "border-primary/40 text-foreground"
                             : "border-border bg-surface text-foreground-secondary hover:text-foreground"
                         }`}
                       >
+                        {isSelected && (
+                          <motion.span
+                            layoutId={shouldReduceMotion ? undefined : "entryMobileStepPill"}
+                            transition={SPRING.snappy}
+                            aria-hidden="true"
+                            className="absolute inset-0 rounded-xl apple-glass-pill pointer-events-none z-0"
+                          />
+                        )}
                         <span
-                          className={`text-[10px] font-semibold tabular-nums ${
+                          className={`relative z-10 text-[10px] font-semibold tabular-nums ${
                             isSelected ? "text-primary" : "text-foreground-secondary/70"
                           }`}
                         >
                           {step.number}
                         </span>
-                        <span className="text-xs font-semibold leading-none">{step.shortLabel}</span>
-                      </button>
+                        <span className="relative z-10 text-xs font-semibold leading-none">{step.shortLabel}</span>
+                      </motion.button>
                     );
                   })}
                 </div>
 
-                {/* Desktop Ruled Editorial List */}
-                <div className="hidden lg:block border-t border-border">
+                {/* Desktop Interactive Step Cards */}
+                <div className="hidden lg:flex flex-col gap-2">
                   {PRODUCT_STEPS.map((step, idx) => {
                     const isSelected = activeStep === idx;
                     return (
-                      <button
+                      <motion.button
                         key={step.number}
                         type="button"
                         onClick={() => selectStep(idx)}
                         aria-pressed={isSelected}
-                        className={`w-full text-left py-4 border-b border-border transition-colors cursor-pointer flex items-start gap-4 group ${
+                        whileHover={shouldReduceMotion ? undefined : { x: 3 }}
+                        whileTap={shouldReduceMotion ? undefined : { scale: 0.99 }}
+                        transition={{ duration: DURATION.micro, ease: EASING.easeOutCubic }}
+                        className={`relative w-full text-left p-4 rounded-2xl border transition-colors cursor-pointer flex items-start gap-4 group ${
                           isSelected
-                            ? "border-l-2 border-l-primary pl-3.5 text-foreground"
-                            : "pl-1 text-foreground-secondary hover:text-foreground"
+                            ? "border-primary/35 text-foreground shadow-xs"
+                            : "border-transparent hover:border-border/70 hover:bg-surface/60 text-foreground-secondary hover:text-foreground"
                         }`}
                       >
+                        {isSelected && (
+                          <motion.span
+                            layoutId={shouldReduceMotion ? undefined : "entryDesktopStepPill"}
+                            transition={SPRING.snappy}
+                            aria-hidden="true"
+                            className="absolute inset-0 rounded-2xl apple-glass-pill pointer-events-none z-0"
+                          />
+                        )}
                         <span
-                          className={`text-xs font-semibold tabular-nums pt-0.5 transition-colors ${
+                          className={`relative z-10 text-xs font-semibold tabular-nums pt-0.5 transition-colors ${
                             isSelected ? "text-primary" : "text-foreground-secondary/70 group-hover:text-foreground"
                           }`}
                         >
                           {step.number}
                         </span>
-                        <div className="min-w-0 flex-1">
+                        <div className="relative z-10 min-w-0 flex-1">
                           <h3 className="font-display text-sm sm:text-base font-semibold leading-snug">
                             {step.title}
                           </h3>
@@ -394,18 +501,35 @@ export default function EntryPage() {
                             {step.summary}
                           </p>
                         </div>
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>
               </div>
-            </div>
+            </motion.div>
 
-            {/* Single Product Showcase: Mobile Phone Screen Frame (zero URLs) */}
-            <div className="lg:col-span-5 flex flex-col items-center lg:sticky lg:top-8">
-              <div className="w-full max-w-[272px] sm:max-w-[300px]">
-                <div className="rounded-[2.25rem] border border-border bg-surface p-2 sm:p-2.5 shadow-lg">
-                  <div className="relative aspect-[390/844] w-full rounded-[1.75rem] overflow-hidden border border-border/75 bg-background">
+            {/* Single Product Showcase: Apple-style Mobile Phone Screen Frame (zero URLs) */}
+            <motion.div
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: DURATION.gentle, delay: 0.08, ease: EASING.editorial }}
+              className="lg:col-span-5 flex flex-col items-center lg:sticky lg:top-24"
+            >
+              <div className="relative w-full max-w-[276px] sm:max-w-[304px]">
+                {/* Ambient emerald aura behind device */}
+                <div
+                  aria-hidden="true"
+                  className="absolute -inset-6 rounded-[3rem] bg-primary/12 blur-2xl pointer-events-none -z-10"
+                />
+
+                <div className="rounded-[2.4rem] border border-border/90 bg-surface/95 p-2 sm:p-2.5 shadow-xl ring-1 ring-white/10">
+                  <div className="relative aspect-[390/844] w-full rounded-[1.85rem] overflow-hidden border border-border/75 bg-background">
+                    {/* Subtle Dynamic Island bezel pill */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-20 h-4 w-20 rounded-full bg-black/85 border border-white/10 shadow-xs"
+                    />
+
                     {failedScreenshots[screenshotKey] ? (
                       <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center">
                         <p className="font-editorial text-lg text-foreground">{currentStep.screenTitle}</p>
@@ -444,43 +568,51 @@ export default function EntryPage() {
                         </motion.div>
                       </AnimatePresence>
                     )}
+
+                    {/* Home indicator bar */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 z-20 h-1 w-24 rounded-full bg-foreground/25"
+                    />
                   </div>
                 </div>
 
                 {/* Screen Pagination & Caption Below Phone Frame */}
                 <div className="mt-4 flex items-center justify-center gap-3">
-                  <button
+                  <motion.button
                     type="button"
+                    whileTap={shouldReduceMotion ? undefined : { scale: 0.92 }}
                     onClick={() => selectStep(activeStep - 1, -1)}
                     aria-label="Previous preview screen"
-                    className="size-9 rounded-full border border-border bg-surface text-foreground-secondary hover:text-foreground hover:bg-surface-secondary transition-colors inline-flex items-center justify-center cursor-pointer"
+                    className="size-11 sm:size-9 rounded-full border border-border bg-surface text-foreground-secondary hover:text-foreground hover:bg-surface-secondary transition-colors inline-flex items-center justify-center cursor-pointer shadow-2xs"
                   >
                     <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
                       chevron_left
                     </span>
-                  </button>
+                  </motion.button>
 
                   <div className="flex items-center gap-1.5" aria-hidden="true">
                     {PRODUCT_STEPS.map((step, idx) => (
                       <span
                         key={step.number}
                         className={`h-1.5 rounded-full transition-all duration-200 ${
-                          idx === activeStep ? "w-4 bg-primary" : "w-1.5 bg-border"
+                          idx === activeStep ? "w-5 bg-primary" : "w-1.5 bg-border"
                         }`}
                       />
                     ))}
                   </div>
 
-                  <button
+                  <motion.button
                     type="button"
+                    whileTap={shouldReduceMotion ? undefined : { scale: 0.92 }}
                     onClick={() => selectStep(activeStep + 1, 1)}
                     aria-label="Next preview screen"
-                    className="size-9 rounded-full border border-border bg-surface text-foreground-secondary hover:text-foreground hover:bg-surface-secondary transition-colors inline-flex items-center justify-center cursor-pointer"
+                    className="size-11 sm:size-9 rounded-full border border-border bg-surface text-foreground-secondary hover:text-foreground hover:bg-surface-secondary transition-colors inline-flex items-center justify-center cursor-pointer shadow-2xs"
                   >
                     <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
                       chevron_right
                     </span>
-                  </button>
+                  </motion.button>
                 </div>
 
                 <div className="mt-2.5 text-center px-2">
@@ -490,7 +622,7 @@ export default function EntryPage() {
                   </p>
                 </div>
               </div>
-            </div>
+            </motion.div>
           </div>
         </main>
 
@@ -525,11 +657,21 @@ export default function EntryPage() {
                         keyboard_arrow_down
                       </span>
                     </button>
-                    {isOpen && (
-                      <div className="pb-5 pr-4 sm:pr-8 text-sm text-foreground-secondary leading-relaxed">
-                        {faq.a}
-                      </div>
-                    )}
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: "auto" }}
+                          exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                          transition={{ duration: DURATION.micro, ease: EASING.easeOutCubic }}
+                          className="overflow-hidden"
+                        >
+                          <div className="pb-5 pr-4 sm:pr-8 text-sm text-foreground-secondary leading-relaxed">
+                            {faq.a}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
                 );
               })}
