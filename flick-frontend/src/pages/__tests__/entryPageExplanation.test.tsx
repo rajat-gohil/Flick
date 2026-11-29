@@ -94,9 +94,10 @@ describe("Landing / Entry Page: Playful Hero, Interactive Swipe Demo & Walkthrou
     );
 
     expect(screen.getByRole("heading", { name: "How it works" })).not.toBeNull();
-    const desktopStep2 = screen.getByRole("button", { name: /Swipe privately on your own phones/i });
-    fireEvent.click(desktopStep2);
-    expect(desktopStep2.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText(/Create a room or tap Quick Start/i)).not.toBeNull();
+    expect(screen.getByText(/Swipe privately on your own phones/i)).not.toBeNull();
+    expect(screen.getByText(/Reveal only your mutual matches/i)).not.toBeNull();
+    expect(screen.getByText(/Browse & seed from your Watchlist/i)).not.toBeNull();
 
     const faqButton = screen.getByRole("button", { name: /Does Flick stream or play movies/i });
     fireEvent.click(faqButton);

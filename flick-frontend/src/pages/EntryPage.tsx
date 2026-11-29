@@ -84,55 +84,35 @@ const MARQUEE_CHIPS_ROW_2 = [
 ];
 
 type ProductStep = {
-  number: string;
-  shortLabel: string;
+  icon: string;
   title: string;
   summary: string;
-  slug: "room-setup" | "swipe-deck" | "match-reveal" | "discover";
-  screenTitle: string;
-  alt: string;
 };
 
 const PRODUCT_STEPS: ProductStep[] = [
   {
-    number: "01",
-    shortLabel: "Setup",
+    icon: "bolt",
     title: "Create a room or tap Quick Start",
     summary:
       "Pick regions, languages, and genres—or tap Quick Start to open a shared room and get your code.",
-    slug: "room-setup",
-    screenTitle: "Room Setup",
-    alt: "Flick mobile room setup screen showing Quick Start and cinema category selection",
   },
   {
-    number: "02",
-    shortLabel: "Swipe",
+    icon: "swipe",
     title: "Swipe privately on your own phones",
     summary:
       "Review the exact same deck at your own pace. Passes stay private so nobody sways the vote.",
-    slug: "swipe-deck",
-    screenTitle: "Live Swipe Room",
-    alt: "Flick mobile swipe room screen showing Project Hail Mary poster and pass or like buttons",
   },
   {
-    number: "03",
-    shortLabel: "Match",
+    icon: "favorite",
     title: "Reveal only your mutual matches",
     summary:
       "When you both say yes, Flick surfaces the match with Watchlist saving and where it streams.",
-    slug: "match-reveal",
-    screenTitle: "Match Reveal",
-    alt: "Flick mobile match reveal screen showing Film Selected, Save button, and streaming providers",
   },
   {
-    number: "04",
-    shortLabel: "Browse",
+    icon: "bookmark",
     title: "Browse & seed from your Watchlist",
     summary:
       "Save favorites while browsing alone and bring them straight into your next room with a friend.",
-    slug: "discover",
-    screenTitle: "Browse Catalogue",
-    alt: "Flick mobile browse screen showing The Shawshank Redemption spotlight and recommended posters",
   },
 ];
 
@@ -200,7 +180,6 @@ export default function EntryPage() {
   const [demoLikes, setDemoLikes] = useState(0);
   const [demoSwipeDir, setDemoSwipeDir] = useState<1 | -1>(1);
   const [demoMatchedMovie, setDemoMatchedMovie] = useState<DemoMovie | null>(null);
-  const [activeStep, setActiveStep] = useState<number>(0);
 
   useEffect(() => {
     if (shouldReduceMotion) return;
@@ -270,14 +249,7 @@ export default function EntryPage() {
     }
   };
 
-  const currentStep = PRODUCT_STEPS[activeStep];
   const currentVibe = VIBE_TEASERS.find((v) => v.id === selectedVibe) ?? VIBE_TEASERS[0];
-
-  const selectStep = (nextIndex: number) => {
-    const normalized =
-      ((nextIndex % PRODUCT_STEPS.length) + PRODUCT_STEPS.length) % PRODUCT_STEPS.length;
-    setActiveStep(normalized);
-  };
 
   useEffect(() => {
     if (localStorage.getItem("auth_token")) {
@@ -595,117 +567,21 @@ export default function EntryPage() {
                     >
                       Join
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowJoinInput(false);
+                        setRoomCodeInput("");
+                      }}
+                      aria-label="Cancel room code"
+                      className="size-11 rounded-full border border-border bg-surface hover:bg-surface-secondary text-foreground-secondary hover:text-foreground inline-flex items-center justify-center cursor-pointer shrink-0"
+                    >
+                      <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+                        close
+                      </span>
+                    </button>
                   </form>
                 )}
-              </div>
-
-              {/* Desktop Kinfolk Ruled Step Switcher */}
-              <div
-                id="how-it-works"
-                className="w-full mt-12 pt-10 border-t border-border/70 scroll-mt-20"
-              >
-                <div className="flex items-baseline justify-between gap-4 mb-5">
-                  <h2 className="font-editorial text-2xl sm:text-3xl font-normal text-foreground tracking-tight">
-                    How it works
-                  </h2>
-                  <span className="text-xs tabular-nums text-foreground-secondary">
-                    {currentStep.number} / 0{PRODUCT_STEPS.length}
-                  </span>
-                </div>
-
-                {/* Mobile Compact Step Tabs (single-thumb reach right above the phone screen) */}
-                <div
-                  role="tablist"
-                  aria-label="Product walkthrough steps"
-                  className="grid grid-cols-4 gap-1.5 lg:hidden mb-6"
-                >
-                  {PRODUCT_STEPS.map((step, idx) => {
-                    const isSelected = activeStep === idx;
-                    return (
-                      <motion.button
-                        key={step.number}
-                        type="button"
-                        role="tab"
-                        aria-selected={isSelected}
-                        whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
-                        onClick={() => selectStep(idx)}
-                        className={`relative min-h-11 px-2 py-2 rounded-xl border text-center transition-colors cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
-                          isSelected
-                            ? "border-primary/40 text-foreground"
-                            : "border-border bg-surface text-foreground-secondary hover:text-foreground"
-                        }`}
-                      >
-                        {isSelected && (
-                          <motion.span
-                            layoutId={shouldReduceMotion ? undefined : "entryMobileStepPill"}
-                            transition={SPRING.snappy}
-                            aria-hidden="true"
-                            className="absolute inset-0 rounded-xl apple-glass-pill pointer-events-none z-0"
-                          />
-                        )}
-                        <span
-                          className={`relative z-10 text-[10px] font-semibold tabular-nums ${
-                            isSelected ? "text-primary" : "text-foreground-secondary/70"
-                          }`}
-                        >
-                          {step.number}
-                        </span>
-                        <span className="relative z-10 text-xs font-semibold leading-none">{step.shortLabel}</span>
-                      </motion.button>
-                    );
-                  })}
-                </div>
-
-                {/* Desktop Interactive Step Cards */}
-                <div className="hidden lg:flex flex-col gap-2">
-                  {PRODUCT_STEPS.map((step, idx) => {
-                    const isSelected = activeStep === idx;
-                    return (
-                      <motion.button
-                        key={step.number}
-                        type="button"
-                        onClick={() => selectStep(idx)}
-                        aria-pressed={isSelected}
-                        whileHover={shouldReduceMotion ? undefined : { x: 3 }}
-                        whileTap={shouldReduceMotion ? undefined : { scale: 0.99 }}
-                        transition={{ duration: DURATION.micro, ease: EASING.easeOutCubic }}
-                        className={`relative w-full text-left p-4 rounded-2xl border transition-colors cursor-pointer flex items-start gap-4 group ${
-                          isSelected
-                            ? "border-primary/35 text-foreground shadow-xs"
-                            : "border-transparent hover:border-border/70 hover:bg-surface/60 text-foreground-secondary hover:text-foreground"
-                        }`}
-                      >
-                        {isSelected && (
-                          <motion.span
-                            layoutId={shouldReduceMotion ? undefined : "entryDesktopStepPill"}
-                            transition={SPRING.snappy}
-                            aria-hidden="true"
-                            className="absolute inset-0 rounded-2xl apple-glass-pill pointer-events-none z-0"
-                          />
-                        )}
-                        <span
-                          className={`relative z-10 text-xs font-semibold tabular-nums pt-0.5 transition-colors ${
-                            isSelected ? "text-primary" : "text-foreground-secondary/70 group-hover:text-foreground"
-                          }`}
-                        >
-                          {step.number}
-                        </span>
-                        <div className="relative z-10 min-w-0 flex-1">
-                          <h3 className="font-display text-sm sm:text-base font-semibold leading-snug">
-                            {step.title}
-                          </h3>
-                          <p
-                            className={`mt-1 text-xs sm:text-[13px] leading-relaxed transition-colors ${
-                              isSelected ? "text-foreground-secondary" : "text-foreground-secondary/80"
-                            }`}
-                          >
-                            {step.summary}
-                          </p>
-                        </div>
-                      </motion.button>
-                    );
-                  })}
-                </div>
               </div>
             </motion.div>
 
@@ -888,6 +764,46 @@ export default function EntryPage() {
             </motion.div>
           </div>
         </main>
+
+        {/* How it works — Unified Mobile & Desktop Cards */}
+        <section
+          id="how-it-works"
+          className="relative z-10 w-full max-w-6xl mx-auto px-5 sm:px-6 lg:px-8 py-10 sm:py-14 border-t border-border/70 scroll-mt-20"
+        >
+          <div className="flex items-baseline justify-between gap-4 mb-6">
+            <h2 className="font-editorial text-2xl sm:text-3xl font-normal text-foreground tracking-tight">
+              How it works
+            </h2>
+            <span className="text-xs font-medium text-foreground-secondary">
+              Under 2 minutes
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {PRODUCT_STEPS.map((step) => (
+              <motion.div
+                key={step.title}
+                whileHover={shouldReduceMotion ? undefined : { y: -2 }}
+                transition={{ duration: DURATION.micro, ease: EASING.easeOutCubic }}
+                className="rounded-2xl border border-border/80 bg-surface/75 backdrop-blur-sm p-4 sm:p-5 flex flex-col gap-3 shadow-2xs"
+              >
+                <div className="size-10 rounded-xl bg-primary/12 border border-primary/25 text-primary flex items-center justify-center shrink-0">
+                  <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+                    {step.icon}
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-display text-sm sm:text-base font-semibold text-foreground leading-snug">
+                    {step.title}
+                  </h3>
+                  <p className="mt-1.5 text-xs sm:text-[13px] text-foreground-secondary leading-relaxed">
+                    {step.summary}
+                  </p>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </section>
 
         {/* Common Questions */}
         <section className="relative z-10 w-full max-w-6xl mx-auto px-5 sm:px-6 lg:px-8 py-12 sm:py-18 border-t border-border/70">

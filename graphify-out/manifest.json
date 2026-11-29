@@ -1134,9 +1134,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/EntryPage.tsx": {
-    "mtime": 1795988790.7019458,
-    "seen": 1795988826.789383,
-    "ast_hash": "0cda016fada784542772c2b3da4108ad",
+    "mtime": 1795988999.1081934,
+    "seen": 1795989053.532834,
+    "ast_hash": "39b72d653252a2a09996388f6d7e3fa4",
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/ForgotPasswordPage.tsx": {
@@ -2016,9 +2016,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/__tests__/entryPageExplanation.test.tsx": {
-    "mtime": 1795988454.4625254,
-    "seen": 1795988501.93957,
-    "ast_hash": "6ee9bee9f5dddbedae87a48fbc675ebb",
+    "mtime": 1795989002.8802946,
+    "seen": 1795989053.5328588,
+    "ast_hash": "cc84f7a93f64f846490272709c47a5f7",
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/__tests__/phase1MotionRefinement.test.tsx": {

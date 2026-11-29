@@ -1,7 +1,7 @@
 # Graph Report - flick-app  (2026-11-30)
 
 ## Corpus Check
-- 319 files · ~460,608 words
+- 319 files · ~460,337 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 11 file(s) not represented in the graph (top: (none) 7, .example 2, .css 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `7379c45b`
+- Built from commit: `52500557`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
