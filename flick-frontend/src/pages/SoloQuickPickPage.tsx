@@ -726,71 +726,69 @@ export default function SoloQuickPickPage() {
     return (
       <article
         key={movie.id}
-        className={`rounded-2xl border border-border bg-card p-4 sm:p-5 flex flex-col gap-4 ${
+        className={`rounded-2xl border border-border bg-card p-4 sm:p-5 flex flex-col gap-3.5 ${
           isSpotlight ? "max-w-xl mx-auto w-full shadow-lg" : ""
         }`}
       >
-        <div className="flex gap-4">
+        <div className="flex gap-3.5 sm:gap-4">
           {movie.poster_url ? (
             <img
               src={movie.poster_url}
               alt={movie.title}
-              className="w-24 h-36 sm:w-28 sm:h-40 object-cover rounded-xl shrink-0 bg-muted"
+              className="w-22 h-33 sm:w-28 sm:h-40 object-cover rounded-xl shrink-0 bg-muted"
             />
           ) : (
-            <div className="w-24 h-36 sm:w-28 sm:h-40 rounded-xl shrink-0 bg-muted flex items-center justify-center text-xs text-muted-foreground">
+            <div className="w-22 h-33 sm:w-28 sm:h-40 rounded-xl shrink-0 bg-muted flex items-center justify-center text-xs text-muted-foreground">
               No Poster
             </div>
           )}
-          <div className="flex-1 min-w-0 flex flex-col justify-between">
-            <div>
-              <h3 className="text-lg font-semibold text-foreground leading-snug">
-                {movie.title}
-                {movie.release_year ? (
-                  <span className="text-muted-foreground font-normal ml-1.5">
-                    ({movie.release_year})
+          <div className="flex-1 min-w-0 flex flex-col justify-center">
+            <h3 className="text-base sm:text-lg font-semibold text-foreground leading-snug line-clamp-2">
+              {movie.title}
+              {movie.release_year ? (
+                <span className="text-muted-foreground font-normal ml-1.5">
+                  ({movie.release_year})
+                </span>
+              ) : null}
+            </h3>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+              {runtimeLabel && <span>{runtimeLabel}</span>}
+              {typeof movie.rating === "number" && movie.rating > 0 && (
+                <span>★ {movie.rating.toFixed(1)}</span>
+              )}
+            </div>
+            {Array.isArray(movie.genres) && movie.genres.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {movie.genres.slice(0, 3).map((g) => (
+                  <span
+                    key={g}
+                    className="px-2.5 py-0.5 rounded-full text-xs bg-secondary text-secondary-foreground"
+                  >
+                    {g}
                   </span>
-                ) : null}
-              </h3>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                {runtimeLabel && <span>{runtimeLabel}</span>}
-                {typeof movie.rating === "number" && movie.rating > 0 && (
-                  <span>★ {movie.rating.toFixed(1)}</span>
-                )}
+                ))}
               </div>
-              {Array.isArray(movie.genres) && movie.genres.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {movie.genres.slice(0, 3).map((g) => (
-                    <span
-                      key={g}
-                      className="px-2 py-0.5 rounded-full text-[11px] bg-secondary text-secondary-foreground"
-                    >
-                      {g}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="mt-3 flex flex-wrap gap-2">
-              {!committedMovie && (
-                <button
-                  type="button"
-                  onClick={() => handleCommitWatchTonight(movie)}
-                  className="min-h-11 sm:min-h-9 px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer"
-                >
-                  Watch Tonight
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setDetailMovie(movie)}
-                className="min-h-11 sm:min-h-9 px-3 py-2 rounded-xl border border-border text-xs font-medium text-foreground hover:bg-muted active:scale-[0.98] transition-all cursor-pointer"
-              >
-                Details & Trailer
-              </button>
-            </div>
+            )}
           </div>
+        </div>
+
+        <div className={`grid gap-2 ${!committedMovie ? "grid-cols-2" : "grid-cols-1"}`}>
+          {!committedMovie && (
+            <button
+              type="button"
+              onClick={() => handleCommitWatchTonight(movie)}
+              className="min-h-11 px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs sm:text-sm font-semibold hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer"
+            >
+              Watch Tonight
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setDetailMovie(movie)}
+            className="min-h-11 px-3 py-2 rounded-xl border border-border text-xs sm:text-sm font-medium text-foreground hover:bg-muted active:scale-[0.98] transition-all cursor-pointer"
+          >
+            Details & Trailer
+          </button>
         </div>
 
         {typeof movie.id === "number" && (
@@ -846,7 +844,7 @@ export default function SoloQuickPickPage() {
   };
 
   const renderMoodChoices = () => (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+    <div className="grid grid-cols-2 gap-2.5">
       {MOOD_OPTIONS.map((opt) => {
         const active = selectedMood === opt.value;
         return (
@@ -855,7 +853,7 @@ export default function SoloQuickPickPage() {
             type="button"
             aria-pressed={active}
             onClick={() => setSelectedMood(active ? null : opt.value)}
-            className={`min-h-12 px-3.5 py-2.5 rounded-xl border text-left flex items-start gap-3 transition cursor-pointer ${
+            className={`min-h-[72px] p-3 sm:px-3.5 sm:py-3 rounded-2xl border text-left flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-3 transition active:scale-[0.98] cursor-pointer ${
               active
                 ? "border-primary bg-primary/10 text-foreground ring-1 ring-primary/30"
                 : "border-border/80 bg-card/60 text-foreground hover:bg-muted/70"
@@ -863,15 +861,19 @@ export default function SoloQuickPickPage() {
           >
             <span
               aria-hidden="true"
-              className={`material-symbols-outlined text-[20px] mt-0.5 shrink-0 ${
+              className={`material-symbols-outlined text-[20px] shrink-0 ${
                 active ? "text-primary" : "text-muted-foreground"
               }`}
             >
               {opt.icon}
             </span>
             <span className="min-w-0">
-              <span className="block text-sm font-semibold leading-tight">{opt.label}</span>
-              <span className="block text-xs text-muted-foreground mt-0.5">{opt.hint}</span>
+              <span className="block text-[13px] sm:text-sm font-semibold leading-tight">
+                {opt.label}
+              </span>
+              <span className="block text-[11px] sm:text-xs text-muted-foreground mt-0.5 leading-snug line-clamp-2">
+                {opt.hint}
+              </span>
             </span>
           </button>
         );
@@ -885,26 +887,28 @@ export default function SoloQuickPickPage() {
         No preferences are applied unless you choose them.
       </p>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-muted-foreground mr-1">Intensity</span>
-        {INTENSITY_OPTIONS.map((opt) => {
-          const active = selectedIntensity === opt.value;
-          return (
-            <button
-              key={opt.value}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setSelectedIntensity(active ? null : opt.value)}
-              className={`min-h-9 px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
-                active
-                  ? "bg-primary text-primary-foreground border-primary"
-                  : "bg-background text-foreground border-border hover:bg-muted"
-              }`}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
+      <div className="space-y-1.5">
+        <span className="text-xs font-medium text-muted-foreground block">Intensity</span>
+        <div className="flex flex-wrap gap-2">
+          {INTENSITY_OPTIONS.map((opt) => {
+            const active = selectedIntensity === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSelectedIntensity(active ? null : opt.value)}
+                className={`min-h-11 sm:min-h-9 px-3.5 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
+                  active
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-background text-foreground border-border hover:bg-muted"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -914,7 +918,7 @@ export default function SoloQuickPickPage() {
             aria-label="Language"
             value={selectedLanguage ?? ""}
             onChange={(e) => setSelectedLanguage(e.target.value || null)}
-            className="w-full min-h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="w-full min-h-11 sm:min-h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <option value="">Any language</option>
             {languageOptions.map((lang) => (
@@ -931,7 +935,7 @@ export default function SoloQuickPickPage() {
             aria-label="Release era"
             value={selectedEra ?? ""}
             onChange={(e) => setSelectedEra(e.target.value || null)}
-            className="w-full min-h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="w-full min-h-11 sm:min-h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {ERA_OPTIONS.map((era) => (
               <option key={era.label} value={era.value ?? ""}>
@@ -946,7 +950,7 @@ export default function SoloQuickPickPage() {
         <span className="text-xs font-medium text-muted-foreground block">
           Maximum runtime
         </span>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-2 pb-0.5">
           {RUNTIME_OPTIONS.map((opt) => {
             const active = maxRuntime === opt.value;
             return (
@@ -955,7 +959,7 @@ export default function SoloQuickPickPage() {
                 type="button"
                 onClick={() => setMaxRuntime(opt.value)}
                 aria-pressed={active}
-                className={`min-h-9 px-3.5 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
+                className={`min-h-11 sm:min-h-9 px-3.5 py-1.5 rounded-xl text-xs font-medium border whitespace-nowrap shrink-0 transition cursor-pointer ${
                   active
                     ? "bg-primary text-primary-foreground border-primary"
                     : "bg-background text-foreground border-border hover:bg-muted"
@@ -984,7 +988,7 @@ export default function SoloQuickPickPage() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setSelectedFormat(opt.value)}
-                className={`min-h-9 px-3.5 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
+                className={`min-h-11 sm:min-h-9 px-3.5 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
                   active
                     ? "bg-primary text-primary-foreground border-primary"
                     : "bg-background text-foreground border-border hover:bg-muted"
@@ -1004,7 +1008,7 @@ export default function SoloQuickPickPage() {
             Movies must match all selected genres
           </span>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-2 pb-1">
           {QUICK_GENRES.map((genre) => {
             const active = selectedGenres.includes(genre);
             return (
@@ -1013,7 +1017,7 @@ export default function SoloQuickPickPage() {
                 type="button"
                 onClick={() => toggleGenre(genre)}
                 aria-pressed={active}
-                className={`min-h-9 px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
+                className={`min-h-11 sm:min-h-9 px-3.5 py-1.5 rounded-full text-xs font-medium border whitespace-nowrap shrink-0 transition cursor-pointer ${
                   active
                     ? "bg-primary text-primary-foreground border-primary"
                     : "bg-background text-foreground border-border hover:bg-muted"
@@ -1039,7 +1043,7 @@ export default function SoloQuickPickPage() {
                 type="button"
                 disabled={loading}
                 onClick={handleClearPreferences}
-                className="text-xs font-medium text-muted-foreground hover:text-foreground underline underline-offset-4 disabled:opacity-50 cursor-pointer"
+                className="min-h-9 px-2 text-xs font-medium text-muted-foreground hover:text-foreground underline underline-offset-4 disabled:opacity-50 cursor-pointer"
               >
                 Clear
               </button>
@@ -1054,7 +1058,7 @@ export default function SoloQuickPickPage() {
           type="button"
           aria-expanded={showPreferences}
           onClick={() => setShowPreferences((prev) => !prev)}
-          className="min-h-10 inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground transition cursor-pointer"
+          className="min-h-11 sm:min-h-10 inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground transition cursor-pointer"
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
             {showPreferences ? "expand_less" : "expand_more"}
@@ -1075,7 +1079,7 @@ export default function SoloQuickPickPage() {
       </div>
 
       {mode === "deck" && (
-        <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-border/60">
+        <div className="flex items-center gap-2.5 pt-3 border-t border-border/60">
           <button
             type="button"
             disabled={loading}
@@ -1086,7 +1090,7 @@ export default function SoloQuickPickPage() {
               setShowFilters(false);
               fetchDeck(swipedIds.length > 0 ? { excludeIds: swipedIds } : undefined);
             }}
-            className="min-h-10 px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
+            className="flex-1 sm:flex-none min-h-11 px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
           >
             {loading ? "Finding movies…" : "Apply Filters"}
           </button>
@@ -1098,7 +1102,7 @@ export default function SoloQuickPickPage() {
                 setShowFilters(false);
                 handleRelaxFilters();
               }}
-              className="min-h-10 px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-muted disabled:opacity-50 transition cursor-pointer ml-auto"
+              className="min-h-11 px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-muted disabled:opacity-50 transition cursor-pointer sm:ml-auto"
             >
               Reset all
             </button>
@@ -1114,63 +1118,65 @@ export default function SoloQuickPickPage() {
 
       <main
         className={`flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 ${
-          phase === "deck" ? "py-3 sm:py-5" : "py-5 sm:py-7"
+          phase === "deck" ? "py-2.5 sm:py-4" : "py-4 sm:py-7"
         }`}
       >
-        <div
-          className={`flex items-center justify-between gap-3 ${
-            phase === "setup" ? "mb-5" : phase === "deck" ? "mb-3 sm:mb-4" : "mb-5"
-          }`}
-        >
-          <div>
-            <p className="text-xs uppercase tracking-widest text-muted-foreground">
-              Solo Quick-Pick
-            </p>
-            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight mt-0.5">
+        {phase === "setup" ? (
+          <div className="mb-4 sm:mb-5">
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
               What are we watching tonight?
             </h1>
-            {phase === "setup" && (
-              <p className="text-sm text-muted-foreground mt-1">
-                Pick a mood or skip straight to recommendations — no need to overthink it.
-              </p>
-            )}
+            <p className="text-sm text-muted-foreground mt-1">
+              Pick a mood or skip straight to recommendations — no need to overthink it.
+            </p>
           </div>
-          {phase !== "setup" && (
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowFilters(false);
-                  setPhase("setup");
-                }}
-                className="min-h-10 sm:min-h-9 px-3 py-1.5 rounded-xl border border-border text-xs font-medium hover:bg-muted transition cursor-pointer"
-              >
-                Change Setup
-              </button>
-              <button
-                type="button"
-                aria-expanded={showFilters}
-                onClick={() => {
-                  setShowFilters((prev) => {
-                    const next = !prev;
-                    if (next) setShowPreferences(true);
-                    return next;
-                  });
-                }}
-                className={`min-h-10 sm:min-h-9 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition cursor-pointer ${
-                  showFilters || activeFilterCount > 0
-                    ? "border-primary/40 bg-primary/10 text-primary"
-                    : "border-border hover:bg-muted"
-                }`}
-              >
-                <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
-                  tune
-                </span>
-                <span>{activeFilterCount > 0 ? `Filters (${activeFilterCount})` : "Filters"}</span>
-              </button>
-            </div>
-          )}
-        </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2 mb-3 sm:mb-4 min-h-11">
+            <button
+              type="button"
+              onClick={() => {
+                setShowFilters(false);
+                setPhase("setup");
+              }}
+              className="min-h-11 sm:min-h-9 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border text-xs font-medium hover:bg-muted transition cursor-pointer shrink-0"
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
+                arrow_back
+              </span>
+              <span>Change Setup</span>
+            </button>
+
+            <span className="text-xs font-medium text-muted-foreground truncate">
+              {phase === "deck"
+                ? `${currentIndex + 1} / ${deck.length}`
+                : committedMovie
+                ? "Locked in"
+                : "Your picks"}
+            </span>
+
+            <button
+              type="button"
+              aria-expanded={showFilters}
+              onClick={() => {
+                setShowFilters((prev) => {
+                  const next = !prev;
+                  if (next) setShowPreferences(true);
+                  return next;
+                });
+              }}
+              className={`min-h-11 sm:min-h-9 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition cursor-pointer shrink-0 ${
+                showFilters || activeFilterCount > 0
+                  ? "border-primary/40 bg-primary/10 text-primary"
+                  : "border-border hover:bg-muted"
+              }`}
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-[15px]">
+                tune
+              </span>
+              <span>{activeFilterCount > 0 ? `Filters (${activeFilterCount})` : "Filters"}</span>
+            </button>
+          </div>
+        )}
 
         {error && (
           <div
@@ -1183,7 +1189,7 @@ export default function SoloQuickPickPage() {
                 type="button"
                 disabled={loading}
                 onClick={() => fetchDeck()}
-                className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition shrink-0"
+                className="min-h-10 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition shrink-0"
               >
                 Try Again
               </button>
@@ -1192,12 +1198,35 @@ export default function SoloQuickPickPage() {
         )}
 
         {phase !== "setup" && showFilters && (
-          <section
-            aria-label="Movie filters"
-            className="mb-4 rounded-2xl border border-border bg-card p-4 sm:p-5"
+          <div
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowFilters(false);
+            }}
           >
-            {renderPreferencesDrawer("deck")}
-          </section>
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-label="Movie filters"
+              className="w-full sm:max-w-lg max-h-[85dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-border bg-card p-4 sm:p-5 shadow-2xl space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2 pb-1">
+                <div className="w-10 h-1 rounded-full bg-border mx-auto sm:hidden absolute left-1/2 -translate-x-1/2 top-2" />
+                <h2 className="text-base font-semibold text-foreground">Filters</h2>
+                <button
+                  type="button"
+                  aria-label="Close filters"
+                  onClick={() => setShowFilters(false)}
+                  className="size-11 sm:size-9 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition cursor-pointer"
+                >
+                  <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+                    close
+                  </span>
+                </button>
+              </div>
+              {renderPreferencesDrawer("deck")}
+            </section>
+          </div>
         )}
 
         {phase === "setup" && loading && (
@@ -1216,7 +1245,7 @@ export default function SoloQuickPickPage() {
         )}
 
         {phase === "setup" && !loading && (
-          <section aria-label="Solo Quick-Pick setup" className="space-y-5">
+          <section aria-label="Solo Quick-Pick setup" className="space-y-4 sm:space-y-5">
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-medium text-foreground">
@@ -1227,7 +1256,7 @@ export default function SoloQuickPickPage() {
                     type="button"
                     disabled={loading}
                     onClick={handleClearPreferences}
-                    className="text-xs font-medium text-muted-foreground hover:text-foreground underline underline-offset-4 disabled:opacity-50 cursor-pointer"
+                    className="min-h-9 px-2 text-xs font-medium text-muted-foreground hover:text-foreground underline underline-offset-4 disabled:opacity-50 cursor-pointer"
                   >
                     Clear
                   </button>
@@ -1236,7 +1265,7 @@ export default function SoloQuickPickPage() {
               {renderMoodChoices()}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <div className="space-y-2.5 sm:space-y-0 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 pt-1">
               <button
                 type="button"
                 disabled={loading}
@@ -1244,28 +1273,30 @@ export default function SoloQuickPickPage() {
                   setShowFilters(false);
                   fetchDeck();
                 }}
-                className="min-h-11 px-6 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
+                className="w-full sm:w-auto min-h-12 sm:min-h-11 px-6 py-2.5 rounded-2xl sm:rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 active:scale-[0.99] disabled:opacity-50 transition cursor-pointer"
               >
                 {loading ? "Finding movies…" : "Find me a movie"}
               </button>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => fetchDeck({ mode: "surprise" })}
-                className="min-h-11 px-4 py-2.5 rounded-xl border border-border bg-background text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50 transition cursor-pointer"
-              >
-                Surprise me
-              </button>
-              {setupMeta?.has_taste_history && (
+              <div className={`grid gap-2.5 sm:flex sm:items-center ${setupMeta?.has_taste_history ? "grid-cols-2" : "grid-cols-1"}`}>
                 <button
                   type="button"
                   disabled={loading}
-                  onClick={() => fetchDeck({ mode: "taste" })}
+                  onClick={() => fetchDeck({ mode: "surprise" })}
                   className="min-h-11 px-4 py-2.5 rounded-xl border border-border bg-background text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50 transition cursor-pointer"
                 >
-                  Use My Taste
+                  Surprise me
                 </button>
-              )}
+                {setupMeta?.has_taste_history && (
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => fetchDeck({ mode: "taste" })}
+                    className="min-h-11 px-4 py-2.5 rounded-xl border border-border bg-background text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50 transition cursor-pointer"
+                  >
+                    Use My Taste
+                  </button>
+                )}
+              </div>
             </div>
 
             {renderPreferencesDrawer("setup")}
@@ -1273,7 +1304,7 @@ export default function SoloQuickPickPage() {
         )}
 
         {phase === "deck" && currentMovie && (
-          <section className="space-y-3">
+          <section className="space-y-2.5 sm:space-y-3">
             {isPartialDeck && poolInfo && (
               <div
                 role="status"
@@ -1340,7 +1371,41 @@ export default function SoloQuickPickPage() {
             </div>
 
             {/* Card Stack Stage */}
-            <div className="relative w-full h-[min(48dvh,390px)] sm:h-[405px] flex items-center justify-center overflow-visible">
+            <div className="relative w-full h-[min(56dvh,450px)] sm:h-[430px] flex items-center justify-center overflow-visible">
+              {/* Floating swipe feedback */}
+              <div
+                className="absolute top-2 left-1/2 -translate-x-1/2 z-30 pointer-events-none"
+                aria-live="polite"
+              >
+                <AnimatePresence mode="wait">
+                  {swipeNotice && (
+                    <motion.span
+                      key={swipeNotice.text}
+                      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.96 }}
+                      transition={{ duration: 0.16 }}
+                      className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium border shadow-md backdrop-blur-md max-w-[260px] truncate ${
+                        swipeNotice.tone === "shortlist"
+                          ? "bg-primary/90 border-primary text-primary-foreground"
+                          : swipeNotice.tone === "pass"
+                          ? "bg-card/90 border-border text-foreground"
+                          : "bg-card/90 border-border text-foreground"
+                      }`}
+                    >
+                      <span aria-hidden="true" className="material-symbols-outlined text-[13px]">
+                        {swipeNotice.tone === "shortlist"
+                          ? "bookmark_added"
+                          : swipeNotice.tone === "pass"
+                          ? "close"
+                          : "undo"}
+                      </span>
+                      <span className="truncate">{swipeNotice.text}</span>
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </div>
+
               {/* Underneath preview card for stack depth */}
               {nextMovie && (
                 <div
@@ -1393,38 +1458,9 @@ export default function SoloQuickPickPage() {
                 </p>
               )}
 
-            {/* Apple HIG Tactile Control Dock */}
-            <div className="max-w-md mx-auto pt-0.5 space-y-2.5">
-              <div className="min-h-6 flex items-center justify-center" aria-live="polite">
-                <AnimatePresence mode="wait">
-                  {swipeNotice && (
-                    <motion.span
-                      key={swipeNotice.text}
-                      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.96 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -3, scale: 0.96 }}
-                      transition={{ duration: 0.16 }}
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium border max-w-xs truncate pointer-events-none ${
-                        swipeNotice.tone === "shortlist"
-                          ? "bg-primary/10 border-primary/25 text-primary"
-                          : swipeNotice.tone === "pass"
-                          ? "bg-surface-secondary border-border text-foreground-secondary"
-                          : "bg-surface border-border text-foreground"
-                      }`}
-                    >
-                      <span aria-hidden="true" className="material-symbols-outlined text-[13px]">
-                        {swipeNotice.tone === "shortlist"
-                          ? "bookmark_added"
-                          : swipeNotice.tone === "pass"
-                          ? "close"
-                          : "undo"}
-                      </span>
-                      <span className="truncate">{swipeNotice.text}</span>
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </div>
-              <div className="flex items-center justify-center gap-5 sm:gap-7">
+            {/* Unified Single-Row Tactile Control Dock */}
+            <div className="max-w-md mx-auto pt-1 space-y-2">
+              <div className="flex items-center justify-center gap-3 sm:gap-5">
                 {/* Undo */}
                 <div className="flex flex-col items-center gap-1">
                   <motion.button
@@ -1438,13 +1474,13 @@ export default function SoloQuickPickPage() {
                     onClick={handleUndo}
                     aria-label="Undo"
                     title="Undo (Z)"
-                    className={`size-11 sm:size-12 rounded-full border flex items-center justify-center shadow-sm transition-all touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    className={`size-11 rounded-full border flex items-center justify-center shadow-sm transition-all touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                       !actionsDisabled && undoHistory.length > 0
                         ? "border-border bg-card text-foreground hover:bg-muted hover:scale-105 cursor-pointer"
                         : "border-border/50 bg-card/40 text-muted-foreground/40 cursor-not-allowed"
                     }`}
                   >
-                    <span aria-hidden="true" className="material-symbols-outlined text-[20px]">undo</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-[19px]">undo</span>
                   </motion.button>
                   <span className="text-[11px] font-medium text-muted-foreground">Undo</span>
                 </div>
@@ -1458,15 +1494,38 @@ export default function SoloQuickPickPage() {
                     onClick={() => handleSwipe("dislike")}
                     aria-label="Pass"
                     title="Pass (←)"
-                    className={`size-13 sm:size-14 rounded-full border flex items-center justify-center shadow-sm transition-all touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error ${
+                    className={`size-12 sm:size-13 rounded-full border flex items-center justify-center shadow-sm transition-all touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error ${
                       !actionsDisabled
                         ? "border-error/35 bg-surface text-error hover:border-error hover:bg-error/10 hover:scale-105 cursor-pointer"
                         : "border-border/50 bg-surface/40 text-foreground-secondary/40 cursor-not-allowed"
                     }`}
                   >
-                    <span aria-hidden="true" className="material-symbols-outlined text-[24px]">close</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-[22px]">close</span>
                   </motion.button>
                   <span className="text-[11px] font-medium text-foreground-secondary">Pass</span>
+                </div>
+
+                {/* Watch Tonight (Center Primary CTA) */}
+                <div className="flex flex-col items-center gap-1">
+                  <motion.button
+                    type="button"
+                    whileTap={!actionsDisabled && !prefersReducedMotion ? { scale: 0.97 } : undefined}
+                    disabled={actionsDisabled}
+                    onClick={() => handleCommitWatchTonight(currentMovie)}
+                    className="min-h-12 sm:min-h-13 px-4 sm:px-6 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground text-xs sm:text-sm font-semibold tracking-tight shadow-sm hover:shadow-md disabled:opacity-40 transition-all inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="material-symbols-outlined text-[18px]"
+                      style={{ fontVariationSettings: "'FILL' 1" }}
+                    >
+                      play_arrow
+                    </span>
+                    <span>Watch Tonight</span>
+                  </motion.button>
+                  <span className="text-[11px] font-medium text-transparent select-none" aria-hidden="true">
+                    Pick
+                  </span>
                 </div>
 
                 {/* Shortlist */}
@@ -1478,7 +1537,7 @@ export default function SoloQuickPickPage() {
                     onClick={() => handleSwipe("like")}
                     aria-label="Shortlist"
                     title="Shortlist (→)"
-                    className={`size-13 sm:size-14 rounded-full border flex items-center justify-center shadow-sm transition-all touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    className={`size-12 sm:size-13 rounded-full border flex items-center justify-center shadow-sm transition-all touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                       !actionsDisabled
                         ? "border-primary/45 bg-primary/12 text-primary hover:bg-primary/20 hover:border-primary hover:scale-105 cursor-pointer"
                         : "border-border/50 bg-surface/40 text-foreground-secondary/40 cursor-not-allowed"
@@ -1486,7 +1545,7 @@ export default function SoloQuickPickPage() {
                   >
                     <span
                       aria-hidden="true"
-                      className="material-symbols-outlined text-[24px]"
+                      className="material-symbols-outlined text-[22px]"
                       style={{ fontVariationSettings: "'FILL' 1" }}
                     >
                       bookmark_add
@@ -1494,26 +1553,6 @@ export default function SoloQuickPickPage() {
                   </motion.button>
                   <span className="text-[11px] font-semibold text-foreground">Shortlist</span>
                 </div>
-              </div>
-
-              {/* Single Prominent Primary CTA (Apple HIG Buttons Guidance) */}
-              <div className="flex justify-center">
-                <motion.button
-                  type="button"
-                  whileTap={!actionsDisabled && !prefersReducedMotion ? { scale: 0.97 } : undefined}
-                  disabled={actionsDisabled}
-                  onClick={() => handleCommitWatchTonight(currentMovie)}
-                  className="min-h-[44px] px-7 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-semibold tracking-tight shadow-sm hover:shadow-md disabled:opacity-40 transition-all inline-flex items-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="material-symbols-outlined text-[20px]"
-                    style={{ fontVariationSettings: "'FILL' 1" }}
-                  >
-                    play_arrow
-                  </span>
-                  <span>Watch Tonight</span>
-                </motion.button>
               </div>
 
               {/* Desktop Keyboard Shortcut Guide */}
@@ -1561,11 +1600,11 @@ export default function SoloQuickPickPage() {
         )}
 
         {phase === "decision" && (
-          <section className="space-y-6">
+          <section className="space-y-5">
             {committedMovie ? (
               <div className="space-y-4">
                 <div className="text-center space-y-1">
-                  <p className="text-xs uppercase tracking-widest text-primary font-semibold">
+                  <p className="text-sm font-semibold text-primary">
                     Locked In For Tonight
                   </p>
                   <h2 className="text-2xl font-semibold">Enjoy your movie night</h2>
@@ -1575,7 +1614,7 @@ export default function SoloQuickPickPage() {
             ) : shortlisted.length === 1 ? (
               <div className="space-y-4">
                 <div className="text-center space-y-1">
-                  <p className="text-xs uppercase tracking-widest text-primary font-semibold">
+                  <p className="text-sm font-semibold text-primary">
                     Your Solo Pick
                   </p>
                   <h2 className="text-2xl font-semibold">One clear standout</h2>
@@ -1585,7 +1624,7 @@ export default function SoloQuickPickPage() {
             ) : shortlisted.length >= 2 ? (
               <div className="space-y-4">
                 <div className="text-center space-y-1">
-                  <p className="text-xs uppercase tracking-widest text-primary font-semibold">
+                  <p className="text-sm font-semibold text-primary">
                     Finalists
                   </p>
                   <h2 className="text-2xl font-semibold">

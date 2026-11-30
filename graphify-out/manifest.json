@@ -954,9 +954,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/public/manifest.json": {
-    "mtime": 1795783922.0605347,
-    "seen": 1795783994.203784,
-    "ast_hash": "c91248f7c60c7f5c75a37c3c3f4869ab",
+    "mtime": 1796021676.0564425,
+    "seen": 1796021719.44786,
+    "ast_hash": "c0745b2bde8e0c6fcb622b4aa80eefd2",
     "semantic_hash": ""
   },
   "flick-frontend/public/sw.js": {
@@ -984,9 +984,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/App.tsx": {
-    "mtime": 1795867108.8801653,
-    "seen": 1795867549.655199,
-    "ast_hash": "a691d92e17a7735cf803d9b70d81cd0a",
+    "mtime": 1796021699.0087144,
+    "seen": 1796021719.447865,
+    "ast_hash": "2784eb5bfcf96f263372ef1f1dff64d0",
     "semantic_hash": ""
   },
   "flick-frontend/src/app/router.tsx": {
@@ -1374,9 +1374,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/index.html": {
-    "mtime": 1795985713.173058,
-    "seen": 1795988155.883976,
-    "ast_hash": "643dc317e7a73f4eec8bf4d2866da74f",
+    "mtime": 1796021677.6053317,
+    "seen": 1796021719.448,
+    "ast_hash": "5c6add36a9d48f6bdddd0cf7fa04d14d",
     "semantic_hash": ""
   },
   "flick-frontend/src/assets/designs/active_swiping_interface_1/code.html": {
@@ -2352,9 +2352,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/SoloQuickPickPage.tsx": {
-    "mtime": 1795976980.7321389,
-    "seen": 1795978709.37884,
-    "ast_hash": "0996f194ced75679b29e59492781647c",
+    "mtime": 1796027327.0927615,
+    "seen": 1796027369.680118,
+    "ast_hash": "142d3675235923c7b277935bb1061382",
     "semantic_hash": ""
   },
   "flick-frontend/src/__tests__/onboardingStreamlining.test.tsx": {
@@ -2585,10 +2585,1210 @@
     "ast_hash": "7d25472dc69db730d51ba0c77d0db254",
     "semantic_hash": ""
   },
+  "flick-frontend/src/components/PwaInstallPrompt.tsx": {
+    "mtime": 1796021695.0707815,
+    "seen": 1796021719.4478872,
+    "ast_hash": "5c33964ebc6b4784520b530ee3751d5c",
+    "semantic_hash": ""
+  },
+  "flick-frontend/public/icons/apple-touch-icon.png": {
+    "mtime": 1796021666.3331816,
+    "seen": 1796021719.448054,
+    "ast_hash": "75741e849a687e0c1b3dd3a3b139d7b9",
+    "semantic_hash": ""
+  },
+  "flick-frontend/public/icons/icon-192.png": {
+    "mtime": 1796021663.1353061,
+    "seen": 1796021719.448055,
+    "ast_hash": "8a29ce344c8e1ee06142d69ef736b24d",
+    "semantic_hash": ""
+  },
+  "flick-frontend/public/icons/icon-512-maskable.png": {
+    "mtime": 1796021665.289727,
+    "seen": 1796021719.448055,
+    "ast_hash": "8011ae109f127710c3fe63cddaab1188",
+    "semantic_hash": ""
+  },
+  "flick-frontend/public/icons/icon-512.png": {
+    "mtime": 1796021664.233778,
+    "seen": 1796021719.448056,
+    "ast_hash": "fa78df6a2a2a574f3c6f5806872846a2",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/.hyperframes/artifacts/checks/d562939d-5706-4181-9aa8-a2f7e40711c3.json": {
+    "mtime": 1796022917.0228536,
+    "seen": 1796027369.680008,
+    "ast_hash": "2ffc3ed60881696cf97539f7f2a80fc6",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/.hyperframes/artifacts/checks/f96be37a-c4a9-49f5-bce4-257b4cd19fa2.json": {
+    "mtime": 1796022867.1606724,
+    "seen": 1796027369.680009,
+    "ast_hash": "ae26dc491a84e3d04b0397ff214ad8e6",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/.hyperframes/cache/check.json": {
+    "mtime": 1796023623.591263,
+    "seen": 1796027369.68001,
+    "ast_hash": "8e717493fe848568a60d8b2d7cd9d9aa",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/.hyperframes/video-state.json": {
+    "mtime": 1796023670.3190548,
+    "seen": 1796027369.680011,
+    "ast_hash": "c114da1e4b7817a14319ebad6f0e93fe",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/logs/console-errors-video1.json": {
+    "mtime": 1796027328.2778888,
+    "seen": 1796027369.680012,
+    "ast_hash": "d751713988987e9331980363e24189ce",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/logs/network-errors-video1.json": {
+    "mtime": 1796027328.2779753,
+    "seen": 1796027369.680013,
+    "ast_hash": "d751713988987e9331980363e24189ce",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/logs/production-log-video1.json": {
+    "mtime": 1796027328.2777493,
+    "seen": 1796027369.6800141,
+    "ast_hash": "d45602bd7330698102640b29397463ec",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/playwright-helpers.cjs": {
+    "mtime": 1796027271.8241534,
+    "seen": 1796027369.680015,
+    "ast_hash": "fe3e3a0fed74088a8096b63c2c76a6d7",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/record-video-1.cjs": {
+    "mtime": 1796027293.8558483,
+    "seen": 1796027369.680015,
+    "ast_hash": "df45062a3c3082ed5c02f4fe820d2bb5",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video1/posters.json": {
+    "mtime": 1796027304.065381,
+    "seen": 1796027369.6800158,
+    "ast_hash": "4d6810903a472a1184cef0dddaa1bac8",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/package.json": {
+    "mtime": 1796024905.9826112,
+    "seen": 1796027369.680017,
+    "ast_hash": "d9ebc07a8bdd83ee52f5174b7c19038a",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/record-clips.cjs": {
+    "mtime": 1796025230.009178,
+    "seen": 1796027369.680018,
+    "ast_hash": "19f67397ba6b96abea3abb0bb922a579",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/src/Root.tsx": {
+    "mtime": 1796025253.5923426,
+    "seen": 1796027369.680019,
+    "ast_hash": "0ed6b914bfc777fd59cb6c696414bd1c",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/src/SharedUI.tsx": {
+    "mtime": 1796025269.9205594,
+    "seen": 1796027369.6800199,
+    "ast_hash": "02e27a8cd520676328497c8bf69776a2",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/src/Video1Solo.tsx": {
+    "mtime": 1796025301.3140595,
+    "seen": 1796027369.6800199,
+    "ast_hash": "5939cd8c637ec51b742549d48d29cf4a",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/src/Video2Friends.tsx": {
+    "mtime": 1796025302.397537,
+    "seen": 1796027369.680021,
+    "ast_hash": "ece63a7c0e933ba30a6502f5aa40015a",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/src/index.ts": {
+    "mtime": 1796025251.9503696,
+    "seen": 1796027369.680022,
+    "ast_hash": "d92d9dee1ab16aa44a75ae7fbfb843ca",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/.hyperframes/artifacts/checks/9e819009-1b3f-4c5a-8ff9-4d42a55a7fff.json": {
+    "mtime": 1796024088.286852,
+    "seen": 1796027369.680023,
+    "ast_hash": "efb52c12f077b4c696c84c110730b464",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/.hyperframes/artifacts/checks/f12a8ae2-f4b7-4b22-9329-d4ce965dc225.json": {
+    "mtime": 1796024100.7453804,
+    "seen": 1796027369.6800241,
+    "ast_hash": "f5100f384140bd330818d2160d9a32bb",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/.hyperframes/cache/check.json": {
+    "mtime": 1796024100.7730174,
+    "seen": 1796027369.680025,
+    "ast_hash": "42b69fc7643c18a1796912b5a45b3209",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/.hyperframes/video-state.json": {
+    "mtime": 1796024135.3301456,
+    "seen": 1796027369.680026,
+    "ast_hash": "162f50514fea29af7cf3852c960ccc98",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/.hyperframes/artifacts/checks/3ebc405c-fedd-4018-a867-6ab36132746c.json": {
+    "mtime": 1796024181.820291,
+    "seen": 1796027369.6800268,
+    "ast_hash": "82011303001702a59a87cdeb664fd728",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/.hyperframes/cache/check.json": {
+    "mtime": 1796024181.8507426,
+    "seen": 1796027369.6800268,
+    "ast_hash": "a59a613615352bfb6f4166c2f1230753",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/.hyperframes/video-state.json": {
+    "mtime": 1796024217.620587,
+    "seen": 1796027369.680028,
+    "ast_hash": "1e08fa2f3cfcc096986191fbf9cf654a",
+    "semantic_hash": ""
+  },
+  "brag-output/brag-plan.md": {
+    "mtime": 1796023504.287112,
+    "seen": 1796027369.6801689,
+    "ast_hash": "e693e56c1443a9010d4e72b6343e6a55",
+    "semantic_hash": ""
+  },
+  "brag-output/composition-brief.md": {
+    "mtime": 1796023514.0587702,
+    "seen": 1796027369.6801689,
+    "ast_hash": "e2ff08767ca880ef41bab820b7054894",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/index.html": {
+    "mtime": 1796023631.4806488,
+    "seen": 1796027369.68017,
+    "ast_hash": "10552ba6386e072f4470714224833b34",
+    "semantic_hash": ""
+  },
+  "brag-output/share-copy.txt": {
+    "mtime": 1796022869.2617242,
+    "seen": 1796027369.680171,
+    "ast_hash": "7b58c1c5de3e4f1d30fb44b6087c6f66",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/index.html": {
+    "mtime": 1796024074.4381902,
+    "seen": 1796027369.680172,
+    "ast_hash": "e2bef56c85c6fd92bff00f738df1c633",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/share-copy.txt": {
+    "mtime": 1796024231.9349685,
+    "seen": 1796027369.6801732,
+    "ast_hash": "50543a61576644575d4158172a5e2ed4",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/index.html": {
+    "mtime": 1796024160.7019365,
+    "seen": 1796027369.680174,
+    "ast_hash": "3a266e64523c2d4ce5bf864c1f32b6f0",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/share-copy.txt": {
+    "mtime": 1796024233.5890586,
+    "seen": 1796027369.680175,
+    "ast_hash": "f99171b6fba825eaaeda6f4a33b95cd0",
+    "semantic_hash": ""
+  },
+  "brag-output/brag.jpg": {
+    "mtime": 1796023679.5260632,
+    "seen": 1796027369.680217,
+    "ast_hash": "05a185becd8074fdbc6e757c8b98fb2e",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_10.png": {
+    "mtime": 1796023481.6056423,
+    "seen": 1796027369.6802182,
+    "ast_hash": "c694f9abb98961bb51296d32e8f7568e",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_10_shot_1.png": {
+    "mtime": 1796023481.6063876,
+    "seen": 1796027369.680219,
+    "ast_hash": "c07e8a81dc2685755a6e84f3dbb98497",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_12.png": {
+    "mtime": 1796023481.6069531,
+    "seen": 1796027369.68022,
+    "ast_hash": "0a6a1afea50602c71eb69e493828c564",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_12_shot_1.png": {
+    "mtime": 1796023481.607396,
+    "seen": 1796027369.6802208,
+    "ast_hash": "0ab3b62c69d38980102bb2011d9785a0",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_14.png": {
+    "mtime": 1796023481.6086135,
+    "seen": 1796027369.680222,
+    "ast_hash": "01f29cc4b55be256889a59319fe334a0",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_14_shot_1.png": {
+    "mtime": 1796023481.6091466,
+    "seen": 1796027369.680223,
+    "ast_hash": "9ee643821e9758f07587474f8f93ca92",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_16.png": {
+    "mtime": 1796023481.60989,
+    "seen": 1796027369.680223,
+    "ast_hash": "ec4790ee3d9ff01976402788aacf1758",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_18.png": {
+    "mtime": 1796023481.6104405,
+    "seen": 1796027369.680224,
+    "ast_hash": "7438188932afdd8755300ebcc8c71873",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_18_shot_1.png": {
+    "mtime": 1796023481.6110506,
+    "seen": 1796027369.6802251,
+    "ast_hash": "bb99575e4c8166e98a929ba331326cdb",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_2.png": {
+    "mtime": 1796023481.6116016,
+    "seen": 1796027369.680226,
+    "ast_hash": "f3bd8e1ad77a314e20b5c673412d500d",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_20.png": {
+    "mtime": 1796023481.613918,
+    "seen": 1796027369.680227,
+    "ast_hash": "e6ff3cf5f1a6e02c14388a77d952042f",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_20_shot_1.png": {
+    "mtime": 1796023481.6145887,
+    "seen": 1796027369.680228,
+    "ast_hash": "571d5072e185d74a17e1cae16eddfa47",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_22.png": {
+    "mtime": 1796023481.6152,
+    "seen": 1796027369.6802292,
+    "ast_hash": "62b30d66384800aee856a2fa943c52b7",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_22_shot_1.png": {
+    "mtime": 1796023481.6165352,
+    "seen": 1796027369.68023,
+    "ast_hash": "7d15e690b1bbb121f1878fcdd188b34f",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_24.png": {
+    "mtime": 1796023481.6177812,
+    "seen": 1796027369.6802309,
+    "ast_hash": "fda7b68c017f8f7cc06d724ae5665b17",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_24_shot_1.png": {
+    "mtime": 1796023481.6186004,
+    "seen": 1796027369.6802309,
+    "ast_hash": "2844ffb88c7d50ceb68f5eab256a2263",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_26.png": {
+    "mtime": 1796023481.619261,
+    "seen": 1796027369.680232,
+    "ast_hash": "cb7eaccaa18fe0e545f58c53354da1eb",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_26_shot_1.png": {
+    "mtime": 1796023481.620683,
+    "seen": 1796027369.680233,
+    "ast_hash": "a957470acc36c9325bd45533b3c84844",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_28.png": {
+    "mtime": 1796023481.621774,
+    "seen": 1796027369.680234,
+    "ast_hash": "ffe5e0793764781ffd25caa93589c412",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_28_shot_1.png": {
+    "mtime": 1796023481.6226811,
+    "seen": 1796027369.680235,
+    "ast_hash": "f2773446bd4a5d53c6d97602f247d2f0",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_2_shot_1.png": {
+    "mtime": 1796023481.6235945,
+    "seen": 1796027369.680236,
+    "ast_hash": "afa315bacf9931d03fd7e8117ae0d4af",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_30.png": {
+    "mtime": 1796023481.624129,
+    "seen": 1796027369.680237,
+    "ast_hash": "a18270404cb165afc4fa8e8d2ebbf0dc",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_32.png": {
+    "mtime": 1796023481.624975,
+    "seen": 1796027369.680237,
+    "ast_hash": "a36b198ff068341db90dca4d9635bc17",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_32_shot_1.png": {
+    "mtime": 1796023481.625531,
+    "seen": 1796027369.680238,
+    "ast_hash": "0173ab5e554ab42fdecb94e1c8d4027c",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_4.png": {
+    "mtime": 1796023481.6271303,
+    "seen": 1796027369.6802392,
+    "ast_hash": "f356bf6378ae8a92912bb00053b2d3ca",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_4_shot_1.png": {
+    "mtime": 1796023481.6279724,
+    "seen": 1796027369.6802402,
+    "ast_hash": "f356bf6378ae8a92912bb00053b2d3ca",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_6.png": {
+    "mtime": 1796023481.6285121,
+    "seen": 1796027369.6802409,
+    "ast_hash": "94608fd33f7d33252f2a1ed0c38ff407",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_6_shot_1.png": {
+    "mtime": 1796023481.6289716,
+    "seen": 1796027369.6802418,
+    "ast_hash": "31da5cf666740b0e4bf4621099be9a84",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_8.png": {
+    "mtime": 1796023481.6294734,
+    "seen": 1796027369.680243,
+    "ast_hash": "5e9a0608162bd9407d1c6d822d2bc4bf",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/app/step_8_shot_1.png": {
+    "mtime": 1796023481.6297767,
+    "seen": 1796027369.680244,
+    "ast_hash": "48dd4e0e064ec81f7c41713dbcbfb26a",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/img/card-bg-friend.jpg": {
+    "mtime": 1796022775.005231,
+    "seen": 1796027369.680244,
+    "ast_hash": "73098b023a0fea6b7608c0eb90f5fddb",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/img/card-bg-solo.jpg": {
+    "mtime": 1796022775.0080502,
+    "seen": 1796027369.680245,
+    "ast_hash": "4e0e05f06b8db139f32572bd1e97daba",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/img/flick-logo.svg": {
+    "mtime": 1796022775.0027423,
+    "seen": 1796027369.680246,
+    "ast_hash": "4ceb87ebc76b5a65c44830d4aad02001",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/img/flick-mark.svg": {
+    "mtime": 1796022775.0005822,
+    "seen": 1796027369.680247,
+    "ast_hash": "b2d9055348cacb6caf2685d75244e89e",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/img/match-reveal-dark.webp": {
+    "mtime": 1796022775.0125797,
+    "seen": 1796027369.680248,
+    "ast_hash": "1cfa7f718147a6128629aeff1a958b0d",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/img/room-setup-dark.webp": {
+    "mtime": 1796022775.0103304,
+    "seen": 1796027369.680249,
+    "ast_hash": "ad0c2f7d94bad0b51bb02a6ff1debbda",
+    "semantic_hash": ""
+  },
+  "brag-output/flick-friends-remotion.jpg": {
+    "mtime": 1796025540.3757823,
+    "seen": 1796027369.680249,
+    "ast_hash": "d5b743b802937b0fe8cb4eb908303821",
+    "semantic_hash": ""
+  },
+  "brag-output/flick-solo-remotion.jpg": {
+    "mtime": 1796025536.4434462,
+    "seen": 1796027369.6802502,
+    "ast_hash": "d1532150cacca431e2a65c0bbe5a7556",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/img/card-bg-friend.jpg": {
+    "mtime": 1796025073.5821912,
+    "seen": 1796027369.680251,
+    "ast_hash": "73098b023a0fea6b7608c0eb90f5fddb",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/img/card-bg-solo.jpg": {
+    "mtime": 1796025073.578477,
+    "seen": 1796027369.6802518,
+    "ast_hash": "4e0e05f06b8db139f32572bd1e97daba",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/img/flick-mark.svg": {
+    "mtime": 1796025073.5755866,
+    "seen": 1796027369.680253,
+    "ast_hash": "b2d9055348cacb6caf2685d75244e89e",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_10.png": {
+    "mtime": 1796024026.6741953,
+    "seen": 1796027369.680254,
+    "ast_hash": "c694f9abb98961bb51296d32e8f7568e",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_10_shot_1.png": {
+    "mtime": 1796024026.6747184,
+    "seen": 1796027369.680254,
+    "ast_hash": "c07e8a81dc2685755a6e84f3dbb98497",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_12.png": {
+    "mtime": 1796024026.675244,
+    "seen": 1796027369.680255,
+    "ast_hash": "0a6a1afea50602c71eb69e493828c564",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_12_shot_1.png": {
+    "mtime": 1796024026.675786,
+    "seen": 1796027369.680256,
+    "ast_hash": "0ab3b62c69d38980102bb2011d9785a0",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_14.png": {
+    "mtime": 1796024026.6762614,
+    "seen": 1796027369.680257,
+    "ast_hash": "01f29cc4b55be256889a59319fe334a0",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_14_shot_1.png": {
+    "mtime": 1796024026.676865,
+    "seen": 1796027369.680258,
+    "ast_hash": "9ee643821e9758f07587474f8f93ca92",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_16.png": {
+    "mtime": 1796024026.6773283,
+    "seen": 1796027369.680259,
+    "ast_hash": "ec4790ee3d9ff01976402788aacf1758",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_18.png": {
+    "mtime": 1796024026.6776495,
+    "seen": 1796027369.6802602,
+    "ast_hash": "7438188932afdd8755300ebcc8c71873",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_18_shot_1.png": {
+    "mtime": 1796024026.678073,
+    "seen": 1796027369.6802611,
+    "ast_hash": "bb99575e4c8166e98a929ba331326cdb",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_2.png": {
+    "mtime": 1796024026.6784973,
+    "seen": 1796027369.6802611,
+    "ast_hash": "f3bd8e1ad77a314e20b5c673412d500d",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_20.png": {
+    "mtime": 1796024026.6792147,
+    "seen": 1796027369.6802619,
+    "ast_hash": "e6ff3cf5f1a6e02c14388a77d952042f",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_20_shot_1.png": {
+    "mtime": 1796024026.6800158,
+    "seen": 1796027369.6802628,
+    "ast_hash": "571d5072e185d74a17e1cae16eddfa47",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_22.png": {
+    "mtime": 1796024026.6809075,
+    "seen": 1796027369.680264,
+    "ast_hash": "62b30d66384800aee856a2fa943c52b7",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_22_shot_1.png": {
+    "mtime": 1796024026.6815038,
+    "seen": 1796027369.680265,
+    "ast_hash": "7d15e690b1bbb121f1878fcdd188b34f",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_24.png": {
+    "mtime": 1796024026.6829495,
+    "seen": 1796027369.680266,
+    "ast_hash": "fda7b68c017f8f7cc06d724ae5665b17",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_24_shot_1.png": {
+    "mtime": 1796024026.684163,
+    "seen": 1796027369.680266,
+    "ast_hash": "2844ffb88c7d50ceb68f5eab256a2263",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_26.png": {
+    "mtime": 1796024026.6847112,
+    "seen": 1796027369.680267,
+    "ast_hash": "cb7eaccaa18fe0e545f58c53354da1eb",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_26_shot_1.png": {
+    "mtime": 1796024026.6852052,
+    "seen": 1796027369.680268,
+    "ast_hash": "a957470acc36c9325bd45533b3c84844",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_28.png": {
+    "mtime": 1796024026.6857405,
+    "seen": 1796027369.680269,
+    "ast_hash": "ffe5e0793764781ffd25caa93589c412",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_28_shot_1.png": {
+    "mtime": 1796024026.6861775,
+    "seen": 1796027369.6802702,
+    "ast_hash": "f2773446bd4a5d53c6d97602f247d2f0",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_2_shot_1.png": {
+    "mtime": 1796024026.687235,
+    "seen": 1796027369.6802711,
+    "ast_hash": "afa315bacf9931d03fd7e8117ae0d4af",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_30.png": {
+    "mtime": 1796024026.6884608,
+    "seen": 1796027369.6802719,
+    "ast_hash": "a18270404cb165afc4fa8e8d2ebbf0dc",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_32.png": {
+    "mtime": 1796024026.6902177,
+    "seen": 1796027369.6802728,
+    "ast_hash": "a36b198ff068341db90dca4d9635bc17",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_32_shot_1.png": {
+    "mtime": 1796024026.6910129,
+    "seen": 1796027369.6802728,
+    "ast_hash": "0173ab5e554ab42fdecb94e1c8d4027c",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_4.png": {
+    "mtime": 1796024026.6915777,
+    "seen": 1796027369.680274,
+    "ast_hash": "f356bf6378ae8a92912bb00053b2d3ca",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_4_shot_1.png": {
+    "mtime": 1796024026.6921177,
+    "seen": 1796027369.680275,
+    "ast_hash": "f356bf6378ae8a92912bb00053b2d3ca",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_6.png": {
+    "mtime": 1796024026.6925585,
+    "seen": 1796027369.680276,
+    "ast_hash": "94608fd33f7d33252f2a1ed0c38ff407",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_6_shot_1.png": {
+    "mtime": 1796024026.6937256,
+    "seen": 1796027369.680277,
+    "ast_hash": "31da5cf666740b0e4bf4621099be9a84",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_8.png": {
+    "mtime": 1796024026.6947596,
+    "seen": 1796027369.680278,
+    "ast_hash": "5e9a0608162bd9407d1c6d822d2bc4bf",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/app/step_8_shot_1.png": {
+    "mtime": 1796024026.6955934,
+    "seen": 1796027369.680279,
+    "ast_hash": "48dd4e0e064ec81f7c41713dbcbfb26a",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/img/card-bg-friend.jpg": {
+    "mtime": 1796024026.7026231,
+    "seen": 1796027369.68028,
+    "ast_hash": "73098b023a0fea6b7608c0eb90f5fddb",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/img/card-bg-room-code.jpg": {
+    "mtime": 1796024094.994115,
+    "seen": 1796027369.68028,
+    "ast_hash": "3ab7168351dcd312e5e6dac94f0810b4",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/img/card-bg-solo.jpg": {
+    "mtime": 1796024026.7034235,
+    "seen": 1796027369.6802812,
+    "ast_hash": "4e0e05f06b8db139f32572bd1e97daba",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/img/flick-logo.svg": {
+    "mtime": 1796024026.7038229,
+    "seen": 1796027369.680282,
+    "ast_hash": "4ceb87ebc76b5a65c44830d4aad02001",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/img/flick-mark.svg": {
+    "mtime": 1796024026.7041893,
+    "seen": 1796027369.6802828,
+    "ast_hash": "b2d9055348cacb6caf2685d75244e89e",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/img/match-reveal-dark.webp": {
+    "mtime": 1796024026.704676,
+    "seen": 1796027369.6802838,
+    "ast_hash": "1cfa7f718147a6128629aeff1a958b0d",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/img/room-setup-dark.webp": {
+    "mtime": 1796024026.705128,
+    "seen": 1796027369.680285,
+    "ast_hash": "ad0c2f7d94bad0b51bb02a6ff1debbda",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/flick-solo.jpg": {
+    "mtime": 1796024169.3001387,
+    "seen": 1796027369.680286,
+    "ast_hash": "0319d6185b52abdc93b9b901c0acc3a3",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_10.png": {
+    "mtime": 1796024119.3370543,
+    "seen": 1796027369.680287,
+    "ast_hash": "c694f9abb98961bb51296d32e8f7568e",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_10_shot_1.png": {
+    "mtime": 1796024119.3395731,
+    "seen": 1796027369.680287,
+    "ast_hash": "c07e8a81dc2685755a6e84f3dbb98497",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_12.png": {
+    "mtime": 1796024119.336402,
+    "seen": 1796027369.680288,
+    "ast_hash": "0a6a1afea50602c71eb69e493828c564",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_12_shot_1.png": {
+    "mtime": 1796024119.337997,
+    "seen": 1796027369.680289,
+    "ast_hash": "0ab3b62c69d38980102bb2011d9785a0",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_14.png": {
+    "mtime": 1796024119.3377411,
+    "seen": 1796027369.68029,
+    "ast_hash": "01f29cc4b55be256889a59319fe334a0",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_14_shot_1.png": {
+    "mtime": 1796024119.3357093,
+    "seen": 1796027369.6802912,
+    "ast_hash": "9ee643821e9758f07587474f8f93ca92",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_16.png": {
+    "mtime": 1796024119.3382208,
+    "seen": 1796027369.6802921,
+    "ast_hash": "ec4790ee3d9ff01976402788aacf1758",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_18.png": {
+    "mtime": 1796024119.3340497,
+    "seen": 1796027369.680293,
+    "ast_hash": "7438188932afdd8755300ebcc8c71873",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_18_shot_1.png": {
+    "mtime": 1796024119.3390052,
+    "seen": 1796027369.680293,
+    "ast_hash": "bb99575e4c8166e98a929ba331326cdb",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_2.png": {
+    "mtime": 1796024119.335262,
+    "seen": 1796027369.6802938,
+    "ast_hash": "f3bd8e1ad77a314e20b5c673412d500d",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_20.png": {
+    "mtime": 1796024119.3349495,
+    "seen": 1796027369.680295,
+    "ast_hash": "e6ff3cf5f1a6e02c14388a77d952042f",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_20_shot_1.png": {
+    "mtime": 1796024119.3372672,
+    "seen": 1796027369.680296,
+    "ast_hash": "571d5072e185d74a17e1cae16eddfa47",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_22.png": {
+    "mtime": 1796024119.3361583,
+    "seen": 1796027369.680297,
+    "ast_hash": "62b30d66384800aee856a2fa943c52b7",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_22_shot_1.png": {
+    "mtime": 1796024119.339216,
+    "seen": 1796027369.680298,
+    "ast_hash": "7d15e690b1bbb121f1878fcdd188b34f",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_24.png": {
+    "mtime": 1796024119.3332632,
+    "seen": 1796027369.680299,
+    "ast_hash": "fda7b68c017f8f7cc06d724ae5665b17",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_24_shot_1.png": {
+    "mtime": 1796024119.328549,
+    "seen": 1796027369.6803,
+    "ast_hash": "2844ffb88c7d50ceb68f5eab256a2263",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_26.png": {
+    "mtime": 1796024119.3296611,
+    "seen": 1796027369.680301,
+    "ast_hash": "cb7eaccaa18fe0e545f58c53354da1eb",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_26_shot_1.png": {
+    "mtime": 1796024119.3287675,
+    "seen": 1796027369.680301,
+    "ast_hash": "a957470acc36c9325bd45533b3c84844",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_28.png": {
+    "mtime": 1796024119.3375099,
+    "seen": 1796027369.6803021,
+    "ast_hash": "ffe5e0793764781ffd25caa93589c412",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_28_shot_1.png": {
+    "mtime": 1796024119.338824,
+    "seen": 1796027369.680303,
+    "ast_hash": "f2773446bd4a5d53c6d97602f247d2f0",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_2_shot_1.png": {
+    "mtime": 1796024119.3367178,
+    "seen": 1796027369.680304,
+    "ast_hash": "afa315bacf9931d03fd7e8117ae0d4af",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_30.png": {
+    "mtime": 1796024119.3323452,
+    "seen": 1796027369.680305,
+    "ast_hash": "a18270404cb165afc4fa8e8d2ebbf0dc",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_32.png": {
+    "mtime": 1796024119.3292892,
+    "seen": 1796027369.680306,
+    "ast_hash": "a36b198ff068341db90dca4d9635bc17",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_32_shot_1.png": {
+    "mtime": 1796024119.335489,
+    "seen": 1796027369.680307,
+    "ast_hash": "0173ab5e554ab42fdecb94e1c8d4027c",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_4.png": {
+    "mtime": 1796024119.3301108,
+    "seen": 1796027369.680307,
+    "ast_hash": "f356bf6378ae8a92912bb00053b2d3ca",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_4_shot_1.png": {
+    "mtime": 1796024119.3305554,
+    "seen": 1796027369.6803079,
+    "ast_hash": "f356bf6378ae8a92912bb00053b2d3ca",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_6.png": {
+    "mtime": 1796024119.3314238,
+    "seen": 1796027369.680309,
+    "ast_hash": "94608fd33f7d33252f2a1ed0c38ff407",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_6_shot_1.png": {
+    "mtime": 1796024119.3283126,
+    "seen": 1796027369.68031,
+    "ast_hash": "31da5cf666740b0e4bf4621099be9a84",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_8.png": {
+    "mtime": 1796024119.3386395,
+    "seen": 1796027369.680311,
+    "ast_hash": "5e9a0608162bd9407d1c6d822d2bc4bf",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/app/step_8_shot_1.png": {
+    "mtime": 1796024119.3397975,
+    "seen": 1796027369.6803122,
+    "ast_hash": "48dd4e0e064ec81f7c41713dbcbfb26a",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/img/card-bg-friend.jpg": {
+    "mtime": 1796024119.3416326,
+    "seen": 1796027369.680313,
+    "ast_hash": "73098b023a0fea6b7608c0eb90f5fddb",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/img/card-bg-room-code.jpg": {
+    "mtime": 1796024119.343488,
+    "seen": 1796027369.680313,
+    "ast_hash": "3ab7168351dcd312e5e6dac94f0810b4",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/img/card-bg-solo.jpg": {
+    "mtime": 1796024119.3412006,
+    "seen": 1796027369.680314,
+    "ast_hash": "4e0e05f06b8db139f32572bd1e97daba",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/img/flick-logo.svg": {
+    "mtime": 1796024119.3428988,
+    "seen": 1796027369.6803148,
+    "ast_hash": "4ceb87ebc76b5a65c44830d4aad02001",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/img/flick-mark.svg": {
+    "mtime": 1796024119.3431563,
+    "seen": 1796027369.680316,
+    "ast_hash": "b2d9055348cacb6caf2685d75244e89e",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/img/match-reveal-dark.webp": {
+    "mtime": 1796024119.349768,
+    "seen": 1796027369.680317,
+    "ast_hash": "1cfa7f718147a6128629aeff1a958b0d",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/img/room-setup-dark.webp": {
+    "mtime": 1796024119.3407893,
+    "seen": 1796027369.6803179,
+    "ast_hash": "ad0c2f7d94bad0b51bb02a6ff1debbda",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/flick-friends.jpg": {
+    "mtime": 1796024225.4064767,
+    "seen": 1796027369.680319,
+    "ast_hash": "a2a463a6ee0c962833a3346ba8b3e85c",
+    "semantic_hash": ""
+  },
+  "brag-output/brag.mp4": {
+    "mtime": 1796023683.576496,
+    "seen": 1796027369.6803992,
+    "ast_hash": "de03c1d102c768e307fbfb996412584f",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/music/happy-beats-business-moves-vol-9-by-ende-dot-app.mp3": {
+    "mtime": 1796022774.9865782,
+    "seen": 1796027369.6804,
+    "ast_hash": "632c48b00b21e7af98b4a0c123c68d6e",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/sfx/casino/card-slide-1.ogg": {
+    "mtime": 1796022774.9931536,
+    "seen": 1796027369.6804008,
+    "ast_hash": "de1affbe9a474646b72943f875301215",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/sfx/impact/impactBell_heavy_000.ogg": {
+    "mtime": 1796022774.9960268,
+    "seen": 1796027369.6804018,
+    "ast_hash": "59698e3609b413aedcd7d96c27badd4d",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/sfx/impact/impactSoft_medium_001.ogg": {
+    "mtime": 1796022774.998244,
+    "seen": 1796027369.680403,
+    "ast_hash": "daf869c83db8d9799689a01836439d2c",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/sfx/interface/click_003.ogg": {
+    "mtime": 1796022774.9913626,
+    "seen": 1796027369.680404,
+    "ast_hash": "4ca9982997589cb0f2f823741545ef4f",
+    "semantic_hash": ""
+  },
+  "brag-output/composition/assets/sfx/interface/drop_001.ogg": {
+    "mtime": 1796022774.9891589,
+    "seen": 1796027369.680405,
+    "ast_hash": "fdb7c6bd1abf0e06c75f5ef3ee29d5a2",
+    "semantic_hash": ""
+  },
+  "brag-output/flick-friends-remotion.mp4": {
+    "mtime": 1796025544.7584503,
+    "seen": 1796027369.680406,
+    "ast_hash": "6f9e65b9e06f949b6d8356972c5e5b81",
+    "semantic_hash": ""
+  },
+  "brag-output/flick-solo-remotion.mp4": {
+    "mtime": 1796025540.2872882,
+    "seen": 1796027369.680406,
+    "ast_hash": "3adf1f4ce9ff074efd9fe67d010de06b",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video1/v1_flow_solo.mp4": {
+    "mtime": 1796027328.2364738,
+    "seen": 1796027369.680407,
+    "ast_hash": "ce2b662eddc3cac05c3c5c67d1046d61",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video1/v1_flow_solo.webm": {
+    "mtime": 1796027327.7736435,
+    "seen": 1796027369.680408,
+    "ast_hash": "e832117b3212fe692630071064a213d4",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video1/v1_s1_posters.mp4": {
+    "mtime": 1796027306.8529363,
+    "seen": 1796027369.6804092,
+    "ast_hash": "087f190c49131f2315c668f060b72a6b",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video1/v1_s1_posters.webm": {
+    "mtime": 1796027306.5285125,
+    "seen": 1796027369.6804101,
+    "ast_hash": "2f9a2b1ef6d3e8eb9c93c71257dae54b",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video1/v1_s2_enter.mp4": {
+    "mtime": 1796027311.6625843,
+    "seen": 1796027369.6804109,
+    "ast_hash": "0bee5937b882bf54a4e772797778f733",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video1/v1_s2_enter.webm": {
+    "mtime": 1796027311.4902153,
+    "seen": 1796027369.6804109,
+    "ast_hash": "df2f6756d3442daba24914ff7faa13d8",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/audio/bell.ogg": {
+    "mtime": 1796025073.5733972,
+    "seen": 1796027369.6804118,
+    "ast_hash": "59698e3609b413aedcd7d96c27badd4d",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/audio/click.ogg": {
+    "mtime": 1796025073.566225,
+    "seen": 1796027369.680413,
+    "ast_hash": "4ca9982997589cb0f2f823741545ef4f",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/audio/drop.ogg": {
+    "mtime": 1796025073.5688121,
+    "seen": 1796027369.680414,
+    "ast_hash": "fdb7c6bd1abf0e06c75f5ef3ee29d5a2",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/audio/music.mp3": {
+    "mtime": 1796025073.5624866,
+    "seen": 1796027369.680415,
+    "ast_hash": "632c48b00b21e7af98b4a0c123c68d6e",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/audio/swipe.ogg": {
+    "mtime": 1796025073.5712063,
+    "seen": 1796027369.680415,
+    "ast_hash": "de1affbe9a474646b72943f875301215",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/clips/v1_flow_solo.mp4": {
+    "mtime": 1796025292.751724,
+    "seen": 1796027369.680416,
+    "ast_hash": "821d9f36afcfb8c8f1f5cbc71ee76163",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/clips/v1_flow_solo.webm": {
+    "mtime": 1796025261.1858566,
+    "seen": 1796027369.680417,
+    "ast_hash": "cffecf1f1057245d123a24f89014f282",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/clips/v1_s1_posters.mp4": {
+    "mtime": 1796025293.1185668,
+    "seen": 1796027369.680418,
+    "ast_hash": "8d6a290d4bc1b72d32e7b553168413e8",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/clips/v1_s1_posters.webm": {
+    "mtime": 1796025240.040315,
+    "seen": 1796027369.680419,
+    "ast_hash": "c987d33d4ce492ee886af376fde31848",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/clips/v1_s2_home_pick.mp4": {
+    "mtime": 1796025293.3863494,
+    "seen": 1796027369.6804202,
+    "ast_hash": "4c3bfa73251deffeb9ff5669eb5eb7b1",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/clips/v1_s2_home_pick.webm": {
+    "mtime": 1796025247.0813563,
+    "seen": 1796027369.6804202,
+    "ast_hash": "d7ed4e1978184348239de5e67ae2db76",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/clips/v2_flow_friend.mp4": {
+    "mtime": 1796025294.1072495,
+    "seen": 1796027369.680421,
+    "ast_hash": "b8e707d7cf760e50769a0ac13fe1ddce",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/clips/v2_flow_friend.webm": {
+    "mtime": 1796025291.864143,
+    "seen": 1796027369.6804218,
+    "ast_hash": "2ec55bf523e90195f118ebc7a4668d10",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/clips/v2_flow_host.mp4": {
+    "mtime": 1796025294.8136764,
+    "seen": 1796027369.680423,
+    "ast_hash": "03d8df27fb94d185c93d3d3afeee6788",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/clips/v2_flow_host.webm": {
+    "mtime": 1796025291.7314482,
+    "seen": 1796027369.680424,
+    "ast_hash": "20046e040d8235b051df790a0b7e7065",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/music/happy-beats-business-moves-vol-9-by-ende-dot-app.mp3": {
+    "mtime": 1796024026.7107804,
+    "seen": 1796027369.680425,
+    "ast_hash": "632c48b00b21e7af98b4a0c123c68d6e",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/sfx/casino/card-slide-1.ogg": {
+    "mtime": 1796024026.7164292,
+    "seen": 1796027369.680425,
+    "ast_hash": "de1affbe9a474646b72943f875301215",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/sfx/impact/impactBell_heavy_000.ogg": {
+    "mtime": 1796024026.718487,
+    "seen": 1796027369.680426,
+    "ast_hash": "59698e3609b413aedcd7d96c27badd4d",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/sfx/impact/impactSoft_medium_001.ogg": {
+    "mtime": 1796024026.718743,
+    "seen": 1796027369.680427,
+    "ast_hash": "daf869c83db8d9799689a01836439d2c",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/sfx/interface/click_003.ogg": {
+    "mtime": 1796024026.7132719,
+    "seen": 1796027369.680428,
+    "ast_hash": "4ca9982997589cb0f2f823741545ef4f",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/composition/assets/sfx/interface/drop_001.ogg": {
+    "mtime": 1796024026.713671,
+    "seen": 1796027369.680429,
+    "ast_hash": "fdb7c6bd1abf0e06c75f5ef3ee29d5a2",
+    "semantic_hash": ""
+  },
+  "brag-output/video-1-solo/flick-solo.mp4": {
+    "mtime": 1796024173.8223517,
+    "seen": 1796027369.6804302,
+    "ast_hash": "10a8f311b2f446bb804d6ee27c9acc7f",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/music/happy-beats-business-moves-vol-9-by-ende-dot-app.mp3": {
+    "mtime": 1796024119.3448398,
+    "seen": 1796027369.6804311,
+    "ast_hash": "632c48b00b21e7af98b4a0c123c68d6e",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/sfx/casino/card-slide-1.ogg": {
+    "mtime": 1796024119.3462498,
+    "seen": 1796027369.680432,
+    "ast_hash": "de1affbe9a474646b72943f875301215",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/sfx/impact/impactBell_heavy_000.ogg": {
+    "mtime": 1796024119.3473372,
+    "seen": 1796027369.6804328,
+    "ast_hash": "59698e3609b413aedcd7d96c27badd4d",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/sfx/impact/impactSoft_medium_001.ogg": {
+    "mtime": 1796024119.3470585,
+    "seen": 1796027369.6804328,
+    "ast_hash": "daf869c83db8d9799689a01836439d2c",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/sfx/interface/click_003.ogg": {
+    "mtime": 1796024119.3456492,
+    "seen": 1796027369.680434,
+    "ast_hash": "4ca9982997589cb0f2f823741545ef4f",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/composition/assets/sfx/interface/drop_001.ogg": {
+    "mtime": 1796024119.3453887,
+    "seen": 1796027369.680435,
+    "ast_hash": "fdb7c6bd1abf0e06c75f5ef3ee29d5a2",
+    "semantic_hash": ""
+  },
+  "brag-output/video-2-friends/flick-friends.mp4": {
+    "mtime": 1796024230.1784668,
+    "seen": 1796027369.680436,
+    "ast_hash": "590e6ffa2470e6634cfe9351c9f08003",
+    "semantic_hash": ""
+  },
   "backend/package-lock.json": {
     "mtime": 1767959798.2887497,
     "seen": 1793260949.42642,
     "ast_hash": "e1b2663712f6f381af238b7a8833478a",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/package-lock.json": {
+    "mtime": 1796024906.001289,
+    "seen": 1796027369.680438,
+    "ast_hash": "84d35b22e04f3907f22536205f574924",
     "semantic_hash": ""
   },
   "flick-frontend/package-lock.json": {
