@@ -1134,9 +1134,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/EntryPage.tsx": {
-    "mtime": 1795988999.1081934,
-    "seen": 1795989053.532834,
-    "ast_hash": "39b72d653252a2a09996388f6d7e3fa4",
+    "mtime": 1796060515.8848045,
+    "seen": 1796060579.4661188,
+    "ast_hash": "461fc85dbf73ad085efdfbf7ceedff6e",
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/ForgotPasswordPage.tsx": {
@@ -2352,9 +2352,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/SoloQuickPickPage.tsx": {
-    "mtime": 1796054524.034724,
-    "seen": 1796054572.873277,
-    "ast_hash": "7cffe9b61d69409ede4fa0a3e3df80f0",
+    "mtime": 1796060549.9964826,
+    "seen": 1796060579.466135,
+    "ast_hash": "b1b69751d78318b5933b069ad5f6348b",
     "semantic_hash": ""
   },
   "flick-frontend/src/__tests__/onboardingStreamlining.test.tsx": {
@@ -2688,9 +2688,9 @@
     "semantic_hash": ""
   },
   "brag-output/remotion-studio/src/Root.tsx": {
-    "mtime": 1796040551.103998,
-    "seen": 1796040651.3936498,
-    "ast_hash": "b406496545d35c9a30053308732c0fc9",
+    "mtime": 1796056771.3538966,
+    "seen": 1796060579.4660301,
+    "ast_hash": "b4e1f5644a63e475c5b005aa7877fed7",
     "semantic_hash": ""
   },
   "brag-output/remotion-studio/src/SharedUI.tsx": {
@@ -4041,6 +4041,54 @@
     "mtime": 1796055863.3177197,
     "seen": 1796055893.052802,
     "ast_hash": "195287d5e1d44d42634f45a260d13ebb",
+    "semantic_hash": ""
+  },
+  ".github/workflows/catalog-ingestion.yml": {
+    "mtime": 1796058052.2088711,
+    "seen": 1796060579.465801,
+    "ast_hash": "49bb4950e29c6a7fcd4656878094d382",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/src/SoloPickPromo30s.tsx": {
+    "mtime": 1796056767.5228174,
+    "seen": 1796060579.466032,
+    "ast_hash": "ee7a1309a1453ca7c74741337965d0fe",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/src/SoloPickReel15s.tsx": {
+    "mtime": 1796056769.5815804,
+    "seen": 1796060579.466033,
+    "ast_hash": "073573986ef8d0339ad54e35941d338f",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/audio/vo/vo1.mp3": {
+    "mtime": 1796056730.0324996,
+    "seen": 1796060579.466487,
+    "ast_hash": "2ea8e9d6d2346158f9eac7bbce836261",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/audio/vo/vo2.mp3": {
+    "mtime": 1796056730.7309844,
+    "seen": 1796060579.466487,
+    "ast_hash": "72d8e7b836aae54326fe259255e9eee8",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/audio/vo/vo3.mp3": {
+    "mtime": 1796056731.6133082,
+    "seen": 1796060579.4664881,
+    "ast_hash": "705df9a6b1dbec6ff5b21e7d40955ed5",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/audio/vo/vo4.mp3": {
+    "mtime": 1796056732.3366363,
+    "seen": 1796060579.466489,
+    "ast_hash": "05dbf883500ae1ca872f1ae6994801eb",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/audio/vo/vo5.mp3": {
+    "mtime": 1796056733.1533525,
+    "seen": 1796060579.46649,
+    "ast_hash": "d9ac71aeb96b4e9836d01a6ee4a25be7",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {

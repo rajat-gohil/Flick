@@ -8,6 +8,7 @@ import AnimatedFlickLogo from "../components/AnimatedFlickLogo";
 import AmbientPosterBackdrop from "../components/AmbientPosterBackdrop";
 import { IconTransition } from "../components/motion/IconTransition";
 import { ApiError } from "../lib/api";
+import { trackEvent } from "../lib/analytics";
 import { coordinateGuestProvisioning } from "../services/guestProvisionCoordinator";
 import RecoveryCodeModal from "../components/RecoveryCodeModal";
 
@@ -193,6 +194,11 @@ export default function EntryPage() {
     const currentDemo = DEMO_MOVIES[demoIndex];
     if (!currentDemo || demoMatchedMovie) return;
     setDemoSwipeDir(liked ? 1 : -1);
+    trackEvent("entry_demo_swiped", {
+      direction: liked ? "like" : "pass",
+      card_index: demoIndex,
+      movie_title: currentDemo.title,
+    });
 
     const nextLikes = liked ? demoLikes + 1 : demoLikes;
     if (liked) {
@@ -202,6 +208,7 @@ export default function EntryPage() {
     // Trigger celebratory match on 2nd swipe right (or on final card if liked)
     if (liked && (nextLikes >= 2 || demoIndex === DEMO_MOVIES.length - 1)) {
       setDemoMatchedMovie(currentDemo);
+      trackEvent("entry_demo_match_celebrated", { movie_title: currentDemo.title });
       if (!shouldReduceMotion) {
         try {
           void confetti({
@@ -245,6 +252,7 @@ export default function EntryPage() {
     e.preventDefault();
     const cleaned = roomCodeInput.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (cleaned.length >= 4) {
+      trackEvent("entry_room_code_submitted", { code_length: cleaned.length });
       navigate(`/join/${cleaned}`);
     }
   };
@@ -260,6 +268,7 @@ export default function EntryPage() {
   const startWithGuestAccount = async (
     destination: "/home" | "/solo-quick-pick" | "/discover?view=catalogue"
   ) => {
+    trackEvent("entry_cta_clicked", { destination, source_vibe: selectedVibe });
     setError("");
     setLoading(true);
 

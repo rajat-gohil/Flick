@@ -472,6 +472,19 @@ export default function SoloQuickPickPage() {
 
         if (seq !== requestSeqRef.current) return;
 
+        const modeUsed = opts?.mode ?? "auto";
+        trackEvent("solo_deck_requested", {
+          mode: modeUsed,
+          mood: moodToUse ?? null,
+          intensity: intensityToUse ?? null,
+          language: langToUse ?? null,
+          era: eraToUse ?? null,
+          media_format: formatToUse,
+          genres_count: genresToUse.length,
+          genre_match: genresToUse.length > 1 ? genreMatch : "all",
+          has_max_runtime: runtimeToUse !== null,
+        });
+
         if (!res || res.success === false || !Array.isArray(res.movies)) {
           const msg =
             typeof res?.error === "string" && !res.error.trim().startsWith("<")
@@ -481,6 +494,12 @@ export default function SoloQuickPickPage() {
         }
 
         const movies = res.movies.filter(isValidMovie);
+        trackEvent("solo_deck_loaded", {
+          count: movies.length,
+          personalized: Boolean(res.personalized),
+          confidence: res.confidence ?? "COLD_START",
+          shortage_reason: res.pool_info?.shortage_reason ?? null,
+        });
         setDeck(movies);
         setPoolInfo(res.pool_info ?? null);
         setCurrentIndex(0);
@@ -492,7 +511,9 @@ export default function SoloQuickPickPage() {
         setPhase(movies.length === 0 ? "decision" : "deck");
       } catch (err) {
         if (seq !== requestSeqRef.current) return;
-        setError(err instanceof Error ? err.message : "Could not load your Solo Quick-Pick deck.");
+        const msg = err instanceof Error ? err.message : "Could not load your Solo Quick-Pick deck.";
+        trackEvent("solo_deck_load_failed", { reason: msg });
+        setError(msg);
       } finally {
         if (seq === requestSeqRef.current) {
           setLoading(false);
@@ -510,14 +531,20 @@ export default function SoloQuickPickPage() {
         if (cancelled || !res || typeof res !== "object") return;
         const payload = res as Partial<SetupMetadata>;
         if (typeof payload.has_taste_history === "boolean") {
+          const metaConf = typeof payload.confidence === "string" ? payload.confidence : "COLD_START";
           setSetupMeta({
             has_taste_history: payload.has_taste_history,
-            confidence: typeof payload.confidence === "string" ? payload.confidence : "COLD_START",
+            confidence: metaConf,
             total_eligible: payload.total_eligible,
             runtime_available_count: payload.runtime_available_count,
             available_languages: Array.isArray(payload.available_languages)
               ? payload.available_languages
               : undefined,
+          });
+          trackEvent("solo_quick_pick_viewed", {
+            has_taste_history: payload.has_taste_history,
+            confidence: metaConf,
+            restored_phase: initial?.phase ?? "setup",
           });
         }
       })
@@ -570,18 +597,29 @@ export default function SoloQuickPickPage() {
       const nextIndex = currentIndex + 1;
       setPosterLoaded(false);
       sendSoloFeedback(currentMovie, action);
+      trackEvent("solo_card_swiped", {
+        action,
+        movie_id: currentMovie.id,
+        card_index: currentIndex,
+        deck_size: deck.length,
+      });
       showSwipeNotice(
         action === "shortlist" ? `Shortlisted ${currentMovie.title}` : `Passed ${currentMovie.title}`,
         action === "shortlist" ? "shortlist" : "pass"
       );
       if (nextIndex >= deck.length) {
+        trackEvent("solo_decision_reached", {
+          shortlisted_count: action === "shortlist" ? shortlisted.length + 1 : shortlisted.length,
+          passed_count: action === "pass" ? passed.length + 1 : passed.length,
+          deck_size: deck.length,
+        });
         setCurrentIndex(nextIndex);
         setPhase("decision");
       } else {
         setCurrentIndex(nextIndex);
       }
     },
-    [actionsDisabled, activeCardDragX, currentMovie, currentIndex, deck.length, sendSoloFeedback, showSwipeNotice]
+    [actionsDisabled, activeCardDragX, currentMovie, currentIndex, deck.length, shortlisted.length, passed.length, sendSoloFeedback, showSwipeNotice]
   );
 
   const handleUndo = useCallback(() => {
@@ -599,16 +637,22 @@ export default function SoloQuickPickPage() {
     setPosterLoaded(false);
     setPhase("deck");
     sendSoloFeedback(last.movie, "undo", last.action);
+    trackEvent("solo_swipe_undone", { movie_id: last.movie.id, undone_action: last.action });
     showSwipeNotice(`Undid ${last.movie.title}`, "undo");
   }, [actionsDisabled, activeCardDragX, undoHistory, sendSoloFeedback, showSwipeNotice]);
 
   const handleCommitWatchTonight = useCallback(
     (movie: Movie) => {
       sendSoloFeedback(movie, "watch_tonight");
+      trackEvent("solo_watch_tonight_committed", {
+        movie_id: movie.id,
+        source: phase === "deck" ? "deck" : "decision",
+        cards_viewed: Math.min(deck.length, currentIndex + 1),
+      });
       setCommittedMovie(movie);
       setPhase("decision");
     },
-    [sendSoloFeedback]
+    [sendSoloFeedback, phase, deck.length, currentIndex]
   );
 
   useEffect(() => {
@@ -694,6 +738,7 @@ export default function SoloQuickPickPage() {
 
   const handleRelaxFilters = () => {
     if (loading) return;
+    trackEvent("solo_filter_relaxed", { filter: "all" });
     handleClearPreferences();
     fetchDeck({
       mood: null,
@@ -708,6 +753,7 @@ export default function SoloQuickPickPage() {
 
   const handleRelaxSingleFilter = (filterKey: string) => {
     if (loading) return;
+    trackEvent("solo_filter_relaxed", { filter: filterKey });
     if (filterKey === "max_runtime") {
       setMaxRuntime(null);
       fetchDeck({ runtime: null });
@@ -795,7 +841,10 @@ export default function SoloQuickPickPage() {
           )}
           <button
             type="button"
-            onClick={() => setDetailMovie(movie)}
+            onClick={() => {
+              trackEvent("solo_movie_details_opened", { movie_id: movie.id, phase: "decision" });
+              setDetailMovie(movie);
+            }}
             className="min-h-11 px-3 py-2 rounded-xl border border-border text-xs sm:text-sm font-medium text-foreground hover:bg-muted active:scale-[0.98] transition-all cursor-pointer"
           >
             Details & Trailer
@@ -1475,7 +1524,10 @@ export default function SoloQuickPickPage() {
                   }}
                   dragX={activeCardDragX}
                   onSwipe={handleSwipe}
-                  onInfoClick={() => setDetailMovie(currentMovie)}
+                  onInfoClick={() => {
+                    trackEvent("solo_movie_details_opened", { movie_id: currentMovie.id, phase: "deck" });
+                    setDetailMovie(currentMovie);
+                  }}
                   posterLoaded={posterLoaded}
                   onPosterLoad={() => setPosterLoaded(true)}
                   disabled={actionsDisabled}
