@@ -41,4 +41,9 @@ class Command(BaseCommand):
             )
         )
         if options.get("process_queue"):
-            call_command("run_intelligence_worker", "--once")
+            from core.models import CatalogueJob
+            target_types = ["catalogue_classification", "catalogue_enrichment", "catalog_slice_ingestion"]
+            for _ in range(50):
+                if not CatalogueJob.objects.filter(job_type__in=target_types, status="pending").exists():
+                    break
+                call_command("run_intelligence_worker", "--once", "--batch-size", "50")

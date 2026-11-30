@@ -211,6 +211,28 @@ def handle_catalogue_classification(
 
         tmdb_id = movie.tmdb_id
 
+        # If already classified as tmdb_catalogue, ensure enrichment is queued without failing transition
+        if movie.provenance == "tmdb_catalogue":
+            downstream_job_id = None
+            downstream_created = False
+            if enqueue_downstream:
+                downstream_job, created = CatalogueQueueService.enqueue(
+                    job_type="catalogue_enrichment",
+                    entity_type="movie",
+                    entity_id=str(movie.id),
+                    external_id=str(tmdb_id),
+                    priority=100,
+                )
+                downstream_job_id = downstream_job.id
+                downstream_created = created
+            return {
+                "classification": "tmdb_catalogue",
+                "movie_id": movie.id,
+                "match_reason": "already_classified",
+                "downstream_job_id": downstream_job_id,
+                "downstream_job_created": downstream_created,
+            }
+
     # 2. Candidate genuine - fetch TMDB /3/movie/{tmdb_id}
     # Rate limiter token acquisition
     token_acquired = acquire_tmdb_token(traffic_type="background")

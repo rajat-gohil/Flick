@@ -1,17 +1,17 @@
 # Graph Report - flick-app  (2026-11-30)
 
 ## Corpus Check
-- 363 files · ~494,695 words
+- 363 files · ~494,769 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 15 file(s) not represented in the graph (top: (none) 10, .example 2, .css 2)
 
 ## Summary
-- 5215 nodes · 12585 edges · 197 communities (106 shown, 91 thin omitted)
-- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 1362 edges (avg confidence: 0.93)
+- 5215 nodes · 12587 edges · 196 communities (106 shown, 90 thin omitted)
+- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 1363 edges (avg confidence: 0.93)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `547f1af8`
+- Built from commit: `a62386ab`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -119,7 +119,7 @@
 - SessionJoiningTests
 - models.py
 - SwipeAndMatchingTests
-- SwipeSerializer
+- SoloQuickPickRetrievalAndMoodTests
 - SettingsSecurityTests
 - SoundSynthesizer
 - test_observability_and_security.py
@@ -140,7 +140,6 @@
 - GuestProfileModelTests
 - AccountAcquisition
 - SessionInvitation
-- .sync_pending_taste_profile
 - HomePage.tsx
 - StreamingFilterAuditTests
 - record-clips.cjs
@@ -229,7 +228,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (197 total, 91 thin omitted)
+## Communities (196 total, 90 thin omitted)
 
 ### Community 0 - "motion.ts"
 Cohesion: 0.03
@@ -495,10 +494,6 @@ Nodes (10): ProposalError, ProposalExpiredError, ProposalInvalidStateError, Prop
 Cohesion: 0.05
 Nodes (27): Command, ConstraintExpansionProposal, Meta, Genre, GuestProfile, Meta, MovieManager, ProposalOutboxMessage (+19 more)
 
-### Community 110 - "SwipeSerializer"
-Cohesion: 0.33
-Nodes (3): SwipeSerializer, Meta, _safe_analytics_callback()
-
 ### Community 113 - "test_observability_and_security.py"
 Cohesion: 0.06
 Nodes (12): get_correlation_id(), reset_correlation_id(), set_correlation_id(), CorrelationIdMiddleware, get_user_from_token_key(), TokenAuthMiddleware, TokenAuthMiddlewareStack(), run_all() (+4 more)
@@ -554,6 +549,10 @@ Nodes (12): { chromium }, clickCenter(), CLIPS_DIR, fs, newRecordedContext(), pa
 ### Community 137 - "flick-frontend/package.json"
 Cohesion: 0.07
 Nodes (40): devDependencies, eslint@^9.39.1, @eslint/js@^9.39.1, eslint-plugin-react-hooks@^7.0.1, eslint-plugin-react-refresh@^0.4.24, globals@^16.5.0, jsdom@^30.1.3, tailwindcss@^4.1.18 (+32 more)
+
+### Community 138 - ".schedule_taste_sync"
+Cohesion: 0.13
+Nodes (5): SwipeSerializer, Meta, _run(), _safe_analytics_callback(), WatchlistDetailView
 
 ### Community 141 - "GuestProvisioningIdempotency"
 Cohesion: 0.29
@@ -656,12 +655,12 @@ Cohesion: 0.33
 Nodes (5): Creative Direction, Hyperframes Composition Brief: Flick (Vertical), Objective, Output, Source Material
 
 ## Knowledge Gaps
-- **91 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **90 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Movie` connect `Movie` to `._query_local_candidates`, `_ingest_tmdb_results`, `_make_movie`, `ProposalExecutionWorker`, `StreamingFilterAuditTests`, `HardConstraints`, `FunctionalAndMobileAuditVerificationTests`, `FrictionlessOnboardingConcurrencyTests`, `admin.py`, `Batch5PersonalizationEvaluationTests`, `handle_catalogue_classification`, `CorrectSyntheticM1RecordsTest`, `DoubleFeatureService`, `run_staleness_sweep`, `_validate_candidate`, `transition_movie_classification`, `MovieSerializer`, `IntelligenceModelsTestCase`, `SessionLifecycleAndQuestionnaireRecoveryTests`, `SoloQuickPickService`, `CatalogueFuzzySearchTests`, `tmdb.py`, `CatalogueJob`, `SuperLikePersistenceAndAttributionTests`, `CoreUserExperienceRepairTests`, `batch_sync_prelaunch.py`, `MotionAndSessionRegressionAuditTests`, `CandidateRetrievalAndEligibilityTests`, `UserPreferenceData`, `Phase6BatchBBackendTests`, `DeckStateAPITests`, `AuthenticationAndPermissionTests`, `is_explicit_adult_content`, `.handle`, `ScreeningSessionResultsAndStatsPersistenceTests`, `LimitValidationTest`, `InteractionLog`, `Batch3WorkerIntegrationTests`, `Pre1990ReleasePeriodFilterTests`, `merge_guest_activity`, `retrieval.py`, `test_recommendation_evaluation.py`, `.get_deck`, `.compile_manifest`, `Session`, `SwipeUndoView`, `tmdb_changes.py`, `DatabaseConcurrencyAndSwipeReliabilityTests`, `Match`, `tmdb_ingestion.py`, `TMDBTimeoutError`, `Phase1EndToEndScenarioTestCase`, `MatchListFilteringSecurityTests`, `PrivacySafeInviteAttributionTests`, `TestIndianLanguageDiscovery`, `.record_swipe_response`, `.compute_bayesian_quality`, `handle_catalogue_classification`, `evaluate_eligibility_predicates`, `tests.py`, `SemanticEmbeddingService`, `Stage3EndToEndProductValidationTests`, `views.py`, `reap_abandoned_guests`, `SessionHistoryTests`, `ArchiveShelvesService`, `models.py`, `SwipeAndMatchingTests`, `DynamicMovieCatalogueTests`, `core/urls.py`, `InteractionLogProcessingStatusTests`, `SoloQuickPickViewTests`, `.handle`?**
+- **Why does `Movie` connect `Movie` to `._query_local_candidates`, `_ingest_tmdb_results`, `_make_movie`, `ProposalExecutionWorker`, `StreamingFilterAuditTests`, `HardConstraints`, `FunctionalAndMobileAuditVerificationTests`, `FrictionlessOnboardingConcurrencyTests`, `admin.py`, `Batch5PersonalizationEvaluationTests`, `handle_catalogue_classification`, `CorrectSyntheticM1RecordsTest`, `DoubleFeatureService`, `run_staleness_sweep`, `_validate_candidate`, `transition_movie_classification`, `MovieSerializer`, `IntelligenceModelsTestCase`, `SessionLifecycleAndQuestionnaireRecoveryTests`, `SoloQuickPickService`, `CatalogueFuzzySearchTests`, `tmdb.py`, `CatalogueJob`, `SuperLikePersistenceAndAttributionTests`, `CoreUserExperienceRepairTests`, `batch_sync_prelaunch.py`, `MotionAndSessionRegressionAuditTests`, `CandidateRetrievalAndEligibilityTests`, `UserPreferenceData`, `Phase6BatchBBackendTests`, `DeckStateAPITests`, `AuthenticationAndPermissionTests`, `is_explicit_adult_content`, `.handle`, `ScreeningSessionResultsAndStatsPersistenceTests`, `LimitValidationTest`, `InteractionLog`, `Batch3WorkerIntegrationTests`, `Pre1990ReleasePeriodFilterTests`, `merge_guest_activity`, `retrieval.py`, `test_recommendation_evaluation.py`, `.get_deck`, `.compile_manifest`, `Session`, `SwipeUndoView`, `tmdb_changes.py`, `DatabaseConcurrencyAndSwipeReliabilityTests`, `Match`, `tmdb_ingestion.py`, `TMDBTimeoutError`, `Phase1EndToEndScenarioTestCase`, `MatchListFilteringSecurityTests`, `PrivacySafeInviteAttributionTests`, `TestIndianLanguageDiscovery`, `.record_swipe_response`, `.compute_bayesian_quality`, `handle_catalogue_classification`, `evaluate_eligibility_predicates`, `tests.py`, `SemanticEmbeddingService`, `Stage3EndToEndProductValidationTests`, `views.py`, `reap_abandoned_guests`, `SessionHistoryTests`, `ArchiveShelvesService`, `models.py`, `SwipeAndMatchingTests`, `SoloQuickPickRetrievalAndMoodTests`, `DynamicMovieCatalogueTests`, `core/urls.py`, `InteractionLogProcessingStatusTests`, `SoloQuickPickViewTests`, `.handle`?**
   _High betweenness centrality (0.267) - this node is a cross-community bridge._
 - **Are the 157 inferred relationships involving `Movie` (e.g. with `Command` and `Command`) actually correct?**
   _`Movie` has 157 INFERRED edges - model-reasoned connections that need verification._

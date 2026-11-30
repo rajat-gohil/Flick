@@ -678,9 +678,9 @@
     "semantic_hash": ""
   },
   "backend/core/services/enrichment_handlers.py": {
-    "mtime": 1795984025.3630092,
-    "seen": 1795984092.011776,
-    "ast_hash": "60a0a3503db0b6a2219b1a3491458e4f",
+    "mtime": 1796056054.2130063,
+    "seen": 1796056424.2572439,
+    "ast_hash": "59718fe70643ed4505e63a2bb89e7707",
     "semantic_hash": ""
   },
   "backend/core/services/tmdb_rate_limiter.py": {
@@ -4026,9 +4026,9 @@
     "semantic_hash": ""
   },
   "backend/core/management/commands/ingest_tmdb_catalog.py": {
-    "mtime": 1796055796.0216806,
-    "seen": 1796055893.0526872,
-    "ast_hash": "1cb0523ebbbf1d2a91f3ada07e5e8ea7",
+    "mtime": 1796056056.8223066,
+    "seen": 1796056424.257159,
+    "ast_hash": "855c301b3de300e6c5eaf0b8a7316a64",
     "semantic_hash": ""
   },
   "backend/core/services/tmdb_ingestion.py": {
