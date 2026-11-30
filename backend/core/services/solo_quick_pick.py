@@ -982,14 +982,112 @@ class SoloQuickPickService:
 
         return chosen[:limit]
 
+    @staticmethod
+    def _compute_recency_popularity_score(
+        movie: Movie,
+        preferred_languages: Sequence[str] = (),
+        *,
+        bayesian: Optional[float] = None,
+    ) -> float:
+        """Compute recency + popularity + vote-quality score (with onboarding language boost)."""
+        from core.services.recommendation_engine import PersonalizedRecommendationEngine
+
+        if bayesian is None:
+            bayesian = PersonalizedRecommendationEngine.compute_bayesian_quality(
+                vote_average=movie.rating,
+                vote_count=movie.vote_count,
+                release_date=movie.release_date,
+            )
+        pop_score = math.log1p(max(0, int(movie.vote_count or 0))) * 0.25
+        recency_bonus = 0.0
+        rel = getattr(movie, "release_date", None)
+        if rel and hasattr(rel, "year"):
+            age_years = max(0, date.today().year - rel.year)
+            recency_bonus = max(0.0, 2.5 - (age_years * 0.2))
+
+        lang_bonus = 0.0
+        if preferred_languages:
+            m_lang = (getattr(movie, "original_language", None) or "").strip().lower()
+            pref_set = {str(l).strip().lower() for l in preferred_languages if l}
+            if m_lang and m_lang in pref_set:
+                lang_bonus = 2.0
+
+        return (bayesian * 0.65) + pop_score + recency_bonus + lang_bonus
+
+    @staticmethod
+    def _load_onboarding_languages(user: Optional[Any]) -> List[str]:
+        if not user or not getattr(user, "is_authenticated", False):
+            return []
+        try:
+            prof = UserTasteProfile.objects.filter(user_id=user.id).only("preferred_languages").first()
+            if prof and isinstance(prof.preferred_languages, list):
+                return [str(x).strip().lower() for x in prof.preferred_languages if x]
+        except Exception:
+            pass
+        return []
+
+    @classmethod
+    def _inject_exploration_slots(
+        cls,
+        chosen: List[Movie],
+        scored_pool: List[Tuple[Movie, float, float]],
+        limit: int,
+        share: float,
+    ) -> List[Movie]:
+        """Replace up to `round(limit * share)` tail slots with diverse/underrated candidates."""
+        if not chosen or limit <= 2 or share <= 0.0:
+            return chosen
+        explore_count = max(1, int(round(limit * share)))
+        if explore_count >= len(chosen):
+            return chosen
+
+        chosen_ids = {m.id for m in chosen}
+        seen_genres: Set[str] = set()
+        for m in chosen[: limit - explore_count]:
+            seen_genres |= cls._movie_genre_names(m)
+
+        explorers: List[Movie] = []
+        # Prefer candidates outside the user's top-picked genres or underrated gems
+        for m, _, _ in reversed(scored_pool):
+            if m.id in chosen_ids:
+                continue
+            m_genres = cls._movie_genre_names(m)
+            if not m_genres.issubset(seen_genres) or (int(m.vote_count or 0) <= 3000 and float(m.rating or 0.0) >= 7.0):
+                explorers.append(m)
+                chosen_ids.add(m.id)
+                if len(explorers) >= explore_count:
+                    break
+
+        if not explorers:
+            for m, _, _ in scored_pool[limit:]:
+                if m.id not in chosen_ids:
+                    explorers.append(m)
+                    chosen_ids.add(m.id)
+                    if len(explorers) >= explore_count:
+                        break
+
+        if not explorers:
+            return chosen
+        keep_n = max(1, limit - len(explorers))
+        return (chosen[:keep_n] + explorers)[:limit]
+
     @classmethod
     def get_deck(
         cls,
         user: Optional[Any],
         filters: SoloQuickPickFilters,
     ) -> Dict[str, Any]:
+        from core.constants.catalog_ingestion import (
+            SOLO_EXPLORATION_SHARE,
+            SOLO_UNSEEN_POOL_THRESHOLD,
+            TASTE_BLEND_WEIGHTS,
+            is_catalog_ingestion_enabled,
+        )
         from core.services.embeddings import SemanticEmbeddingService
         from core.services.recommendation_engine import PersonalizedRecommendationEngine
+
+        ingestion_enabled = is_catalog_ingestion_enabled()
+        onboarding_langs = cls._load_onboarding_languages(user) if ingestion_enabled else []
 
         selected_movies: List[Movie] = []
         selected_ids: Set[int] = set(filters.exclude_ids)
@@ -1165,11 +1263,13 @@ class SoloQuickPickService:
             and (used_real_engine_scores or not step1_scored_rows)
         )
 
-        if len(selected_movies) < filters.limit or should_merge_filtered_taste:
+        if len(selected_movies) < filters.limit or should_merge_filtered_taste or ingestion_enabled:
             use_taste_backfill = has_taste_signals
+            maturity_conf = (taste_ctx.get("confidence", "COLD_START") if taste_ctx else "COLD_START")
+            taste_weight = TASTE_BLEND_WEIGHTS.get(maturity_conf, 0.0) if ingestion_enabled else 1.0
             scored_backfill: List[Tuple[Movie, float, float]] = []
             for movie, pref_score in pre_runtime_candidates:
-                if (movie.id in selected_ids and not should_merge_filtered_taste) or movie.id in user_excluded_ids:
+                if (movie.id in selected_ids and not should_merge_filtered_taste and not ingestion_enabled) or movie.id in user_excluded_ids:
                     continue
                 if movie.id in filters.exclude_ids:
                     continue
@@ -1179,8 +1279,17 @@ class SoloQuickPickService:
                     taste_item = PersonalizedRecommendationEngine.score_movie_for_context(movie, taste_ctx)
                     if taste_item is None:
                         continue
-                    combined_score = taste_item["score"] + (pref_score * 1.5)
+                    taste_score = taste_item["score"] + (pref_score * 1.5)
                     secondary_score = taste_item["quality_bonus"]
+                    if ingestion_enabled:
+                        rec_pop = cls._compute_recency_popularity_score(
+                            movie,
+                            onboarding_langs,
+                            bayesian=taste_item["quality_bonus"],
+                        ) + (pref_score * 1.5)
+                        combined_score = (taste_weight * taste_score) + ((1.0 - taste_weight) * rec_pop)
+                    else:
+                        combined_score = taste_score
                     expl = taste_item.get("explanation")
                     if (
                         isinstance(expl, dict)
@@ -1195,7 +1304,14 @@ class SoloQuickPickService:
                         vote_count=movie.vote_count,
                         release_date=movie.release_date,
                     )
-                    combined_score = (bayesian * 0.65) + pref_score
+                    if ingestion_enabled:
+                        combined_score = cls._compute_recency_popularity_score(
+                            movie,
+                            onboarding_langs,
+                            bayesian=bayesian,
+                        ) + pref_score
+                    else:
+                        combined_score = (bayesian * 0.65) + pref_score
                     secondary_score = bayesian
                 scored_backfill.append((movie, combined_score, secondary_score))
 
@@ -1210,7 +1326,7 @@ class SoloQuickPickService:
                 reverse=True,
             )
 
-            if should_merge_filtered_taste and scored_backfill:
+            if (should_merge_filtered_taste or (ingestion_enabled and has_taste_signals)) and scored_backfill:
                 # Re-rank the full constraint-filtered pool consistently rather than letting
                 # Step 1 unfiltered top-50 slots outrank superior filtered matches beyond #50.
                 selected_movies = cls._apply_diversity_selection(
@@ -1219,10 +1335,25 @@ class SoloQuickPickService:
                     surprise_shuffle=False,
                     preferred_genre_weights=taste_ctx.get("genre_weights") if taste_ctx else None,
                 )
+                if ingestion_enabled and maturity_conf == "HIGH":
+                    selected_movies = cls._inject_exploration_slots(
+                        selected_movies,
+                        scored_backfill,
+                        filters.limit,
+                        SOLO_EXPLORATION_SHARE,
+                    )
                 selected_ids = set(filters.exclude_ids) | {m.id for m in selected_movies}
                 is_personalized = True
                 if taste_ctx:
                     confidence = taste_ctx.get("confidence", confidence)
+            elif ingestion_enabled and scored_backfill and not has_taste_signals:
+                selected_movies = cls._apply_diversity_selection(
+                    scored_backfill,
+                    filters.limit,
+                    surprise_shuffle=(filters.mode == "surprise"),
+                    preferred_genre_weights=None,
+                )
+                selected_ids = set(filters.exclude_ids) | {m.id for m in selected_movies}
             else:
                 needed = filters.limit - len(selected_movies)
                 chosen_backfill = cls._apply_diversity_selection(
@@ -1239,6 +1370,32 @@ class SoloQuickPickService:
                     if m.id not in selected_ids:
                         selected_movies.append(m)
                         selected_ids.add(m.id)
+
+        # Non-blocking background ingestion trigger (queue-only, cooldown-locked, flag-gated)
+        if ingestion_enabled:
+            should_trigger = (
+                filters.mode == "surprise"
+                or pre_runtime_count < SOLO_UNSEEN_POOL_THRESHOLD
+                or bool(filters.language and filters.language != "en")
+                or bool(filters.genres)
+            )
+            if should_trigger:
+                try:
+                    from core.services.tmdb_ingestion import trigger_background_ingestion
+                    tmdb_name_to_id = {name.lower(): gid for gid, name in TMDB_GENRE_MAP.items()}
+                    trig_genre_id = (
+                        tmdb_name_to_id.get(filters.genres[0].lower())
+                        if filters.genres
+                        else None
+                    )
+                    trigger_background_ingestion(
+                        reason="surprise" if filters.mode == "surprise" else "solo_explore",
+                        language=filters.language,
+                        genre_id=trig_genre_id,
+                        era=filters.era,
+                    )
+                except Exception:
+                    pass
 
         # Build honest pool shortage / metadata diagnostics when < limit
         returned_count = len(selected_movies)

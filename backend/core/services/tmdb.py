@@ -593,6 +593,7 @@ def discover_movies(
     min_rating=None,
     region: str = None,
     vote_count_gte: Optional[int] = None,
+    vote_count_lte: Optional[int] = None,
     watch_provider_id: Optional[str] = None,
     watch_region: Optional[str] = None,
 ):
@@ -617,6 +618,8 @@ def discover_movies(
         "vote_count.gte": effective_vote_count,
         "include_adult": False,
     }
+    if vote_count_lte is not None:
+        params["vote_count.lte"] = max(0, int(vote_count_lte))
     if language and language != "all":
         params["with_original_language"] = language
     if genre_id:

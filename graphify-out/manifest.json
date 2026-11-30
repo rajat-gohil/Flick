@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "backend/core/services/tmdb.py": {
-    "mtime": 1795983997.5777872,
-    "seen": 1795984092.011793,
-    "ast_hash": "08954a57b912bea362d16782542d1718",
+    "mtime": 1796055777.1604435,
+    "seen": 1796055893.052792,
+    "ast_hash": "96624350709fadf8c75bc2f6df8bcce0",
     "semantic_hash": ""
   },
   "backend/core/services/tmdb2.py": {
@@ -606,9 +606,9 @@
     "semantic_hash": ""
   },
   "backend/core/management/commands/run_intelligence_worker.py": {
-    "mtime": 1794564859.7542453,
-    "seen": 1794565087.383073,
-    "ast_hash": "1c262ec0cde4bf7fb06fb26774cd798c",
+    "mtime": 1796055793.296097,
+    "seen": 1796055893.052692,
+    "ast_hash": "2db2345e399682a5f2491db50cb6d0de",
     "semantic_hash": ""
   },
   "backend/core/migrations/0036_add_catalogue_job.py": {
@@ -2532,9 +2532,9 @@
     "semantic_hash": ""
   },
   "backend/core/services/solo_quick_pick.py": {
-    "mtime": 1796054465.4236064,
-    "seen": 1796054572.873076,
-    "ast_hash": "1f23e0db18f077a4e641aaa7cddd1128",
+    "mtime": 1796055840.782787,
+    "seen": 1796055893.052789,
+    "ast_hash": "f336708aea0bd1263d7d7a273b696e4f",
     "semantic_hash": ""
   },
   "backend/core/migrations/0045_user_movie_exposure_and_solo_events.py": {
@@ -4017,6 +4017,30 @@
     "mtime": 1796028941.4450786,
     "seen": 1796040651.3941069,
     "ast_hash": "3ff51bfeb3cc4ce0686190daa6d24b76",
+    "semantic_hash": ""
+  },
+  "backend/core/constants/catalog_ingestion.py": {
+    "mtime": 1796055772.744323,
+    "seen": 1796055893.052671,
+    "ast_hash": "2925c0472544472ab24fa7e221b91a95",
+    "semantic_hash": ""
+  },
+  "backend/core/management/commands/ingest_tmdb_catalog.py": {
+    "mtime": 1796055796.0216806,
+    "seen": 1796055893.0526872,
+    "ast_hash": "1cb0523ebbbf1d2a91f3ada07e5e8ea7",
+    "semantic_hash": ""
+  },
+  "backend/core/services/tmdb_ingestion.py": {
+    "mtime": 1796055779.8765478,
+    "seen": 1796055893.052795,
+    "ast_hash": "99f1721b093923852fc885bcbda2e6af",
+    "semantic_hash": ""
+  },
+  "backend/core/test_catalog_ingestion_and_ranking.py": {
+    "mtime": 1796055863.3177197,
+    "seen": 1796055893.052802,
+    "ast_hash": "195287d5e1d44d42634f45a260d13ebb",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {

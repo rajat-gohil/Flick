@@ -26,6 +26,7 @@ from core.services.enrichment_handlers import (
     handle_catalogue_enrichment,
 )
 from core.services.taste_engine import handle_recompute_taste_profile
+from core.services.tmdb_ingestion import handle_catalog_slice_ingestion
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +35,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_JOB_HANDLERS: Dict[str, Callable[[CatalogueJob, str, uuid.UUID, int], Optional[Dict[str, Any]]]] = {
     "catalogue_classification": handle_catalogue_classification,
     "catalogue_enrichment": handle_catalogue_enrichment,
+    "catalog_slice_ingestion": handle_catalog_slice_ingestion,
     "sync_changes_feed": handle_sync_changes_feed,
     "full_reconciliation": handle_full_reconciliation,
     "recompute_taste_profile": handle_recompute_taste_profile,
