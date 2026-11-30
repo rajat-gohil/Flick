@@ -35,4 +35,6 @@ jobs:
           SECRET_KEY: ${{ secrets.SECRET_KEY }}
           CATALOG_INGESTION_ENABLED: "True"
           DEBUG: "False"
+          DJANGO_SECRET_KEY: ${{ secrets.SECRET_KEY }}
+          GUEST_RECOVERY_HMAC_KEY: ${{ secrets.SECRET_KEY }}
         run: python manage.py ingest_tmdb_catalog --process-queue
