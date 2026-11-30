@@ -1,5 +1,5 @@
 import { apiRequest } from "./api";
-import { trackEvent } from "./analytics";
+import { registerAttributionSuperProperties, trackEvent } from "./analytics";
 import { isAnalyticsOptedOut, sanitizeAnalyticsUrl } from "./analyticsPrivacy";
 
 export type InviteChannel = "whatsapp" | "copy_link" | "web_share" | "copy_code" | "share_pass" | "other";
@@ -147,7 +147,13 @@ export function captureFirstTouchAttribution(): FirstTouchAttribution | null {
   const existingRaw = safeStorageGet(FIRST_TOUCH_STORAGE_KEY);
   if (existingRaw) {
     try {
-      return JSON.parse(existingRaw) as FirstTouchAttribution;
+      const parsed = JSON.parse(existingRaw) as FirstTouchAttribution;
+      registerAttributionSuperProperties({
+        acq_source: parsed.source,
+        acq_medium: parsed.medium,
+        ...(parsed.campaign ? { acq_campaign: parsed.campaign } : {}),
+      });
+      return parsed;
     } catch {
       safeStorageRemove(FIRST_TOUCH_STORAGE_KEY);
     }
@@ -195,6 +201,11 @@ export function captureFirstTouchAttribution(): FirstTouchAttribution | null {
   };
 
   safeStorageSet(FIRST_TOUCH_STORAGE_KEY, JSON.stringify(record));
+  registerAttributionSuperProperties({
+    acq_source: record.source,
+    acq_medium: record.medium,
+    ...(record.campaign ? { acq_campaign: record.campaign } : {}),
+  });
   trackEvent("acquisition_first_touch", {
     acq_source: record.source,
     acq_medium: record.medium,

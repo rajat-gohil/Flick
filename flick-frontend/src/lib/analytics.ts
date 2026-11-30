@@ -23,6 +23,22 @@ export function trackEvent(
   }
 }
 
+export function registerAttributionSuperProperties(props: {
+  acq_source?: string;
+  acq_medium?: string;
+  acq_campaign?: string;
+}) {
+  if (isAnalyticsOptedOut()) return;
+  try {
+    const cleanProps = sanitizeAnalyticsProperties(props);
+    if (cleanProps && Object.keys(cleanProps).length > 0) {
+      posthog.register(cleanProps);
+    }
+  } catch {
+    // Analytics must never block or crash user interactions
+  }
+}
+
 export function identifyUser(
   userIdOrAnalyticsId?: string | number | null,
   properties?: { is_guest?: boolean; username?: string; analytics_id?: string }

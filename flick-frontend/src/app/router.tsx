@@ -32,6 +32,7 @@ const AutoJoin                  = lazy(() => import("../pages/AutoJoin"));
 const TermsPage          = lazy(() => import("../pages/TermsPage"));
 const PrivacyPage        = lazy(() => import("../pages/PrivacyPage"));
 const VerifyEmailPage    = lazy(() => import("../pages/VerifyEmailPage"));
+const CuratedListPage    = lazy(() => import("../pages/CuratedListPage"));
 
 // Utilities
 const JoinViaLink        = lazy(() => import("../pages/JoinViaLink"));
@@ -85,6 +86,7 @@ function AnimatedRoutes() {
 
           {/* ── Splash / Landing ── */}
           <Route path="/" element={<EntryPage />} />
+          <Route path="/lists/:slug" element={<CuratedListPage />} />
 
           {/* ── Auth (public) ── */}
           <Route path="/login"    element={<LoginPage />} />

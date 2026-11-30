@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useMotionValue } from "framer-motion";
 import { apiRequest } from "../lib/api";
+import { trackEvent } from "../lib/analytics";
 import { formatRuntime } from "../lib/formatRuntime";
 import { usePrefersReducedMotion } from "../lib/motion";
 import CinemaHeader from "../components/CinemaHeader";
@@ -1610,6 +1611,18 @@ export default function SoloQuickPickPage() {
                   <h2 className="text-2xl font-semibold">Enjoy your movie night</h2>
                 </div>
                 {renderContenderCard(committedMovie, true)}
+                <div className="flex justify-center pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      trackEvent("solo_to_duo_clicked", { source: "solo_committed" });
+                      navigate("/create");
+                    }}
+                    className="min-h-11 px-5 py-2.5 rounded-xl bg-primary/10 hover:bg-primary/20 border border-primary/30 text-primary text-sm font-semibold transition cursor-pointer"
+                  >
+                    Turn this into a 2-person room →
+                  </button>
+                </div>
               </div>
             ) : shortlisted.length === 1 ? (
               <div className="space-y-4">
@@ -1620,6 +1633,18 @@ export default function SoloQuickPickPage() {
                   <h2 className="text-2xl font-semibold">One clear standout</h2>
                 </div>
                 {renderContenderCard(shortlisted[0], true)}
+                <div className="flex justify-center pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      trackEvent("solo_to_duo_clicked", { source: "solo_standout" });
+                      navigate("/create");
+                    }}
+                    className="min-h-11 px-5 py-2.5 rounded-xl bg-primary/10 hover:bg-primary/20 border border-primary/30 text-primary text-sm font-semibold transition cursor-pointer"
+                  >
+                    Turn this into a 2-person room →
+                  </button>
+                </div>
               </div>
             ) : shortlisted.length >= 2 ? (
               <div className="space-y-4">

@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /session/
+Disallow: /join/
+Disallow: /j/
+
+Sitemap: https://flick-kappa.vercel.app/sitemap.xml

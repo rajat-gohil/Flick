@@ -1173,7 +1173,7 @@ export default function CreateSessionPage() {
                         const inviteId = createOpaqueInviteId();
                         const trackedUrl = buildInviteShareUrl(inviteLink, inviteId, "whatsapp");
                         const text = encodeURIComponent(
-                          `🎬 Join my movie night on Flick! Swipe together to match on what to watch in 3 minutes:\n${trackedUrl}`
+                          `🎬 Pick tonight's movie with me on Flick — 2 mins, no account needed:\n${trackedUrl}`
                         );
                         window.open(`https://api.whatsapp.com/send?text=${text}`, "_blank", "noopener,noreferrer");
                         registerAndTrackInviteShare({
