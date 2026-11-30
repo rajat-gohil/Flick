@@ -795,3 +795,20 @@ class SoloQuickPickRetrievalAndMoodTests(TestCase):
         era_opt = next((opt for opt in era_opts if opt["filter"] == "era"), None)
         self.assertIsNotNone(era_opt)
         self.assertEqual(era_opt["estimated_count"], baseline_thriller_count)
+
+    def test_genre_match_any_returns_union_and_honors_explicit_genres_with_mood(self):
+        res_any = self.client.get(
+            self.url,
+            {
+                "mood": "laughing_light",
+                "intensity": "light",
+                "genres": "Comedy,Thriller",
+                "genre_match": "any",
+            },
+        )
+        self.assertEqual(res_any.status_code, status.HTTP_200_OK)
+        ids = {m["id"] for m in res_any.data["movies"]}
+        # Both Comedy and Thriller movies should be returned under genre_match=any even with mood=laughing_light
+        self.assertIn(self.m_anim_comedy.id, ids)
+        self.assertIn(self.m_live_thriller.id, ids)
+        self.assertNotIn(self.m_live_horror.id, ids)

@@ -42,6 +42,7 @@ GENRE_ALIASES: Dict[str, str] = {
 
 FORMAT_OPTIONS = frozenset({"any", "animation", "live_action"})
 MODE_OPTIONS = frozenset({"auto", "taste", "surprise"})
+GENRE_MATCH_OPTIONS = frozenset({"all", "any"})
 
 # Canonical Era Definitions matching CompleteCatalogueView / DiscoverView
 VALID_ERAS = frozenset(
@@ -273,6 +274,7 @@ class SoloQuickPickFilters:
     limit: int = 10
     max_runtime: Optional[int] = None
     genres: Tuple[str, ...] = ()
+    genre_match: str = "all"
     mood: Optional[str] = None
     intensity: Optional[str] = None
     language: Optional[str] = None
@@ -290,6 +292,7 @@ class SoloQuickPickFilters:
             "max_runtime": self.max_runtime,
             "media_format": self.format_type,
             "genres": list(self.genres),
+            "genre_match": self.genre_match,
         }
 
 
@@ -400,12 +403,20 @@ class SoloQuickPickService:
         val = raw_mode.strip().lower()
         return val if val in MODE_OPTIONS else "auto"
 
+    @staticmethod
+    def parse_genre_match(raw_genre_match: Any) -> str:
+        if not raw_genre_match or not isinstance(raw_genre_match, str):
+            return "all"
+        val = raw_genre_match.strip().lower()
+        return val if val in GENRE_MATCH_OPTIONS else "all"
+
     @classmethod
     def parse_filters(cls, query_params: Any) -> SoloQuickPickFilters:
         return SoloQuickPickFilters(
             limit=cls.parse_limit(query_params.get("limit", "10")),
             max_runtime=cls.parse_max_runtime(query_params.get("max_runtime")),
             genres=cls.parse_genres(query_params.get("genres")),
+            genre_match=cls.parse_genre_match(query_params.get("genre_match")),
             mood=cls.parse_mood(query_params.get("mood")),
             intensity=cls.parse_intensity(query_params.get("intensity")),
             language=cls.parse_language(query_params.get("language")),
@@ -426,13 +437,23 @@ class SoloQuickPickService:
         return sub_q
 
     @classmethod
-    def apply_genre_intersection(cls, qs: QuerySet, genres: Tuple[str, ...]) -> QuerySet:
-        """Apply strict AND semantics across all selected genres."""
+    def apply_genre_intersection(
+        cls,
+        qs: QuerySet,
+        genres: Tuple[str, ...],
+        genre_match: str = "all",
+    ) -> QuerySet:
+        """Apply strict AND semantics (genre_match='all') or OR union (genre_match='any')."""
+        if not genres:
+            return qs
+        if genre_match == "any" and len(genres) > 1:
+            combined_q = Q()
+            for g in genres:
+                combined_q |= cls._single_genre_q(g)
+            return qs.filter(combined_q).distinct()
         for g in genres:
             qs = qs.filter(cls._single_genre_q(g))
-        if genres:
-            qs = qs.distinct()
-        return qs
+        return qs.distinct()
 
     @staticmethod
     def apply_format_filter(qs: QuerySet, format_type: str) -> QuerySet:
@@ -525,9 +546,14 @@ class SoloQuickPickService:
         if filters.format_type == "live_action" and "animation" in genre_lower:
             return False
 
-        for req_g in filters.genres:
-            if req_g.lower() not in genre_lower:
-                return False
+        if filters.genres:
+            if filters.genre_match == "any" and len(filters.genres) > 1:
+                if not any(req_g.lower() in genre_lower for req_g in filters.genres):
+                    return False
+            else:
+                for req_g in filters.genres:
+                    if req_g.lower() not in genre_lower:
+                        return False
 
         if filters.language:
             allowed_langs = {p.strip().lower() for p in filters.language.split(",") if p.strip()}
@@ -561,6 +587,7 @@ class SoloQuickPickService:
         intensity: Optional[str],
         scorer: IndividualRelevanceScorer,
         mood_vector: Optional[Sequence[float]] = None,
+        explicit_genres: Sequence[str] = (),
     ) -> Tuple[bool, float]:
         """
         Evaluate whether `movie` fits the requested mood/intensity conservatively
@@ -617,14 +644,23 @@ class SoloQuickPickService:
                     sem_boost = max(-2.5, mood_sim * 4.0)
                 has_semantic_match = mood_sim >= 0.35
 
+            explicit_lower = {g.lower() for g in explicit_genres}
             has_pos_genre = bool(genre_names.intersection(spec.compatible_genres))
-            has_hard_conflict = bool(genre_names.intersection(spec.incompatible_genres)) and not has_pos_genre
+            unrequested_incompat = {
+                g for g in spec.incompatible_genres if g.lower() not in explicit_lower
+            }
+            has_hard_conflict = bool(genre_names.intersection(unrequested_incompat)) and not has_pos_genre
 
-            # A movie must show positive mood alignment (via genres, overview/keywords, scorer tags,
-            # or semantic mood embedding) and must not carry an overriding incompatible genre.
-            compatible = (not has_hard_conflict) and (
-                has_pos_genre or pos_hits >= 1 or tone_delta > 0.25 or has_semantic_match
-            )
+            # When the user explicitly chose genres, honor those genres and let mood act as a
+            # soft ranking signal (only rejecting unrequested incompatible genres).
+            if explicit_lower:
+                compatible = not has_hard_conflict
+            else:
+                # A movie must show positive mood alignment (via genres, overview/keywords, scorer tags,
+                # or semantic mood embedding) and must not carry an overriding incompatible genre.
+                compatible = (not has_hard_conflict) and (
+                    has_pos_genre or pos_hits >= 1 or tone_delta > 0.25 or has_semantic_match
+                )
             score += (
                 genre_score
                 - genre_penalty
@@ -696,7 +732,7 @@ class SoloQuickPickService:
         if include_format:
             qs = cls.apply_format_filter(qs, filters.format_type)
         if include_genres and filters.genres:
-            qs = cls.apply_genre_intersection(qs, filters.genres)
+            qs = cls.apply_genre_intersection(qs, filters.genres, genre_match=filters.genre_match)
         if include_language and filters.language:
             qs = cls.apply_language_filter(qs, filters.language)
         if include_era and filters.era:
@@ -746,6 +782,7 @@ class SoloQuickPickService:
                     int_val,
                     cls._scorer,
                     mood_vector=mood_vec,
+                    explicit_genres=filters.genres if include_genres else (),
                 )
                 if not ok:
                     continue
@@ -1026,9 +1063,15 @@ class SoloQuickPickService:
                                 filters.intensity,
                                 cls._scorer,
                                 mood_vector=mood_vec,
+                                explicit_genres=filters.genres,
                             )
                             if not compat:
                                 continue
+                            if filters.genre_match == "any" and len(filters.genres) > 1:
+                                m_genres_lower = {g.lower() for g in cls._movie_genre_names(movie)}
+                                overlap = sum(1 for g in filters.genres if g.lower() in m_genres_lower)
+                                if overlap > 1:
+                                    mood_score += (overlap - 1) * 4.0
                             total_s = personalized_scores.get(mid, 0.0) + (mood_score * 1.5)
                             personalized_scored.append((movie, total_s, mood_score))
 
@@ -1084,9 +1127,15 @@ class SoloQuickPickService:
                 filters.intensity,
                 cls._scorer,
                 mood_vector=mood_vec,
+                explicit_genres=filters.genres,
             )
             if not compat:
                 continue
+            if filters.genre_match == "any" and len(filters.genres) > 1:
+                m_genres_lower = {g.lower() for g in cls._movie_genre_names(movie)}
+                overlap = sum(1 for g in filters.genres if g.lower() in m_genres_lower)
+                if overlap > 1:
+                    pref_score += (overlap - 1) * 4.0
             pre_runtime_candidates.append((movie, pref_score))
 
         # Include already-selected personalized movies in diagnostic pool totals accurately

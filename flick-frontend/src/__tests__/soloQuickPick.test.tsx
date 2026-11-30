@@ -248,7 +248,8 @@ describe("SoloQuickPickPage", () => {
     fireEvent.change(screen.getByLabelText("Language"), { target: { value: "hi" } });
     fireEvent.change(screen.getByLabelText("Release era"), { target: { value: "2010s" } });
     fireEvent.click(screen.getByRole("button", { name: /≤ 2h$/i }));
-    expect(screen.getByText(/Movies must match all selected genres/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Match any$/i })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /^Match all$/i })).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(screen.getByRole("button", { name: /^Animation$/i }));
     fireEvent.click(screen.getByRole("button", { name: /^Horror$/i }));
     fireEvent.click(screen.getByRole("button", { name: /^Thriller$/i }));
@@ -264,7 +265,7 @@ describe("SoloQuickPickPage", () => {
 
     await waitFor(() => {
       expect(mockApiRequest).toHaveBeenLastCalledWith(
-        "/api/solo-quick-pick/?limit=10&mood=unsettled_haunted&intensity=heavy&language=hi&era=2010s&media_format=animation&genres=Horror%2CThriller&max_runtime=120"
+        "/api/solo-quick-pick/?limit=10&mood=unsettled_haunted&intensity=heavy&language=hi&era=2010s&media_format=animation&genres=Horror%2CThriller&genre_match=any&max_runtime=120"
       );
       expect(screen.getByTestId("swipe-card")).toHaveTextContent("Movie 1");
     });

@@ -165,6 +165,7 @@ interface PersistedSoloState {
   selectedEra: string | null;
   selectedFormat: "any" | "animation" | "live_action";
   selectedGenres: string[];
+  genreMatch?: "any" | "all";
   maxRuntime: number | null;
   poolInfo: PoolInfo | null;
 }
@@ -256,6 +257,7 @@ function loadPersistedState(): PersistedSoloState | null {
       selectedGenres: Array.isArray(parsed.selectedGenres)
         ? parsed.selectedGenres.filter((g): g is string => typeof g === "string")
         : [],
+      genreMatch: parsed.genreMatch === "all" ? "all" : "any",
       maxRuntime: validRuntime,
       poolInfo:
         parsed.poolInfo && typeof parsed.poolInfo === "object"
@@ -306,6 +308,7 @@ export default function SoloQuickPickPage() {
     initial?.selectedFormat ?? "any"
   );
   const [selectedGenres, setSelectedGenres] = useState<string[]>(initial?.selectedGenres ?? []);
+  const [genreMatch, setGenreMatch] = useState<"any" | "all">(initial?.genreMatch ?? "any");
   const [maxRuntime, setMaxRuntime] = useState<number | null>(initial?.maxRuntime ?? null);
   const [poolInfo, setPoolInfo] = useState<PoolInfo | null>(initial?.poolInfo ?? null);
   const [setupMeta, setSetupMeta] = useState<SetupMetadata | null>(null);
@@ -388,6 +391,7 @@ export default function SoloQuickPickPage() {
       selectedEra,
       selectedFormat,
       selectedGenres,
+      genreMatch,
       maxRuntime,
       poolInfo,
     });
@@ -405,6 +409,7 @@ export default function SoloQuickPickPage() {
     selectedEra,
     selectedFormat,
     selectedGenres,
+    genreMatch,
     maxRuntime,
     poolInfo,
   ]);
@@ -441,7 +446,12 @@ export default function SoloQuickPickPage() {
         if (langToUse) params.set("language", langToUse);
         if (eraToUse) params.set("era", eraToUse);
         if (formatToUse && formatToUse !== "any") params.set("media_format", formatToUse);
-        if (genresToUse.length > 0) params.set("genres", genresToUse.join(","));
+        if (genresToUse.length > 0) {
+          params.set("genres", genresToUse.join(","));
+          if (genresToUse.length > 1) {
+            params.set("genre_match", genreMatch);
+          }
+        }
         if (runtimeToUse !== null) params.set("max_runtime", String(runtimeToUse));
         if (opts?.mode && opts.mode !== "auto") params.set("mode", opts.mode);
         if (opts?.excludeIds && opts.excludeIds.length > 0) {
@@ -489,7 +499,7 @@ export default function SoloQuickPickPage() {
         }
       }
     },
-    [selectedMood, selectedIntensity, selectedLanguage, selectedEra, selectedFormat, selectedGenres, maxRuntime]
+    [selectedMood, selectedIntensity, selectedLanguage, selectedEra, selectedFormat, selectedGenres, genreMatch, maxRuntime]
   );
 
   // Load lightweight setup metadata on mount instead of serving unrequested COLD_START picks
@@ -1003,11 +1013,34 @@ export default function SoloQuickPickPage() {
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-baseline justify-between gap-2 flex-wrap">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <span className="text-xs font-medium text-muted-foreground">Genres</span>
-          <span className="text-[11px] text-muted-foreground">
-            Movies must match all selected genres
-          </span>
+          <div className="inline-flex items-center rounded-lg border border-border bg-background p-0.5 text-[11px]">
+            <button
+              type="button"
+              aria-pressed={genreMatch === "any"}
+              onClick={() => setGenreMatch("any")}
+              className={`px-2 py-0.5 rounded-md font-medium transition cursor-pointer ${
+                genreMatch === "any"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Match any
+            </button>
+            <button
+              type="button"
+              aria-pressed={genreMatch === "all"}
+              onClick={() => setGenreMatch("all")}
+              className={`px-2 py-0.5 rounded-md font-medium transition cursor-pointer ${
+                genreMatch === "all"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Match all
+            </button>
+          </div>
         </div>
         <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-2 pb-1">
           {QUICK_GENRES.map((genre) => {

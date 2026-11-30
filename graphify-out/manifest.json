@@ -990,9 +990,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/app/router.tsx": {
-    "mtime": 1795786295.6140058,
-    "seen": 1795786433.047006,
-    "ast_hash": "e1628655a6f6045d7852a1670d6ab180",
+    "mtime": 1796040607.3783321,
+    "seen": 1796040651.3936799,
+    "ast_hash": "c97a41a796a44d47a08a3920ee6fef74",
     "semantic_hash": ""
   },
   "flick-frontend/src/components/AuthShell.tsx": {
@@ -1074,9 +1074,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/lib/analytics.ts": {
-    "mtime": 1795867131.3741102,
-    "seen": 1795867549.655245,
-    "ast_hash": "0418e43b54c069f9b51cbc96c8bf702d",
+    "mtime": 1796040657.2649071,
+    "seen": 1796054572.873237,
+    "ast_hash": "d4af3f1bbe5a9b7b334f3a656e48237f",
     "semantic_hash": ""
   },
   "flick-frontend/src/lib/api.ts": {
@@ -1122,9 +1122,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/CreateSessionPage.tsx": {
-    "mtime": 1795981522.4580758,
-    "seen": 1795981632.260244,
-    "ast_hash": "752d4e2d5744bab8cf48db3e88122333",
+    "mtime": 1796040438.0846426,
+    "seen": 1796040651.393737,
+    "ast_hash": "9902a3b324114f3fc3ea7eb0112dd678",
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/DiscoverPage.tsx": {
@@ -1218,9 +1218,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/SessionPage.tsx": {
-    "mtime": 1795867506.6117435,
-    "seen": 1795867549.6552808,
-    "ast_hash": "3009d8c578203d547335be65daea80b2",
+    "mtime": 1796040439.026893,
+    "seen": 1796040651.393754,
+    "ast_hash": "e0b1ef6829fbaad97031dec80f58909f",
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/SessionsListPage.tsx": {
@@ -2340,21 +2340,21 @@
     "semantic_hash": ""
   },
   "backend/core/test_solo_quick_pick.py": {
-    "mtime": 1795978354.3325236,
-    "seen": 1795978709.3787332,
-    "ast_hash": "e0f9d6be1a277b5f602a5cb9e5661886",
+    "mtime": 1796054494.5146112,
+    "seen": 1796054572.873127,
+    "ast_hash": "7600238ee1c9cb5947cd738dedac5e99",
     "semantic_hash": ""
   },
   "flick-frontend/src/__tests__/soloQuickPick.test.tsx": {
-    "mtime": 1795976985.044298,
-    "seen": 1795978709.378767,
-    "ast_hash": "b450b60e1dd843ee36b8668e5bc32d91",
+    "mtime": 1796054526.822688,
+    "seen": 1796054572.873198,
+    "ast_hash": "85c46923cab3086af7d03aa16c350ebf",
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/SoloQuickPickPage.tsx": {
-    "mtime": 1796027327.0927615,
-    "seen": 1796027369.680118,
-    "ast_hash": "142d3675235923c7b277935bb1061382",
+    "mtime": 1796054524.034724,
+    "seen": 1796054572.873277,
+    "ast_hash": "7cffe9b61d69409ede4fa0a3e3df80f0",
     "semantic_hash": ""
   },
   "flick-frontend/src/__tests__/onboardingStreamlining.test.tsx": {
@@ -2508,9 +2508,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/lib/attribution.ts": {
-    "mtime": 1795870241.1201737,
-    "seen": 1795870438.178027,
-    "ast_hash": "8152b491e6821cdaf6ee34c785fd1608",
+    "mtime": 1796040449.5423226,
+    "seen": 1796040651.393721,
+    "ast_hash": "d039ac93e2aa10faff9b6bc0adcd1da1",
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/__tests__/inviteAttribution.test.tsx": {
@@ -2532,9 +2532,9 @@
     "semantic_hash": ""
   },
   "backend/core/services/solo_quick_pick.py": {
-    "mtime": 1795979919.7013724,
-    "seen": 1795980161.6800902,
-    "ast_hash": "6a4466f2c81150638836721814237ab8",
+    "mtime": 1796054465.4236064,
+    "seen": 1796054572.873076,
+    "ast_hash": "1f23e0db18f077a4e641aaa7cddd1128",
     "semantic_hash": ""
   },
   "backend/core/migrations/0045_user_movie_exposure_and_solo_events.py": {
@@ -2640,21 +2640,21 @@
     "semantic_hash": ""
   },
   "brag-output/production-assets/logs/console-errors-video1.json": {
-    "mtime": 1796027328.2778888,
-    "seen": 1796027369.680012,
+    "mtime": 1796027485.9943888,
+    "seen": 1796040651.393632,
     "ast_hash": "d751713988987e9331980363e24189ce",
     "semantic_hash": ""
   },
   "brag-output/production-assets/logs/network-errors-video1.json": {
-    "mtime": 1796027328.2779753,
-    "seen": 1796027369.680013,
+    "mtime": 1796027485.9944432,
+    "seen": 1796040651.393636,
     "ast_hash": "d751713988987e9331980363e24189ce",
     "semantic_hash": ""
   },
   "brag-output/production-assets/logs/production-log-video1.json": {
-    "mtime": 1796027328.2777493,
-    "seen": 1796027369.6800141,
-    "ast_hash": "d45602bd7330698102640b29397463ec",
+    "mtime": 1796027485.9943109,
+    "seen": 1796040651.3936388,
+    "ast_hash": "b36814f6ee3134de7baefa8e4de4a8eb",
     "semantic_hash": ""
   },
   "brag-output/production-assets/playwright-helpers.cjs": {
@@ -2664,14 +2664,14 @@
     "semantic_hash": ""
   },
   "brag-output/production-assets/record-video-1.cjs": {
-    "mtime": 1796027293.8558483,
-    "seen": 1796027369.680015,
-    "ast_hash": "df45062a3c3082ed5c02f4fe820d2bb5",
+    "mtime": 1796027452.435423,
+    "seen": 1796040651.393643,
+    "ast_hash": "dc78868ef4c46d287f24a524f6adcf15",
     "semantic_hash": ""
   },
   "brag-output/production-assets/video1/posters.json": {
-    "mtime": 1796027304.065381,
-    "seen": 1796027369.6800158,
+    "mtime": 1796027460.6724286,
+    "seen": 1796040651.393646,
     "ast_hash": "4d6810903a472a1184cef0dddaa1bac8",
     "semantic_hash": ""
   },
@@ -2688,27 +2688,27 @@
     "semantic_hash": ""
   },
   "brag-output/remotion-studio/src/Root.tsx": {
-    "mtime": 1796025253.5923426,
-    "seen": 1796027369.680019,
-    "ast_hash": "0ed6b914bfc777fd59cb6c696414bd1c",
+    "mtime": 1796040551.103998,
+    "seen": 1796040651.3936498,
+    "ast_hash": "b406496545d35c9a30053308732c0fc9",
     "semantic_hash": ""
   },
   "brag-output/remotion-studio/src/SharedUI.tsx": {
-    "mtime": 1796025269.9205594,
-    "seen": 1796027369.6800199,
-    "ast_hash": "02e27a8cd520676328497c8bf69776a2",
+    "mtime": 1796028974.4042988,
+    "seen": 1796040651.393651,
+    "ast_hash": "430efa766fa4edfe38f6472c451af961",
     "semantic_hash": ""
   },
   "brag-output/remotion-studio/src/Video1Solo.tsx": {
-    "mtime": 1796025301.3140595,
-    "seen": 1796027369.6800199,
-    "ast_hash": "5939cd8c637ec51b742549d48d29cf4a",
+    "mtime": 1796027642.1937046,
+    "seen": 1796040651.393652,
+    "ast_hash": "b4d5520ed36269d7c14b2bfec7c14586",
     "semantic_hash": ""
   },
   "brag-output/remotion-studio/src/Video2Friends.tsx": {
-    "mtime": 1796025302.397537,
-    "seen": 1796027369.680021,
-    "ast_hash": "ece63a7c0e933ba30a6502f5aa40015a",
+    "mtime": 1796029315.4475982,
+    "seen": 1796040651.393652,
+    "ast_hash": "555d3fb437c5db6929e3ee08e7b70b44",
     "semantic_hash": ""
   },
   "brag-output/remotion-studio/src/index.ts": {
@@ -3570,39 +3570,39 @@
     "semantic_hash": ""
   },
   "brag-output/production-assets/video1/v1_flow_solo.mp4": {
-    "mtime": 1796027328.2364738,
-    "seen": 1796027369.680407,
-    "ast_hash": "ce2b662eddc3cac05c3c5c67d1046d61",
+    "mtime": 1796027485.9565694,
+    "seen": 1796040651.394075,
+    "ast_hash": "b9b9aac1ec6e76f04bbb184bd63c9172",
     "semantic_hash": ""
   },
   "brag-output/production-assets/video1/v1_flow_solo.webm": {
-    "mtime": 1796027327.7736435,
-    "seen": 1796027369.680408,
-    "ast_hash": "e832117b3212fe692630071064a213d4",
+    "mtime": 1796027485.4552987,
+    "seen": 1796040651.3940759,
+    "ast_hash": "4d2bf74c3b44d7472985f4d90dee98fe",
     "semantic_hash": ""
   },
   "brag-output/production-assets/video1/v1_s1_posters.mp4": {
-    "mtime": 1796027306.8529363,
-    "seen": 1796027369.6804092,
-    "ast_hash": "087f190c49131f2315c668f060b72a6b",
+    "mtime": 1796027463.1869664,
+    "seen": 1796040651.3940768,
+    "ast_hash": "e31caa66ed583ecb5350255536abdda2",
     "semantic_hash": ""
   },
   "brag-output/production-assets/video1/v1_s1_posters.webm": {
-    "mtime": 1796027306.5285125,
-    "seen": 1796027369.6804101,
-    "ast_hash": "2f9a2b1ef6d3e8eb9c93c71257dae54b",
+    "mtime": 1796027462.9188,
+    "seen": 1796040651.394078,
+    "ast_hash": "aacdd8cd270a254ce3935bc6e2cfe688",
     "semantic_hash": ""
   },
   "brag-output/production-assets/video1/v1_s2_enter.mp4": {
-    "mtime": 1796027311.6625843,
-    "seen": 1796027369.6804109,
-    "ast_hash": "0bee5937b882bf54a4e772797778f733",
+    "mtime": 1796027468.1977146,
+    "seen": 1796040651.394078,
+    "ast_hash": "f2f986d6c0e809603271ce515782c511",
     "semantic_hash": ""
   },
   "brag-output/production-assets/video1/v1_s2_enter.webm": {
-    "mtime": 1796027311.4902153,
-    "seen": 1796027369.6804109,
-    "ast_hash": "df2f6756d3442daba24914ff7faa13d8",
+    "mtime": 1796027468.0287821,
+    "seen": 1796040651.394079,
+    "ast_hash": "d61ae5f8c824b50607c5e6adca240102",
     "semantic_hash": ""
   },
   "brag-output/remotion-studio/public/audio/bell.ogg": {
@@ -3636,9 +3636,9 @@
     "semantic_hash": ""
   },
   "brag-output/remotion-studio/public/clips/v1_flow_solo.mp4": {
-    "mtime": 1796025292.751724,
-    "seen": 1796027369.680416,
-    "ast_hash": "821d9f36afcfb8c8f1f5cbc71ee76163",
+    "mtime": 1796027600.4111803,
+    "seen": 1796040651.3940952,
+    "ast_hash": "b9b9aac1ec6e76f04bbb184bd63c9172",
     "semantic_hash": ""
   },
   "brag-output/remotion-studio/public/clips/v1_flow_solo.webm": {
@@ -3648,9 +3648,9 @@
     "semantic_hash": ""
   },
   "brag-output/remotion-studio/public/clips/v1_s1_posters.mp4": {
-    "mtime": 1796025293.1185668,
-    "seen": 1796027369.680418,
-    "ast_hash": "8d6a290d4bc1b72d32e7b553168413e8",
+    "mtime": 1796027600.4123342,
+    "seen": 1796040651.3940969,
+    "ast_hash": "e31caa66ed583ecb5350255536abdda2",
     "semantic_hash": ""
   },
   "brag-output/remotion-studio/public/clips/v1_s1_posters.webm": {
@@ -3672,9 +3672,9 @@
     "semantic_hash": ""
   },
   "brag-output/remotion-studio/public/clips/v2_flow_friend.mp4": {
-    "mtime": 1796025294.1072495,
-    "seen": 1796027369.680421,
-    "ast_hash": "b8e707d7cf760e50769a0ac13fe1ddce",
+    "mtime": 1796027600.4200513,
+    "seen": 1796040651.394102,
+    "ast_hash": "d4c1215d9d87f255bdc5fee501ed3f43",
     "semantic_hash": ""
   },
   "brag-output/remotion-studio/public/clips/v2_flow_friend.webm": {
@@ -3684,9 +3684,9 @@
     "semantic_hash": ""
   },
   "brag-output/remotion-studio/public/clips/v2_flow_host.mp4": {
-    "mtime": 1796025294.8136764,
-    "seen": 1796027369.680423,
-    "ast_hash": "03d8df27fb94d185c93d3d3afeee6788",
+    "mtime": 1796027600.4226139,
+    "seen": 1796040651.394104,
+    "ast_hash": "1508ad47615b088479054cee5093c063",
     "semantic_hash": ""
   },
   "brag-output/remotion-studio/public/clips/v2_flow_host.webm": {
@@ -3777,6 +3777,246 @@
     "mtime": 1796024230.1784668,
     "seen": 1796027369.680436,
     "ast_hash": "590e6ffa2470e6634cfe9351c9f08003",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/logs/console-errors-video2-revised.json": {
+    "mtime": 1796028927.831868,
+    "seen": 1796040651.393634,
+    "ast_hash": "5514ba8d9bad6797f3337551440211ba",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/logs/console-errors-video2.json": {
+    "mtime": 1796027576.6454659,
+    "seen": 1796040651.393635,
+    "ast_hash": "11f03ad7e4147dd604cfdc1f7b5dc887",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/logs/network-errors-video2-revised.json": {
+    "mtime": 1796028927.8319297,
+    "seen": 1796040651.3936372,
+    "ast_hash": "39db6a8d900e311874833e91927d462b",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/logs/network-errors-video2.json": {
+    "mtime": 1796027576.6455219,
+    "seen": 1796040651.393638,
+    "ast_hash": "d881eda1d5d2a9252af5461f4858910b",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/logs/production-log-video2-revised.json": {
+    "mtime": 1796028927.831773,
+    "seen": 1796040651.39364,
+    "ast_hash": "b65766143bb4ca91bdf52b19cdc33bcf",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/logs/production-log-video2.json": {
+    "mtime": 1796027576.6452825,
+    "seen": 1796040651.393641,
+    "ast_hash": "2dc193a4266ca1f437c3a3a11ba450da",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/record-video-2-revised.cjs": {
+    "mtime": 1796028882.8063014,
+    "seen": 1796040651.393644,
+    "ast_hash": "2a4a8c35430bc103774bd04cc59a5d89",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/record-video-2.cjs": {
+    "mtime": 1796027539.1691146,
+    "seen": 1796040651.393645,
+    "ast_hash": "175eba88286269c41f558af65a94ba3f",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/src/Reel1WhatsAppChat.tsx": {
+    "mtime": 1796040924.4019778,
+    "seen": 1796054572.873169,
+    "ast_hash": "80f970c5a0cdafe7d53ae67dcf4a9474",
+    "semantic_hash": ""
+  },
+  "flick-frontend/src/pages/CuratedListPage.tsx": {
+    "mtime": 1796040604.2456963,
+    "seen": 1796040651.393737,
+    "ast_hash": "1eb6724abf2007369a6e364c6bc965cb",
+    "semantic_hash": ""
+  },
+  "scripts/carousels/hindi-thrillers-date-night.json": {
+    "mtime": 1796040922.3910875,
+    "seen": 1796054572.873323,
+    "ast_hash": "44fd9a31e0781606085954e095b0cef1",
+    "semantic_hash": ""
+  },
+  "scripts/generate-carousel.mjs": {
+    "mtime": 1796040520.0292804,
+    "seen": 1796040651.393804,
+    "ast_hash": "e8df092e4bf56350b039a45c36ac1df3",
+    "semantic_hash": ""
+  },
+  "scripts/sunday-metrics.mjs": {
+    "mtime": 1796040629.2684982,
+    "seen": 1796040651.393805,
+    "ast_hash": "d952eccd815770fb39175d4e413d42e4",
+    "semantic_hash": ""
+  },
+  "flick-frontend/public/robots.txt": {
+    "mtime": 1796040425.4318101,
+    "seen": 1796040651.393821,
+    "ast_hash": "f536e7ceec7821cc3e14d147aa6a69f2",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video2-revised/matched-poster.jpg": {
+    "mtime": 1796028927.826325,
+    "seen": 1796040651.393899,
+    "ast_hash": "d6ddfa361d63dd4afd7823577924fc42",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/posters/matched.jpg": {
+    "mtime": 1796028941.4481452,
+    "seen": 1796040651.393903,
+    "ast_hash": "d6ddfa361d63dd4afd7823577924fc42",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/posters/p1.jpg": {
+    "mtime": 1796027600.9223564,
+    "seen": 1796040651.3939042,
+    "ast_hash": "e9298618ac6b93995f2f59920c7a2e3d",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/posters/p2.jpg": {
+    "mtime": 1796027601.3645184,
+    "seen": 1796040651.393905,
+    "ast_hash": "479f958db51bb4b90a7500cab9c591f8",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/posters/p3.jpg": {
+    "mtime": 1796027601.766979,
+    "seen": 1796040651.3939059,
+    "ast_hash": "dbe09d54749dc2b783c5c52e3e91b13d",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/posters/p4.jpg": {
+    "mtime": 1796027602.2644994,
+    "seen": 1796040651.3939059,
+    "ast_hash": "78b7e5fb4ea7225289a7ba16c36f5844",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/posters/p5.jpg": {
+    "mtime": 1796027602.73554,
+    "seen": 1796040651.3939068,
+    "ast_hash": "3a069b72db543d82dcd126e64f47d4e1",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/posters/p6.jpg": {
+    "mtime": 1796027603.1114497,
+    "seen": 1796040651.393908,
+    "ast_hash": "dae0a79d60a1cbb67c6200efa333d7f7",
+    "semantic_hash": ""
+  },
+  "brag-output/flick-solo-quick-pick.mp4": {
+    "mtime": 1796027740.324712,
+    "seen": 1796040651.394071,
+    "ast_hash": "a2eeb16f014ca18e092d08c7591f231a",
+    "semantic_hash": ""
+  },
+  "brag-output/flick-watch-with-friend.mp4": {
+    "mtime": 1796029421.4271748,
+    "seen": 1796040651.394073,
+    "ast_hash": "5c9aeccca24fcb37ff327fcc6e6d8682",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video1/page@c5698f96c27cc687311fe60c0804a758.webm": {
+    "mtime": 1796027439.0414703,
+    "seen": 1796040651.3940742,
+    "ast_hash": "d34bff634e184e036706395626d219ba",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video2-revised/page@2db1f343ad173fc3c38f6bfa1b93199d.webm": {
+    "mtime": 1796028863.842173,
+    "seen": 1796040651.39408,
+    "ast_hash": "6166bed3775bd749c3ca39839648a162",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video2-revised/page@e91d3bd9869d889dcfeba61bf25e86a1.webm": {
+    "mtime": 1796028864.1371694,
+    "seen": 1796040651.394081,
+    "ast_hash": "f68759520a6e38a7e60fde76a1e97283",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video2-revised/v2_rev_friend.mp4": {
+    "mtime": 1796028927.3308845,
+    "seen": 1796040651.394082,
+    "ast_hash": "f5c86d4564b6cf0cf745c55971595bb7",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video2-revised/v2_rev_friend.webm": {
+    "mtime": 1796028926.5238655,
+    "seen": 1796040651.394083,
+    "ast_hash": "a413cf3eaf97d37bf16bdc71591bcd5d",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video2-revised/v2_rev_host.mp4": {
+    "mtime": 1796028926.4017286,
+    "seen": 1796040651.3940842,
+    "ast_hash": "3ff51bfeb3cc4ce0686190daa6d24b76",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video2-revised/v2_rev_host.webm": {
+    "mtime": 1796028925.3652635,
+    "seen": 1796040651.3940842,
+    "ast_hash": "444906ab86047c7f375a52ebd2012ac1",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video2/page@89af809e5d9278f28f13aec2c13538ac.webm": {
+    "mtime": 1796027521.2172544,
+    "seen": 1796040651.3940852,
+    "ast_hash": "cca2369003b51379b65f6eb239f30d87",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video2/page@992e23f047ac45eb45afe2358dc0e5ba.webm": {
+    "mtime": 1796027521.211352,
+    "seen": 1796040651.394086,
+    "ast_hash": "73870ccdcfa9a72899952b7951e37d87",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video2/v2_flow_friend.mp4": {
+    "mtime": 1796027576.612556,
+    "seen": 1796040651.3940868,
+    "ast_hash": "d4c1215d9d87f255bdc5fee501ed3f43",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video2/v2_flow_friend.webm": {
+    "mtime": 1796027575.9628882,
+    "seen": 1796040651.394088,
+    "ast_hash": "a4f0ae8fade0d48c5074d3aad6dff7e9",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video2/v2_flow_host.mp4": {
+    "mtime": 1796027575.871379,
+    "seen": 1796040651.394089,
+    "ast_hash": "1508ad47615b088479054cee5093c063",
+    "semantic_hash": ""
+  },
+  "brag-output/production-assets/video2/v2_flow_host.webm": {
+    "mtime": 1796027575.0090854,
+    "seen": 1796040651.394089,
+    "ast_hash": "e8ab81995dc84af8e1aaf64a80223eaa",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/clips/v1_s2_enter.mp4": {
+    "mtime": 1796027600.4133732,
+    "seen": 1796040651.394099,
+    "ast_hash": "f2f986d6c0e809603271ce515782c511",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/clips/v2_rev_friend.mp4": {
+    "mtime": 1796028941.43839,
+    "seen": 1796040651.3941061,
+    "ast_hash": "f5c86d4564b6cf0cf745c55971595bb7",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/clips/v2_rev_host.mp4": {
+    "mtime": 1796028941.4450786,
+    "seen": 1796040651.3941069,
+    "ast_hash": "3ff51bfeb3cc4ce0686190daa6d24b76",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {
