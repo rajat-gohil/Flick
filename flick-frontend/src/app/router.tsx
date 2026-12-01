@@ -1,5 +1,6 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { trackEvent } from "../lib/analytics";
 import { AnimatePresence, motion } from "framer-motion";
 import { pageVariants, pageVariantsReduced, usePrefersReducedMotion } from "../lib/motion";
 import CinematicLoader from "../components/CinematicLoader";
@@ -71,6 +72,10 @@ function AnimatedRoutes() {
   const location = useLocation();
   const shouldReduceMotion = usePrefersReducedMotion();
   const variants = shouldReduceMotion ? pageVariantsReduced : pageVariants;
+
+  useEffect(() => {
+    trackEvent("$pageview", { route: location.pathname });
+  }, [location.pathname]);
 
   return (
     <AnimatePresence mode="wait" initial={false}>

@@ -990,9 +990,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/app/router.tsx": {
-    "mtime": 1796040607.3783321,
-    "seen": 1796040651.3936799,
-    "ast_hash": "c97a41a796a44d47a08a3920ee6fef74",
+    "mtime": 1796147462.663537,
+    "seen": 1796147492.680501,
+    "ast_hash": "d1523344af0b8b20f4e94f54b7f20f4c",
     "semantic_hash": ""
   },
   "flick-frontend/src/components/AuthShell.tsx": {
@@ -1104,9 +1104,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/main.tsx": {
-    "mtime": 1795867134.078179,
-    "seen": 1795867549.655261,
-    "ast_hash": "e70ac0d4f75e622b49f1cf27625322c3",
+    "mtime": 1796147457.7293804,
+    "seen": 1796147492.680554,
+    "ast_hash": "9e05ebbe951b18efeb9fa16d71b46076",
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/AccountSettingsPage.tsx": {
@@ -1344,9 +1344,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/vercel.json": {
-    "mtime": 1795547422.6705542,
-    "seen": 1795547656.780929,
-    "ast_hash": "02f8f2d6853b881d571f47c918a06ccc",
+    "mtime": 1796147455.197486,
+    "seen": 1796147492.680618,
+    "ast_hash": "077852b7be4e6fd990c4d1b9432a34b0",
     "semantic_hash": ""
   },
   "flick-frontend/vite.config.ts": {
@@ -4089,6 +4089,12 @@
     "mtime": 1796056733.1533525,
     "seen": 1796060579.46649,
     "ast_hash": "d9ac71aeb96b4e9836d01a6ee4a25be7",
+    "semantic_hash": ""
+  },
+  "MIGRATION_CHECKLIST.md": {
+    "mtime": 1796117724.6025748,
+    "seen": 1796147492.680628,
+    "ast_hash": "dccf29ef761c6c19b3730520cfed9f06",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {

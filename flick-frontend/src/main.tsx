@@ -13,11 +13,14 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 );
 
 const posthogKey = import.meta.env.VITE_POSTHOG_KEY;
-const posthogHost = import.meta.env.VITE_POSTHOG_HOST || "https://us.i.posthog.com";
+const posthogHost = import.meta.env.PROD
+  ? "/ingest"
+  : import.meta.env.VITE_POSTHOG_HOST || "https://us.i.posthog.com";
 
 if (posthogKey && posthogKey !== "your_posthog_project_key") {
   posthog.init(posthogKey, {
     api_host: posthogHost,
+    ui_host: "https://us.posthog.com",
     autocapture: false,
     capture_pageview: false,
     disable_session_recording: true,
