@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion, useMotionValue } from "framer-motion";
 import { apiRequest } from "../lib/api";
 import { trackEvent } from "../lib/analytics";
@@ -284,9 +284,23 @@ function savePersistedState(state: PersistedSoloState): void {
 
 export default function SoloQuickPickPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const prefersReducedMotion = usePrefersReducedMotion();
 
   const initial = loadPersistedState();
+  const urlMoodParam = !initial ? (searchParams.get("mood") || "").trim().toLowerCase() : "";
+  const vibePreset =
+    urlMoodParam === "cozy"
+      ? { mood: "laughing_light", intensity: "light", language: null, genres: ["Comedy"], maxRuntime: null }
+      : urlMoodParam === "thriller"
+      ? { mood: "thrilled_pumped", intensity: null, language: null, genres: ["Thriller"], maxRuntime: null }
+      : urlMoodParam === "bollywood"
+      ? { mood: null, intensity: null, language: "hi", genres: [] as string[], maxRuntime: null }
+      : urlMoodParam === "quick"
+      ? { mood: null, intensity: "light", language: null, genres: [] as string[], maxRuntime: 90 }
+      : urlMoodParam && ["laughing_light", "thrilled_pumped", "mind_blown", "unsettled_haunted"].includes(urlMoodParam)
+      ? { mood: urlMoodParam, intensity: null, language: null, genres: [] as string[], maxRuntime: null }
+      : null;
 
   const [phase, setPhase] = useState<Phase>(initial?.phase ?? "setup");
   const [deck, setDeck] = useState<Movie[]>(initial?.deck ?? []);
@@ -296,20 +310,26 @@ export default function SoloQuickPickPage() {
   const [undoHistory, setUndoHistory] = useState<UndoEntry[]>(initial?.undoHistory ?? []);
   const [committedMovie, setCommittedMovie] = useState<Movie | null>(initial?.committedMovie ?? null);
 
-  const [selectedMood, setSelectedMood] = useState<string | null>(initial?.selectedMood ?? null);
+  const [selectedMood, setSelectedMood] = useState<string | null>(
+    initial?.selectedMood ?? vibePreset?.mood ?? null
+  );
   const [selectedIntensity, setSelectedIntensity] = useState<string | null>(
-    initial?.selectedIntensity ?? null
+    initial?.selectedIntensity ?? vibePreset?.intensity ?? null
   );
   const [selectedLanguage, setSelectedLanguage] = useState<string | null>(
-    initial?.selectedLanguage ?? null
+    initial?.selectedLanguage ?? vibePreset?.language ?? null
   );
   const [selectedEra, setSelectedEra] = useState<string | null>(initial?.selectedEra ?? null);
   const [selectedFormat, setSelectedFormat] = useState<"any" | "animation" | "live_action">(
     initial?.selectedFormat ?? "any"
   );
-  const [selectedGenres, setSelectedGenres] = useState<string[]>(initial?.selectedGenres ?? []);
+  const [selectedGenres, setSelectedGenres] = useState<string[]>(
+    initial?.selectedGenres ?? vibePreset?.genres ?? []
+  );
   const [genreMatch, setGenreMatch] = useState<"any" | "all">(initial?.genreMatch ?? "any");
-  const [maxRuntime, setMaxRuntime] = useState<number | null>(initial?.maxRuntime ?? null);
+  const [maxRuntime, setMaxRuntime] = useState<number | null>(
+    initial?.maxRuntime ?? vibePreset?.maxRuntime ?? null
+  );
   const [poolInfo, setPoolInfo] = useState<PoolInfo | null>(initial?.poolInfo ?? null);
   const [setupMeta, setSetupMeta] = useState<SetupMetadata | null>(null);
   const [showPreferences, setShowPreferences] = useState<boolean>(false);

@@ -644,4 +644,18 @@ describe("SoloQuickPickPage", () => {
       expect(screen.getByText(/Locked In For Tonight/i)).toBeInTheDocument();
     });
   });
+
+  it("pre-populates mood, intensity, and genre when ?mood=cozy is passed from EntryPage", async () => {
+    mockApiRequest.mockResolvedValueOnce(mockMetaResponse());
+    render(
+      <MemoryRouter initialEntries={["/solo-quick-pick?mood=cozy"]}>
+        <SoloQuickPickPage />
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(mockApiRequest).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("button", { name: /Something funny/i })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: /Adjust preferences \(optional\)/i }));
+    expect(screen.getByRole("button", { name: /Keep it light/i })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /^Comedy$/i })).toHaveAttribute("aria-pressed", "true");
+  });
 });

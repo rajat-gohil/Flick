@@ -968,19 +968,39 @@ class CandidateRetrievalService:
             watch_provider_id = "|".join(raw_pids)
 
         try:
+            from core.constants.catalog_ingestion import (
+                UNDERRATED_MAX_VOTE_COUNT,
+                UNDERRATED_MIN_VOTE_AVERAGE,
+                UNDERRATED_MIN_VOTE_COUNT,
+                is_catalog_ingestion_enabled,
+            )
+            ingestion_enabled = is_catalog_ingestion_enabled()
+        except Exception:
+            ingestion_enabled = False
+
+        try:
             for era in eras_to_query:
                 for lang in languages[:2]:  # Limit replenishment queries to top 2 languages
                     for page in range(1, pages_per_query + 1):
                         try:
+                            discover_kwargs: Dict[str, Any] = {
+                                "page": page,
+                                "language": lang,
+                                "genre_id": genre_id,
+                                "era": era,
+                                "min_rating": min_rating,
+                                "watch_provider_id": watch_provider_id,
+                            }
+                            # When catalog ingestion is enabled and multi-page replenishment runs,
+                            # use page 2 for underrated gems rather than only top popularity.
+                            if ingestion_enabled and page == 2 and not min_rating:
+                                discover_kwargs["sort_by"] = "vote_average.desc"
+                                discover_kwargs["min_rating"] = UNDERRATED_MIN_VOTE_AVERAGE
+                                discover_kwargs["vote_count_gte"] = UNDERRATED_MIN_VOTE_COUNT
+                                discover_kwargs["vote_count_lte"] = UNDERRATED_MAX_VOTE_COUNT
+
                             # External HTTP call outside database transaction
-                            res, _ = discover_movies(
-                                page=page,
-                                language=lang,
-                                genre_id=genre_id,
-                                era=era,
-                                min_rating=min_rating,
-                                watch_provider_id=watch_provider_id,
-                            )
+                            res, _ = discover_movies(**discover_kwargs)
                             results = res.get("results", []) if isinstance(res, dict) else []
                             if results:
                                 count = _ingest_tmdb_results(results)
@@ -1058,6 +1078,31 @@ class CandidateRetrievalService:
                 constraints=resolved_constraints,
                 archive_slug=archive_slug,
             )
+
+        # Flag-gated background slice ingestion for regional/underrated depth
+        if auto_replenish:
+            try:
+                from core.constants.catalog_ingestion import (
+                    REGIONAL_DISCOVERY_LANGUAGES,
+                    is_catalog_ingestion_enabled,
+                )
+                if is_catalog_ingestion_enabled():
+                    langs = resolved_constraints.languages or []
+                    has_regional = any(l in REGIONAL_DISCOVERY_LANGUAGES for l in langs)
+                    if local_count < (POOL_THRESHOLD_NORMAL * 2) or has_regional:
+                        from core.services.tmdb_ingestion import trigger_background_ingestion
+                        trigger_background_ingestion(
+                            reason="session_slice",
+                            language=langs[0] if langs else None,
+                            genre_id=(
+                                resolved_constraints.required_genre_ids[0]
+                                if resolved_constraints.required_genre_ids
+                                else None
+                            ),
+                            era=resolved_constraints.eras[0] if resolved_constraints.eras else None,
+                        )
+            except Exception:
+                pass
 
         total_count = len(candidates)
         pool_type = cls.classify_pool(total_count)

@@ -269,12 +269,16 @@ export default function EntryPage() {
     destination: "/home" | "/solo-quick-pick" | "/discover?view=catalogue"
   ) => {
     trackEvent("entry_cta_clicked", { destination, source_vibe: selectedVibe });
+    const targetUrl =
+      destination === "/home" || destination === "/solo-quick-pick"
+        ? `${destination}?mood=${encodeURIComponent(selectedVibe)}`
+        : destination;
     setError("");
     setLoading(true);
 
     try {
       if (localStorage.getItem("auth_token")) {
-        navigate(destination, { replace: true });
+        navigate(targetUrl, { replace: true });
         return;
       }
       const data = await coordinateGuestProvisioning();
@@ -282,7 +286,7 @@ export default function EntryPage() {
         if (data.recovery_code) {
           setRecoveryCode(data.recovery_code);
         }
-        navigate(destination, { replace: true });
+        navigate(targetUrl, { replace: true });
       } else {
         setError("Couldn't start right now. Please try again.");
       }

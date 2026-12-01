@@ -432,9 +432,9 @@
     "semantic_hash": ""
   },
   "backend/core/services/retrieval.py": {
-    "mtime": 1795777619.8047113,
-    "seen": 1795777665.237031,
-    "ast_hash": "45e36526212d23328f365ce6159c7241",
+    "mtime": 1796116578.8786063,
+    "seen": 1796117104.851427,
+    "ast_hash": "9fa6d9e90a60d2f32324591519a09942",
     "semantic_hash": ""
   },
   "backend/core/services/scoring.py": {
@@ -1134,9 +1134,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/EntryPage.tsx": {
-    "mtime": 1796060515.8848045,
-    "seen": 1796060579.4661188,
-    "ast_hash": "461fc85dbf73ad085efdfbf7ceedff6e",
+    "mtime": 1796116564.482013,
+    "seen": 1796117104.8516102,
+    "ast_hash": "9a6b3aed4572cb27b34536014d81ba47",
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/ForgotPasswordPage.tsx": {
@@ -1158,9 +1158,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/HomePage.tsx": {
-    "mtime": 1795870263.5869143,
-    "seen": 1795870438.178049,
-    "ast_hash": "976704fce93a3d7ea39b2ed514918a30",
+    "mtime": 1796116600.7427385,
+    "seen": 1796117104.851614,
+    "ast_hash": "8ac1182634c0847d144200fc706b8894",
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/JoinViaLink.tsx": {
@@ -1266,9 +1266,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/__tests__/guestLifecycleIntegration.test.tsx": {
-    "mtime": 1795816055.7884846,
-    "seen": 1795816159.4414809,
-    "ast_hash": "756ace639a952dc7dd96a3c4b8b7f16d",
+    "mtime": 1796117123.3470833,
+    "seen": 1796117164.3985128,
+    "ast_hash": "c56650af1f69441dba787f3a80efc873",
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/__tests__/humanReadableConstraintExpansion.test.tsx": {
@@ -2346,15 +2346,15 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/__tests__/soloQuickPick.test.tsx": {
-    "mtime": 1796054526.822688,
-    "seen": 1796054572.873198,
-    "ast_hash": "85c46923cab3086af7d03aa16c350ebf",
+    "mtime": 1796116603.435922,
+    "seen": 1796117104.851551,
+    "ast_hash": "ff4d71136885b9f9afcf4c8b0f886e3e",
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/SoloQuickPickPage.tsx": {
-    "mtime": 1796060549.9964826,
-    "seen": 1796060579.466135,
-    "ast_hash": "b1b69751d78318b5933b069ad5f6348b",
+    "mtime": 1796116569.7254052,
+    "seen": 1796117104.851626,
+    "ast_hash": "11e92c393aeb46442e6c42eef43473e7",
     "semantic_hash": ""
   },
   "flick-frontend/src/__tests__/onboardingStreamlining.test.tsx": {
@@ -4038,15 +4038,15 @@
     "semantic_hash": ""
   },
   "backend/core/test_catalog_ingestion_and_ranking.py": {
-    "mtime": 1796055863.3177197,
-    "seen": 1796055893.052802,
-    "ast_hash": "195287d5e1d44d42634f45a260d13ebb",
+    "mtime": 1796116604.8885827,
+    "seen": 1796117104.8514419,
+    "ast_hash": "3d67b2515f21aea6bc324b179e8fef3e",
     "semantic_hash": ""
   },
   ".github/workflows/catalog-ingestion.yml": {
-    "mtime": 1796058052.2088711,
-    "seen": 1796060579.465801,
-    "ast_hash": "49bb4950e29c6a7fcd4656878094d382",
+    "mtime": 1796060612.4515862,
+    "seen": 1796117104.851296,
+    "ast_hash": "2976053ad7ba635e69b51a69c1505ea3",
     "semantic_hash": ""
   },
   "brag-output/remotion-studio/src/SoloPickPromo30s.tsx": {

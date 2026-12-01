@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence, type Variants } from "framer-motion";
 import { apiRequest, ApiError } from "../lib/api";
 import { identifyUser, resetAnalyticsIdentity, trackEvent } from "../lib/analytics";
@@ -164,6 +164,7 @@ function AvatarPlaceholder({ initials }: { initials: string }) {
 
 export default function HomePage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const userDisplayName = safeStorageGet("display_name") || safeStorageGet("username") || "";
 
   // Session & Join State
@@ -597,7 +598,14 @@ export default function HomePage() {
                   <div className="relative z-10 flex items-center gap-3">
                     <button
                       type="button"
-                      onClick={() => navigate("/solo-quick-pick")}
+                      onClick={() => {
+                        const moodParam = searchParams.get("mood");
+                        navigate(
+                          moodParam
+                            ? `/solo-quick-pick?mood=${encodeURIComponent(moodParam)}`
+                            : "/solo-quick-pick"
+                        );
+                      }}
                       className="min-h-11 px-6 rounded-full bg-foreground hover:bg-foreground/90 text-surface text-sm font-semibold transition-all active:scale-[0.98] cursor-pointer inline-flex items-center justify-center gap-2 shadow-xs"
                     >
                       <span>Pick a Movie</span>

@@ -264,3 +264,15 @@ class CatalogIngestionAndRankingTests(TestCase):
         self.assertTrue(first)
         self.assertFalse(second)
         self.assertEqual(CatalogueJob.objects.filter(job_type="catalog_slice_ingestion").count(), 1)
+
+    @override_settings(CATALOG_INGESTION_ENABLED=True)
+    def test_retrieval_triggers_regional_background_slice_ingestion(self):
+        from core.services.retrieval import CandidateRetrievalService
+        pool = CandidateRetrievalService.retrieve_candidates(
+            constraints={"languages": ["te"]},
+            auto_replenish=True,
+        )
+        self.assertGreaterEqual(pool.total_count, 0)
+        self.assertTrue(
+            CatalogueJob.objects.filter(job_type="catalog_slice_ingestion").exists()
+        )
