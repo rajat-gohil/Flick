@@ -48,9 +48,9 @@
     "semantic_hash": ""
   },
   "backend/core/admin.py": {
-    "mtime": 1796196413.6937268,
-    "seen": 1796196424.667722,
-    "ast_hash": "59973f01b1e88fefc6d0dee15cef725c",
+    "mtime": 1796198466.8766465,
+    "seen": 1796198489.838624,
+    "ast_hash": "218017ed07339acd211934ec1c9f6951",
     "semantic_hash": ""
   },
   "backend/core/apps.py": {
@@ -4641,6 +4641,12 @@
     "mtime": 1796155748.7806988,
     "seen": 1796196391.33405,
     "ast_hash": "56d4fa21d47e1a007f1f2a04b28299d4",
+    "semantic_hash": ""
+  },
+  "backend/core/templates/admin/core/interactionlog/change_list.html": {
+    "mtime": 1796198469.5395331,
+    "seen": 1796198489.83904,
+    "ast_hash": "e2253f8065d987b52ccac7133fb0a664",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {

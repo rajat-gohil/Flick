@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.db.models import Count, Max, Q
 from unfold.admin import ModelAdmin
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
@@ -78,13 +79,59 @@ class SessionStatsAdmin(admin.ModelAdmin):
     search_fields = ('session__code',)
 
 
+class SoloSessionFilter(admin.SimpleListFilter):
+    title = 'Flow'
+    parameter_name = 'flow'
+
+    def lookups(self, request, model_admin):
+        return (
+            ('solo', 'Solo Quick-Pick'),
+            ('duo', '2-Player Sessions'),
+        )
+
+    def queryset(self, request, queryset):
+        if self.value() == 'solo':
+            return queryset.filter(event_type__in=('solo_shortlist', 'solo_pass', 'solo_watch_tonight'))
+        if self.value() == 'duo':
+            return queryset.filter(session__isnull=False)
+        return queryset
+
+
 @admin.register(InteractionLog)
 class InteractionLogAdmin(admin.ModelAdmin):
     list_display = ('user', 'event_type', 'movie', 'session', 'weight', 'processing_status', 'created_at')
-    list_filter = ('event_type', 'processing_status', 'created_at')
+    list_filter = (SoloSessionFilter, 'event_type', 'processing_status', 'created_at')
     search_fields = ('user__username', 'movie__title', 'session__code')
     readonly_fields = ('created_at', 'processed_at')
     date_hierarchy = 'created_at'
+
+    def changelist_view(self, request, extra_context=None):
+        solo_qs = InteractionLog.objects.filter(
+            event_type__in=('solo_shortlist', 'solo_pass', 'solo_watch_tonight')
+        )
+        agg = solo_qs.aggregate(
+            solo_users=Count('user_id', distinct=True),
+            shortlisted=Count('id', filter=Q(event_type='solo_shortlist')),
+            passed=Count('id', filter=Q(event_type='solo_pass')),
+            watch_tonight=Count('id', filter=Q(event_type='solo_watch_tonight')),
+        )
+        recent_users = list(
+            solo_qs.values('user__username')
+            .annotate(
+                shortlisted=Count('id', filter=Q(event_type='solo_shortlist')),
+                passed=Count('id', filter=Q(event_type='solo_pass')),
+                watch_tonight=Count('id', filter=Q(event_type='solo_watch_tonight')),
+                last_active=Max('created_at'),
+            )
+            .order_by('-last_active')[:10]
+        )
+        extra_context = extra_context or {}
+        extra_context['solo_summary'] = {
+            **agg,
+            'total_swipes': (agg['shortlisted'] or 0) + (agg['passed'] or 0),
+            'recent_users': recent_users,
+        }
+        return super().changelist_view(request, extra_context=extra_context)
 
 
 @admin.register(UserTasteProfile)

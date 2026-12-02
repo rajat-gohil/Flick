@@ -1,37 +1,37 @@
 # Graph Report - flick-app  (2026-12-02)
 
 ## Corpus Check
-- 374 files · ~504,843 words
+- 374 files · ~505,193 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 15 file(s) not represented in the graph (top: (none) 10, .example 2, .css 2)
 
 ## Summary
-- 5330 nodes · 12778 edges · 198 communities (105 shown, 93 thin omitted)
-- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 1367 edges (avg confidence: 0.93)
+- 5334 nodes · 12784 edges · 240 communities (105 shown, 135 thin omitted)
+- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 1368 edges (avg confidence: 0.93)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `2dc327ec`
+- Built from commit: `b92c388b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- ref_react
-- phase1ActionFeedback.test.tsx
+- usePrefersReducedMotion
+- motion.ts
 - trackEvent
-- django_conf
+- ProposalExecutionWorker
 - test_seed_local_dev_catalogue.py
-- EntryPage.tsx
+- .recompute_user_taste_profile
 - GuestConversionValidationAndRejectionTests
 - WebSocketAuthenticationAndAuthorizationTests
-- UserPreferenceData
+- HardConstraints
 - vitest
 - DiscoverPage.tsx
 - SessionPage.tsx
-- FunctionalAndMobileAuditVerificationTests
+- catalogue_search.py
 - FrictionlessOnboardingConcurrencyTests
 - run_staleness_sweep
-- tutorialSystem.test.tsx
+- acquire_tmdb_token
 - .claim_jobs
 - views_invite.py
 - DoubleFeatureService
@@ -45,7 +45,7 @@
 - permissions.py
 - CatalogueFuzzySearchTests
 - tmdb.py
-- TmdbChangesService
+- tmdb_rate_limiter.py
 - compilerOptions
 - remotion-studio/package.json
 - MatchConsumer
@@ -53,62 +53,61 @@
 - manifest.json
 - CandidateRetrievalAndEligibilityTests
 - UserPreferenceData
-- DeckStateFunctionalTests
+- .record_swipe_response
 - env
-- tmdb_rate_limiter.py
+- set_redis_client
 - backend/package.json
 - AuthenticationAndPermissionTests
-- tmdb_changes.py
+- ConstraintExpansionProposal
 - SessionDetailSerializer
-- compute_recovery_lookup_digest
+- test_guest_api.py
 - ScreeningSessionResultsAndStatsPersistenceTests
 - record-video-1.cjs
 - django_db
-- GuestProfile
+- ._create_session_and_movie
+- DeleteAccountEndpointTests
 - ProposalAPITestCase
 - Pre1990ReleasePeriodFilterTests
 - merge_guest_activity
 - scripts
 - Flick Migration Checklist — Render & Vercel → Coolify + Cloudflare Pages (+ Neon)
-- 3. Complete HTTP Status Code Guide
+- 2xx — Successful Responses
 - React + TypeScript + Vite
 - vercel.json
 - .generate_targeted_discovery_plan
 - UserTasteProfile
 - Phase6BatchBBackendTests
-- ProposalExecutionWorker
+- .create_proposal
 - sw.js
-- .get_deck
-- DeckStateError
+- CatalogIngestionAndRankingTests
+- GuestSecurityHMACAndVerificationTests
 - tsconfig.json
 - GuestActivityTrackingTests
-- TmdbChangesServiceTests
-- .get_setup_metadata
+- TmdbChangesService
 - InteractionLog
 - tmdb_ingestion.py
 - SoloQuickPickRetrievalAndMoodTests
-- test_semantic_embeddings.py
+- .score_movie_for_context
 - 9. Practical Troubleshooting Playbook
 - record-video-2-revised.cjs
-- Session
+- DeckStateConcurrencyTests
 - EndpointAndAdminHardeningTests
 - MatchListFilteringSecurityTests
-- test_catalogue_eligibility.py
-- get_tmdb_session
+- Batch3WorkerIntegrationTests
+- Phase6BatchCRecentSessionsAndStreamingTests
+- attribute_session_join
 - TestIndianLanguageDiscovery
 - evaluate_eligibility_predicates
 - Video2Friends.tsx
 - TestCase
 - generate-carousel.mjs
-- SwipeAndMatchingTests
 - CatalogueJob
 - AdminCommandSecurityTests
-- TmdbChangesCheckpoint
-- SemanticEmbeddingService
-- settings.py
-- MovieQuerySetRestrictionTests
-- mail_backends.py
-- SwipeUndoTests
+- .link_guest_to_user
+- test_semantic_embeddings.py
+- os
+- tutorial.ts
+- GuestProfile
 - canonicalize_recovery_code
 - SessionHistoryTests
 - ArchiveShelvesService
@@ -118,22 +117,22 @@
 - SessionCodeCollisionTests
 - SettingsSecurityTests
 - SoundSynthesizer
-- test_observability_and_security.py
+- CorrelationIdMiddleware
 - DynamicMovieCatalogueTests
 - PwaInstallPrompt.tsx
-- views.py
+- RecommendationView
 - PrivacySafeInviteAttributionTests
-- .compile_manifest
+- test_observability_and_security.py
 - InteractionLogProcessingStatusTests
 - production_settings.py
 - Brag Plan: Flick (Vertical Launch Edition)
 - .enqueue
-- os
+- reset_correlation_id
 - diagnose_lan_connectivity.sh
 - SoloQuickPickViewTests
-- MovieDetailMetadataTests
+- get_correlation_id
 - UniversalLocalNetworkDevConfigurationTests
-- MovieEligibilityModelAndSignalTests
+- .process_one_job
 - EmailVerificationTests
 - GuestActivityMiddleware
 - WatchlistTests
@@ -142,71 +141,96 @@
 - StreamingFilterAuditTests
 - record-clips.cjs
 - devDependencies
-- Command
+- TestIngestionAndProvenance
 - eslint.config.js
-- SessionQueryOptimizationTests
 - Brag Plan — "The Regional Thriller Hunt" (Flick Solo Quick-Pick)
 - admin.py
-- Batch5PersonalizationEvaluationTests
 - CorrectSyntheticM1RecordsTest
 - PasswordResetSecurityTests
 - dependencies
-- StreamingProvider
+- Command
 - SessionInvitePreviewTests
-- 2xx — Successful Responses
+- .test_10_successful_deck_regeneration_after_approved_expansion
 - SuperLikePersistenceAndAttributionTests
 - MovieSerializer
 - IntelligenceModelsTestCase
 - MotionAndSessionRegressionAuditTests
 - SoloQuickPickService
-- 7. Background Queue & Worker Numbers
+- GuestRecoveryAPITests
 - MockWebSocket
 - MockWebSocket
 - CoreUserExperienceRepairTests
 - batch_sync_prelaunch.py
 - GuestConversionConcurrencyTests
 - .test_concurrent_duplicate_submissions_by_single_user
-- GuestRecoveryAPITests
-- SwipeFailureRecoveryAndEdgeCaseTests
-- .test_concurrent_duplicate_submissions_race_condition
+- GuestThrottlingTests
+- SecretRedactionLoggerTests
+- PasswordResetSecurityTests
 - MovieManager
 - 4xx — Client-Side Errors
 - DeckStateAPITests
 - TestReliabilityAndRetrieval
-- core/urls.py
+- is_explicit_adult_content
+- views.py
+- GuestProvisioningAPITests
 - flick-frontend/package.json
 - vite.config.ts
 - vercel.json
+- generate-trailer-audio.py
 - Flick — HTTP Status Codes, Server Logs & Error-Handling Reference
-- Command
+- AccountAcquisition
 - verify-batch-b-browser.js
-- TokenAuthMiddleware
+- UserIdentityLinkModelTests
+- middleware.py
+- parse_retry_after
+- RecoveryHandoffReliabilityTests
 - sunday-metrics.mjs
+- GuestProfileModelTests
 - PaginationAndResourceLimitTests
+- ProposalLifecycleAndIdempotencyTestCase
+- StreamingOptionsRemediationTests
 - AuthenticationThrottlingTests
 - DiscoverTests
-- HistoricalReconciliationService
+- consumers.py
+- SecretRedactionFilter
+- .reconcile
+- DatabaseConcurrencyAndSwipeReliabilityTests
+- .schedule_taste_sync
+- GuestRecoveryConcurrencyTests
+- RecommendationDiscoveryTests
+- Command
+- compute_session_statistics
 - RecentSessionsTests
+- handle_recompute_taste_profile
 - 4. Deciphering Server Logs & Trailing Numbers
 - invite.js
 - MockWebSocket
+- .create_guest
 - IndianCatalogueCoverageReport
+- 6. Flick-Specific Error Handling Architecture
 - InMemoryTokenBucket
-- .record_swipe_response
-- enrichment_handlers.py
+- 5xx — Server-Side & Upstream Errors
+- MatchReaction
+- SoloSessionFilter
 - Command
+- enrichment_handlers.py
 - 5. Deep Dive: HTTP 304 Not Modified & Caching
+- .test_authenticated_connection_joins_user_group
+- .test_recovery_broadcasts_revocation_event_to_user_group
+- .test_affected_websocket_closes_with_code_4001
 - Hyperframes Composition Brief: Flick (Vertical)
-- GuestProvisioningIdempotency
-- PostgreSQLQueueConcurrencyTests
+- .test_unrelated_users_sockets_remain_connected
+- .test_disconnect_removes_connection_from_group
+- get_or_create_room_ref
+- .test_postgresql_skip_locked_concurrent_interaction_logs_zero_overlap
 
 ## God Nodes (most connected - your core abstractions)
 1. `Movie` - 263 edges
 2. `Session` - 158 edges
 3. `Genre` - 122 edges
 4. `Swipe` - 92 edges
-5. `apiRequest()` - 91 edges
-6. `InteractionLog` - 90 edges
+5. `InteractionLog` - 91 edges
+6. `apiRequest()` - 91 edges
 7. `UserPreferenceData` - 80 edges
 8. `UserTasteProfile` - 78 edges
 9. `HardConstraints` - 71 edges
@@ -221,77 +245,73 @@
   docs/HTTP_STATUS_AND_ERROR_HANDLING_GUIDE.md → backend/core/services/catalogue_queue.py
 - `HTTP 403 Forbidden` --references--> `transition_movie_classification()`  [INFERRED]
   docs/HTTP_STATUS_AND_ERROR_HANDLING_GUIDE.md → backend/core/services/movie_mutations.py
-- `HTTP 429 Too Many Requests` --references--> `AuthRateThrottle`  [INFERRED]
-  docs/HTTP_STATUS_AND_ERROR_HANDLING_GUIDE.md → backend/core/throttling.py
+- `Phase 3: Durable Taste Engine & Tombstone Anonymization` --references--> `UserTasteProfile`  [INFERRED]
+  tasks/todo.md → backend/core/models.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (198 total, 93 thin omitted)
+## Communities (240 total, 135 thin omitted)
 
-### Community 0 - "ref_react"
+### Community 0 - "usePrefersReducedMotion"
+Cohesion: 0.08
+Nodes (48): BottomNav(), BottomNavProps, NavTab, CinemaHeader(), CinemaHeaderProps, inferNavTab(), useTheme(), clearAttributionStorage() (+40 more)
+
+### Community 1 - "motion.ts"
 Cohesion: 0.04
-Nodes (82): AmbientPosterBackdrop(), BottomNav(), BottomNavProps, NavTab, CinemaHeader(), CinemaHeaderProps, inferNavTab(), ActionButtonProps (+74 more)
-
-### Community 1 - "phase1ActionFeedback.test.tsx"
-Cohesion: 0.06
-Nodes (33): BoundedOverscroll(), BoundedOverscrollProps, CurtainCallMatchModal(), CurtainCallMatchModalProps, MatchMovie, SalonPassShareModal(), SalonPassShareModalProps, baseMockMovie (+25 more)
+Nodes (82): CuratorsDoubleFeature(), DoubleFeatureResponse, FilmCard(), ActionButton(), ActionButtonProps, BoundedOverscroll(), BoundedOverscrollProps, IconTransition() (+74 more)
 
 ### Community 2 - "trackEvent"
 Cohesion: 0.07
-Nodes (71): App(), AuthRecoveryPrompt(), AuthRecoveryPromptProps, ProvisionContinuationScreen(), ProvisionContinuationScreenProps, identifyUser(), registerAttributionSuperProperties(), resetAnalyticsIdentity() (+63 more)
+Nodes (72): App(), AnimatedFlickLogo(), AnimatedFlickLogoProps, AuthRecoveryPrompt(), AuthRecoveryPromptProps, ProvisionContinuationScreen(), ProvisionContinuationScreenProps, identifyUser() (+64 more)
 
-### Community 3 - "django_conf"
-Cohesion: 0.07
-Nodes (16): Migration, Migration, Migration, Migration, Migration, Migration, Migration, Migration (+8 more)
+### Community 3 - "ProposalExecutionWorker"
+Cohesion: 0.08
+Nodes (4): Command, ProposalExecutionWorker, ProposalOutboxWorkerTestCase, ProposalOutboxProcessBatchView
 
 ### Community 4 - "test_seed_local_dev_catalogue.py"
-Cohesion: 0.05
-Nodes (15): _assert_safe_local_database(), Command, _resolve_canonical_db_path(), _validate_candidate(), CandidatePrevalidationTest, DryRunImmutabilityTest, _guard_pass(), LimitValidationTest (+7 more)
-
-### Community 5 - "EntryPage.tsx"
 Cohesion: 0.06
-Nodes (44): AnimatedFlickLogo(), AnimatedFlickLogoProps, CinematicLoader(), CinematicLoaderProps, FLICK_LOGOS, getSavedTheme(), getSystemTheme(), Theme (+36 more)
+Nodes (12): _assert_safe_local_database(), _resolve_canonical_db_path(), DryRunImmutabilityTest, _guard_pass(), LimitValidationTest, _make_movie(), _mock_tmdb_response(), QueueLifecycleAndProvenanceCorrectionTest (+4 more)
 
 ### Community 6 - "GuestConversionValidationAndRejectionTests"
 Cohesion: 0.07
 Nodes (3): GuestConversionRecoverySecurityTests, GuestConversionSuccessTests, GuestConversionValidationAndRejectionTests
 
-### Community 8 - "UserPreferenceData"
-Cohesion: 0.04
-Nodes (9): is_catalog_ingestion_enabled(), CandidatePool, HardConstraints, ManifestPrioritizationTests, LocalizedGenreRetrievalTests, fake_ingest(), fake_ingest(), ManifestLearnedFeedbackIntegrationTests (+1 more)
+### Community 8 - "HardConstraints"
+Cohesion: 0.02
+Nodes (22): is_catalog_ingestion_enabled(), SessionOccasionState, ActiveManifestImmutableError, HamiltonManifestAllocator, InsufficientCandidatesError, ManifestCompilationError, ManifestCompilerService, ReplenishmentInProgressError (+14 more)
 
 ### Community 9 - "vitest"
 Cohesion: 0.04
-Nodes (42): ErrorBoundary, Props, State, SessionPage(), SessionsListPage(), mockCuratorMovie, mockApiRequest, sampleItems (+34 more)
+Nodes (42): @testing-library/jest-dom@^7.0.1, ErrorBoundary, Props, State, SessionPage(), mockCuratorMovie, mockApiRequest, sampleItems (+34 more)
 
 ### Community 10 - "DiscoverPage.tsx"
 Cohesion: 0.04
-Nodes (60): SharedElement(), formatRuntime(), toHeroBackdropUrl(), bottomSheetVariants, ArchiveShelf, ArchiveShelfSection(), catalogueCardItem, catalogueGridContainer (+52 more)
+Nodes (66): AmbientPosterBackdrop(), CuratorsDoubleFeatureProps, FilmCardProps, SharedElement(), formatRuntime(), toHeroBackdropUrl(), useKeyedActionStatus(), ArchiveShelf (+58 more)
 
 ### Community 11 - "SessionPage.tsx"
 Cohesion: 0.08
-Nodes (43): DeckCardSkeleton(), MatchItemSkeleton(), MovieCardSkeleton(), ShelfSkeleton(), Skeleton(), SkeletonProps, StreamingItemSkeleton(), Provider (+35 more)
+Nodes (44): DeckCardSkeleton(), MatchItemSkeleton(), MovieCardSkeleton(), ShelfSkeleton(), Skeleton(), SkeletonProps, StreamingItemSkeleton(), Provider (+36 more)
+
+### Community 12 - "catalogue_search.py"
+Cohesion: 0.11
+Nodes (10): apply_local_catalogue_search(), _build_anchor_queries(), collapse_whitespace(), damerau_levenshtein_distance(), _extract_credit_names(), _fetch_credit_match_ids(), _matches_credit_name(), normalize_search_text() (+2 more)
 
 ### Community 13 - "FrictionlessOnboardingConcurrencyTests"
 Cohesion: 0.15
-Nodes (6): FrictionlessOnboardingConcurrencyTests, worker(), worker(), worker(), merge_worker(), thread_b()
+Nodes (5): FrictionlessOnboardingConcurrencyTests, worker(), worker(), worker(), merge_worker()
 
 ### Community 14 - "run_staleness_sweep"
 Cohesion: 0.07
-Nodes (5): StalenessSweepCheckpoint, Meta, run_staleness_sweep(), StalenessSweepService, StalenessSweepTests
+Nodes (5): Command, StalenessSweepCheckpoint, Meta, run_staleness_sweep(), StalenessSweepTests
 
-### Community 15 - "tutorialSystem.test.tsx"
-Cohesion: 0.08
-Nodes (34): AmbientCardBackdrop(), AmbientCardBackdropProps, AmbientPosterBackdropProps, CinemaAdmissionTicket(), CinemaAdmissionTicketProps, CinemaSalonPass(), CinemaSalonPassProps, CuratorsDoubleFeature() (+26 more)
-
-### Community 17 - "views_invite.py"
-Cohesion: 0.12
-Nodes (3): HealthCheckView, SessionInviteMetadataAPIView, SessionInvitePreviewView
+### Community 15 - "acquire_tmdb_token"
+Cohesion: 0.09
+Nodes (3): acquire_tmdb_token(), reset_rate_limiter(), TMDBRateLimiterInMemoryTests
 
 ### Community 18 - "DoubleFeatureService"
-Cohesion: 0.05
-Nodes (5): create_test_movies(), DoubleFeatureAPITests, DoubleFeatureServiceTests, WatchlistBatchAPITests, DoubleFeatureView
+Cohesion: 0.06
+Nodes (6): DoubleFeatureService, create_test_movies(), DoubleFeatureAPITests, DoubleFeatureServiceTests, WatchlistBatchAPITests, DoubleFeatureView
 
 ### Community 19 - "compilerOptions"
 Cohesion: 0.09
@@ -305,29 +325,25 @@ Nodes (16): ConstraintExhaustionNoticeModal(), ConstraintExhaustionNoticeModalPr
 Cohesion: 0.06
 Nodes (4): transition_movie_classification(), update_movie_metadata(), _validate_field_provenance_updates(), MovieMutationsTestCase
 
-### Community 22 - "WebSocketRevocationTests"
-Cohesion: 0.08
-Nodes (8): broadcast_credential_revocation(), WebSocketRevocationTests, run(), run(), run(), run(), run(), run()
-
-### Community 23 - "IntelligenceWorkerProcess"
-Cohesion: 0.06
-Nodes (4): IntelligenceWorkerProcess, _beat(), register_handler(), Batch3WorkerIntegrationTests
-
 ### Community 24 - "apiRequest"
-Cohesion: 0.06
-Nodes (42): 1. The `ApiError` Class, 2. Automatic Error Message Extraction, 3. Automatic Session Expiration Handling (401 Interceptor), 4. Empty States vs. Actual Errors, Frontend Error Handling (`api.ts` & React), formatVerdictLabel(), MatchedMovieLogItem, MatchReactionRow() (+34 more)
+Cohesion: 0.04
+Nodes (97): 1. The `ApiError` Class, 2. Automatic Error Message Extraction, 3. Automatic Session Expiration Handling (401 Interceptor), 4. Empty States vs. Actual Errors, Frontend Error Handling (`api.ts` & React), AuthShell(), generateUsernameSuggestions(), getPasswordStrength() (+89 more)
 
 ### Community 26 - "permissions.py"
 Cohesion: 0.15
 Nodes (4): configure_sqlite_pragmas(), CoreConfig, CoreConfig, IsOwner
 
 ### Community 27 - "CatalogueFuzzySearchTests"
-Cohesion: 0.06
-Nodes (13): apply_local_catalogue_search(), _build_anchor_queries(), collapse_whitespace(), damerau_levenshtein_distance(), _extract_credit_names(), _fetch_bounded_title_candidates(), _fetch_credit_match_ids(), _has_pg_trgm() (+5 more)
+Cohesion: 0.10
+Nodes (3): _fetch_bounded_title_candidates(), _has_pg_trgm(), CatalogueFuzzySearchTests
 
 ### Community 28 - "tmdb.py"
-Cohesion: 0.06
-Nodes (36): filter_tmdb_results(), is_explicit_tmdb_item(), discover_movies(), _fetch(), fetch_cached_tmdb(), format_tmdb_movie(), _generate_person_query_variants(), get_enhanced_movie_details() (+28 more)
+Cohesion: 0.04
+Nodes (43): Command, recalculate_movie_eligibility(), filter_tmdb_results(), is_explicit_tmdb_item(), discover_movies(), _fetch(), fetch_cached_tmdb(), format_tmdb_movie() (+35 more)
+
+### Community 29 - "tmdb_rate_limiter.py"
+Cohesion: 0.15
+Nodes (9): calculate_cooldown_with_jitter(), get_rate_limiter_status(), get_redis_client(), is_production(), record_tmdb_429(), _redis_eval_acquire(), _redis_eval_record_429(), _redis_eval_status() (+1 more)
 
 ### Community 30 - "compilerOptions"
 Cohesion: 0.10
@@ -338,56 +354,64 @@ Cohesion: 0.11
 Nodes (22): author, dependencies, playwright@^1.65.1, react@^19.3.1, react-dom@^19.3.1, remotion@^4.0.547, @remotion/bundler@^4.0.547, @remotion/cli@^4.0.547 (+14 more)
 
 ### Community 33 - "tutorialSystem.test.tsx"
-Cohesion: 0.07
-Nodes (43): ComputedLayout, computeTourLayout(), findVisibleTarget(), GestureHintCue(), getClampedTooltipWidth(), getViewportSize(), isFixedOrStickyElement(), isSameLayout() (+35 more)
+Cohesion: 0.05
+Nodes (46): AmbientCardBackdrop(), AmbientCardBackdropProps, AmbientPosterBackdropProps, CinemaAdmissionTicket(), CinemaAdmissionTicketProps, CinemaSalonPass(), CinemaSalonPassProps, ComputedLayout (+38 more)
 
 ### Community 34 - "manifest.json"
 Cohesion: 0.12
 Nodes (15): background_color, categories, description, display, icons, lang, name, orientation (+7 more)
 
+### Community 35 - "CandidateRetrievalAndEligibilityTests"
+Cohesion: 0.03
+Nodes (9): compute_learned_feedback_from_logs(), EligibilityPolicyEngine, FilmNoirClassifier, HardConstraintFilter, normalize_candidate_metadata(), WorldCinemaClassifier, PreferenceAndManifestCorrectnessTests, CandidateRetrievalAndEligibilityTests (+1 more)
+
 ### Community 36 - "UserPreferenceData"
 Cohesion: 0.03
-Nodes (15): CollaborativeDeckScorer, ScoredCandidate, compute_learned_feedback_from_logs(), FilmNoirClassifier, normalize_candidate_metadata(), rank_candidates_for_user(), WorldCinemaClassifier, IndividualRelevanceScorer (+7 more)
+Nodes (11): CollaborativeDeckScorer, ScoredCandidate, rank_candidates_for_user(), IndividualRelevanceScorer, MovieIntelligenceData, ScoringConfig, ScoringResult, UserPreferenceData (+3 more)
+
+### Community 37 - ".record_swipe_response"
+Cohesion: 0.05
+Nodes (3): submit_guest(), submit_host(), submit_swipe()
 
 ### Community 38 - "env"
 Cohesion: 0.07
 Nodes (28): run, CATALOG_INGESTION_ENABLED, DATABASE_URL, DEBUG, DJANGO_SECRET_KEY, GEMINI_API_KEY, GUEST_RECOVERY_HMAC_KEY, SECRET_KEY (+20 more)
 
-### Community 39 - "tmdb_rate_limiter.py"
-Cohesion: 0.04
-Nodes (16): acquire_tmdb_token(), calculate_cooldown_with_jitter(), get_rate_limiter_status(), get_redis_client(), is_production(), parse_retry_after(), record_tmdb_429(), _redis_eval_acquire() (+8 more)
+### Community 39 - "set_redis_client"
+Cohesion: 0.10
+Nodes (3): set_redis_client(), TMDBRateLimiterProductionFailClosedTests, TMDBRateLimiterRedisLuaMockTests
 
 ### Community 40 - "backend/package.json"
 Cohesion: 0.36
 Nodes (7): devDependencies, autoprefixer@^10.4.23, postcss@^8.5.6, tailwindcss@^4.1.18, tailwindcss, autoprefixer, postcss
 
-### Community 42 - "tmdb_changes.py"
-Cohesion: 0.17
-Nodes (5): Command, PollerLockedError, RateLimitBackoffError, StalePollerOwnershipError, TmdbConfigError
+### Community 42 - "ConstraintExpansionProposal"
+Cohesion: 0.12
+Nodes (7): ConstraintExpansionProposal, Meta, ConstraintExpansionProposalSerializer, Meta, ProposalDetailView, ProposalListCreateView, SessionExpandConstraintsView
 
-### Community 44 - "compute_recovery_lookup_digest"
-Cohesion: 0.05
-Nodes (13): calculate_entropy_bits(), compute_recovery_lookup_digest(), dummy_verify_recovery_code(), generate_recovery_code(), get_recovery_hmac_key(), hash_recovery_code(), verify_recovery_code(), generate_opaque_invite_id() (+5 more)
+### Community 43 - "SessionDetailSerializer"
+Cohesion: 0.09
+Nodes (3): SessionDetailSerializer, Meta, SessionDetailView
+
+### Community 44 - "test_guest_api.py"
+Cohesion: 0.12
+Nodes (8): calculate_entropy_bits(), canonicalize_recovery_code(), compute_recovery_lookup_digest(), dummy_verify_recovery_code(), generate_recovery_code(), hash_recovery_code(), verify_recovery_code(), _safe_analytics_id()
 
 ### Community 46 - "record-video-1.cjs"
 Cohesion: 0.13
 Nodes (16): { chromium }, clickCenter(), createMobileContext(), { execSync }, finalizeVideo(), fs, path, ProductionLogger (+8 more)
 
 ### Community 47 - "django_db"
-Cohesion: 0.03
-Nodes (30): Migration, Migration, Migration, Migration, Migration, Migration, Migration, Migration (+22 more)
-
-### Community 49 - "GuestProfile"
-Cohesion: 0.04
-Nodes (14): GuestProfile, Meta, MovieTag, UserMovieExposure, Meta, UserProfile, TombstoneService, DeckStateConcurrencyTests (+6 more)
+Cohesion: 0.02
+Nodes (47): _inspect_target_records(), Migration, Migration, Migration, Migration, Migration, Migration, Migration (+39 more)
 
 ### Community 52 - "Pre1990ReleasePeriodFilterTests"
-Cohesion: 0.05
-Nodes (3): ClassicVaultEraFilterTests, Pre1990ReleasePeriodFilterTests, calculate_preference_score()
+Cohesion: 0.06
+Nodes (3): ClassicVaultEraFilterTests, SwipeFailureRecoveryAndEdgeCaseTests, calculate_preference_score()
 
 ### Community 53 - "merge_guest_activity"
-Cohesion: 0.07
-Nodes (16): SessionChemistry, Meta, UserTasteSignal, Meta, is_taste_profile_customized(), reap_abandoned_guests(), merge_guest_activity(), MergeConflictError (+8 more)
+Cohesion: 0.06
+Nodes (24): GuestProvisioningIdempotency, Meta, SessionChemistry, Meta, UserProfile, UserTasteSignal, Meta, WatchlistItem (+16 more)
 
 ### Community 54 - "scripts"
 Cohesion: 0.33
@@ -397,45 +421,37 @@ Nodes (6): scripts, build, dev, lint, preview, test
 Cohesion: 0.12
 Nodes (16): main(), 2.1 Save Every Current Environment Variable from Render & Vercel, 2.2 Take a Full Binary Backup of Render Postgres, 5.1 Create Redis in Coolify, 5.2 Deploy `flick-backend` Web Service, 5.3 Deploy Always-On Background Worker in Coolify, 5.4 Set Up Daily Catalog Ingestion Cron, Architecture After Migration (+8 more)
 
-### Community 56 - "3. Complete HTTP Status Code Guide"
+### Community 56 - "2xx — Successful Responses"
 Cohesion: 0.20
-Nodes (10): 3. Complete HTTP Status Code Guide, 3xx — Redirection & Caching, 5xx — Server-Side & Upstream Errors, HTTP 301 Moved Permanently, HTTP 302 Found / Temporary Redirect, HTTP 304 Not Modified, HTTP 500 Internal Server Error, HTTP 502 Bad Gateway (+2 more)
+Nodes (10): 2xx — Successful Responses, 3. Complete HTTP Status Code Guide, 3xx — Redirection & Caching, HTTP 200 OK, HTTP 201 Created, HTTP 202 Accepted, HTTP 204 No Content, HTTP 301 Moved Permanently (+2 more)
 
 ### Community 57 - "React + TypeScript + Vite"
 Cohesion: 0.50
 Nodes (3): Expanding the ESLint configuration, React Compiler, React + TypeScript + Vite
 
 ### Community 60 - "UserTasteProfile"
+Cohesion: 0.06
+Nodes (9): compute_cohort_divergence(), compute_negative_response_rate(), compute_preference_alignment(), compute_shelf_diversity(), compute_unexposed_discovery_ratio(), _extract_movie_id(), _extract_movie_tokens(), RecommendationEvaluationService (+1 more)
+
+### Community 62 - ".create_proposal"
 Cohesion: 0.07
-Nodes (11): UserTasteProfile, compute_cohort_divergence(), compute_negative_response_rate(), compute_preference_alignment(), compute_shelf_diversity(), compute_unexposed_discovery_ratio(), _extract_movie_id(), _extract_movie_tokens() (+3 more)
+Nodes (11): ProposalError, ProposalExpiredError, ProposalInvalidStateError, ProposalNotFoundError, ProposalPermissionDeniedError, ProposalService, ProposalSupersededError, ProposalServiceTestCase (+3 more)
 
-### Community 62 - "ProposalExecutionWorker"
-Cohesion: 0.03
-Nodes (23): Command, ConstraintExpansionProposal, Meta, ProposalOutboxMessage, Meta, ConstraintExpansionProposalSerializer, Meta, ProposalOutboxMessageSerializer (+15 more)
+### Community 65 - "GuestSecurityHMACAndVerificationTests"
+Cohesion: 0.12
+Nodes (3): get_recovery_hmac_key(), GuestSecurityDeploymentSettingsTests, GuestSecurityHMACAndVerificationTests
 
-### Community 64 - ".get_deck"
-Cohesion: 0.14
-Nodes (3): _contains_cues(), SoloQuickPickFilters, CatalogIngestionAndRankingTests
-
-### Community 65 - "DeckStateError"
-Cohesion: 0.16
-Nodes (7): ConflictingResponseError, DeckStateError, InvalidCardIndexError, OutOfOrderResponseError, StaleManifestError, UndoNotPermittedError, DeckSwipeResponseView
-
-### Community 70 - ".get_setup_metadata"
-Cohesion: 0.15
-Nodes (3): CuratorsSelectionView, SoloQuickPickView, YourArchiveView
+### Community 69 - "TmdbChangesService"
+Cohesion: 0.05
+Nodes (6): Command, handle_full_reconciliation(), handle_sync_changes_feed(), to_json_safe(), poll_tmdb_changes(), TmdbChangesService
 
 ### Community 71 - "InteractionLog"
-Cohesion: 0.02
-Nodes (45): InteractionLog, Meta, MovieKeyword, UserIdentityLink, LinkType, Meta, compute_weighted_centroid(), _post_merge_hooks() (+37 more)
+Cohesion: 0.04
+Nodes (45): InteractionLog, Meta, MovieKeyword, MovieTag, UserIdentityLink, LinkType, Meta, UserMovieExposure (+37 more)
 
 ### Community 72 - "tmdb_ingestion.py"
-Cohesion: 0.07
-Nodes (11): Command, _ingest_tmdb_results(), build_discovery_slices(), _discover_with_backoff(), DiscoverySlice, handle_catalog_slice_ingestion(), ingest_slice(), run_ingestion_batch() (+3 more)
-
-### Community 74 - "test_semantic_embeddings.py"
-Cohesion: 0.05
-Nodes (15): Command, SemanticMoodVector, cosine_similarity(), EmbeddingAPIError, EmbeddingConfigurationError, _invalidate_mood_cache_signal(), register_embedding_signals(), _movie_contains() (+7 more)
+Cohesion: 0.15
+Nodes (8): Command, build_discovery_slices(), _discover_with_backoff(), DiscoverySlice, handle_catalog_slice_ingestion(), ingest_slice(), run_ingestion_batch(), _sample_pages()
 
 ### Community 79 - "9. Practical Troubleshooting Playbook"
 Cohesion: 0.12
@@ -445,69 +461,77 @@ Nodes (17): 10. `502 Bad Gateway`, 11. `503 Service Unavailable`, 12. `504 Gatew
 Cohesion: 0.13
 Nodes (9): { chromium }, createCleanContext(), { execSync }, fs, LOG_DIR, Logger, OUT_DIR, path (+1 more)
 
-### Community 81 - "Session"
-Cohesion: 0.04
-Nodes (21): CollaborativeAgreement, Session, SessionOccasionState, SessionSerializer, Meta, DeckAdvancementService, ActiveManifestImmutableError, HamiltonManifestAllocator (+13 more)
-
 ### Community 82 - "EndpointAndAdminHardeningTests"
-Cohesion: 0.07
-Nodes (11): EndpointAndAdminHardeningTests, AuthRateThrottle, GuestProvisionThrottle, GuestRecoverThrottle, GuestRecoveryKeyThrottle, PasswordResetRateThrottle, GuestRecoveryKeyView, PasswordResetConfirmView (+3 more)
+Cohesion: 0.10
+Nodes (8): EndpointAndAdminHardeningTests, AuthRateThrottle, GuestProvisionThrottle, GuestRecoverThrottle, GuestRecoveryKeyThrottle, PasswordResetRateThrottle, VerifyEmailConfirmView, HTTP 429 Too Many Requests
 
-### Community 86 - "get_tmdb_session"
-Cohesion: 0.05
-Nodes (12): fetch_tmdb_movies(), _create_tmdb_session(), get_tmdb_session(), reset_tmdb_session(), TMDBAPIError, TMDBServiceError, TMDBTimeoutError, Phase6BatchCRecentSessionsAndStreamingTests (+4 more)
+### Community 86 - "Phase6BatchCRecentSessionsAndStreamingTests"
+Cohesion: 0.08
+Nodes (6): _create_tmdb_session(), get_tmdb_session(), reset_tmdb_session(), Phase6BatchCRecentSessionsAndStreamingTests, Phase6BatchCTMDBReliabilityTests, worker()
+
+### Community 87 - "attribute_session_join"
+Cohesion: 0.11
+Nodes (9): AnalyticsIdentity, SessionInvitation, Meta, SessionJoinAttribution, attribute_session_join(), create_session_invitation(), generate_opaque_invite_id(), get_or_create_analytics_id() (+1 more)
+
+### Community 89 - "evaluate_eligibility_predicates"
+Cohesion: 0.06
+Nodes (7): validate_movie_language(), MovieQuerySet, evaluate_eligibility_predicates(), EligibilityPredicatesOptionBTests, LanguageValidationTests, MovieEligibilityModelAndSignalTests, MovieQuerySetRestrictionTests
 
 ### Community 90 - "Video2Friends.tsx"
 Cohesion: 0.09
 Nodes (43): AnamorphicFlare(), EASE_OUT, FilmGrainOverlay(), LowerThird(), NetflixScroll15s(), PALETTE, StudioFonts(), UnbrandedPhoneFrame() (+35 more)
 
 ### Community 91 - "TestCase"
-Cohesion: 0.09
-Nodes (4): GenreIntegrationTests, LocalNetworkConfigurationTests, RecommendationDiscoveryTests, SessionLifecycleTests
+Cohesion: 0.12
+Nodes (3): GenreIntegrationTests, LocalNetworkConfigurationTests, SessionLifecycleTests
 
 ### Community 92 - "generate-carousel.mjs"
 Cohesion: 0.07
 Nodes (27): chromeCandidates, { chromium }, loginAsGuest(), playwrightPath, require, runFriendRoomFlow(), STILLS_DIR, VIDEOS_DIR (+19 more)
 
 ### Community 94 - "CatalogueJob"
-Cohesion: 0.07
-Nodes (12): Command, reset_handlers(), CatalogueJob, JobType, Meta, Status, handle_full_reconciliation(), handle_sync_changes_feed() (+4 more)
+Cohesion: 0.05
+Nodes (19): register_handler(), CatalogueJob, JobType, Meta, Status, TmdbChangesCheckpoint, Meta, CatalogueQueueError (+11 more)
 
-### Community 97 - "TmdbChangesCheckpoint"
-Cohesion: 0.18
-Nodes (3): TmdbChangesCheckpoint, Meta, PollTmdbChangesCommandTests
+### Community 98 - "test_semantic_embeddings.py"
+Cohesion: 0.06
+Nodes (22): Command, SemanticMoodVector, build_movie_embedding_text(), compute_source_hash(), compute_weighted_centroid(), _configured_api_key(), cosine_similarity(), EmbeddingAPIError (+14 more)
 
-### Community 98 - "SemanticEmbeddingService"
-Cohesion: 0.08
-Nodes (15): build_movie_embedding_text(), compute_source_hash(), _configured_api_key(), GeminiEmbeddingClient, is_valid_vector(), l2_normalize(), SemanticEmbeddingService, GeminiClientAndBackfillTests (+7 more)
+### Community 99 - "os"
+Cohesion: 0.06
+Nodes (5): BrevoHTTPBackend, ResendHTTPBackend, Command, Command, start.sh script
+
+### Community 100 - "tutorial.ts"
+Cohesion: 0.21
+Nodes (19): formatTourStorageKey(), generateAnonymousId(), getOrCreateAnonymousBrowserId(), getTourStatus(), getTourStorageKey(), hasSeenTour(), isTourCompletionStatus(), markTourFinished() (+11 more)
+
+### Community 101 - "GuestProfile"
+Cohesion: 0.10
+Nodes (4): GuestProfile, Meta, DiscoverView, GuestMergeView
 
 ### Community 106 - "AffinityEvaluationTests"
-Cohesion: 0.08
-Nodes (3): calculate_questionnaire_similarity(), normalize_user_preferences(), AffinityEvaluationTests
+Cohesion: 0.06
+Nodes (6): calculate_questionnaire_similarity(), calculate_screening_affinity(), calculate_session_statistics(), calculate_taste_compatibility(), normalize_user_preferences(), AffinityEvaluationTests
 
 ### Community 108 - "Movie"
-Cohesion: 0.05
-Nodes (26): AccountAcquisition, AnalyticsIdentity, Genre, Match, Meta, Movie, MovieStreamingAvailability, Meta (+18 more)
-
-### Community 113 - "test_observability_and_security.py"
 Cohesion: 0.04
-Nodes (16): CorrelationIdFilter, get_correlation_id(), reset_correlation_id(), SecretRedactionFilter, SecretRedactionFormatter, set_correlation_id(), CorrelationIdMiddleware, CorrelationIdConcurrencyTests (+8 more)
+Nodes (47): Command, CollaborativeAgreement, Genre, Match, Meta, Movie, MovieExposure, MovieStreamingAvailability (+39 more)
+
+### Community 114 - "DynamicMovieCatalogueTests"
+Cohesion: 0.05
+Nodes (3): DynamicMovieCatalogueTests, FunctionalAndMobileAuditVerificationTests, StreamingProviderAvailabilityTests
 
 ### Community 115 - "PwaInstallPrompt.tsx"
-Cohesion: 0.36
-Nodes (7): lucide-react@^0.577.0, BeforeInstallPromptEvent, isIosSafari(), isRecentlyDismissed(), isStandalone(), PwaInstallPrompt(), lucide-react
+Cohesion: 0.53
+Nodes (5): BeforeInstallPromptEvent, isIosSafari(), isRecentlyDismissed(), isStandalone(), PwaInstallPrompt()
 
-### Community 116 - "views.py"
-Cohesion: 0.04
-Nodes (20): MatchReaction, Meta, MovieExposure, MovieTagRelation, Meta, StandardResultsSetPagination, SwipeHistoryPagination, RegisterSerializer (+12 more)
+### Community 116 - "RecommendationView"
+Cohesion: 0.15
+Nodes (6): SwipeSerializer, Meta, normalize_pair(), RecommendationView, _safe_analytics_callback(), _update_analytics_after_commit()
 
-### Community 117 - "PrivacySafeInviteAttributionTests"
-Cohesion: 0.05
-Nodes (16): SessionInvitation, Meta, SessionJoinAttribution, attribute_session_join(), compute_k_factor_metrics(), create_session_invitation(), get_or_create_analytics_id(), normalize_channel() (+8 more)
-
-### Community 118 - ".compile_manifest"
-Cohesion: 0.08
-Nodes (4): _hydrate_participant_feedback(), BoutiqueManifestCompilationTests, NormalManifestCompilationTests, ShortageRedistributionAndFloorTests
+### Community 118 - "test_observability_and_security.py"
+Cohesion: 0.16
+Nodes (3): CorrelationIdFilter, SecretRedactionFormatter, CorrelationIdConcurrencyTests
 
 ### Community 120 - "production_settings.py"
 Cohesion: 0.16
@@ -517,21 +541,29 @@ Nodes (3): scrub_sentry_event(), scrub_value(), SentryScrubberTests
 Cohesion: 0.14
 Nodes (13): Audio direction, Brag Plan: Flick (Vertical Launch Edition), Duration: 19s, Format: vertical — 1080x1920 (30fps), Hook (first 2-3 seconds), Key moments (the middle), Outro / punchline, Share copy (draft) (+5 more)
 
+### Community 123 - "reset_correlation_id"
+Cohesion: 0.17
+Nodes (3): reset_correlation_id(), set_correlation_id(), TMDBOutboundHeaderPropagationTests
+
+### Community 126 - "get_correlation_id"
+Cohesion: 0.17
+Nodes (6): get_correlation_id(), run_all(), worker(), async_view(), __init__(), failing_view()
+
 ### Community 132 - "The Regional Thriller Hunt — Flick Solo Quick-Pick (15s)"
 Cohesion: 0.33
 Nodes (5): Adaptation Notes (Real App Verification), Caption, Deliverables, Remotion Project, The Regional Thriller Hunt — Flick Solo Quick-Pick (15s)
 
 ### Community 133 - "ref_react"
-Cohesion: 0.07
-Nodes (55): AccountSettingsPage, AnimatedRoutes(), AppRouter(), AutoJoin, CreateSessionPage, CuratedListPage, DiscoverPage, EntryPage (+47 more)
+Cohesion: 0.09
+Nodes (35): AccountSettingsPage, AnimatedRoutes(), AppRouter(), AutoJoin, CreateSessionPage, CuratedListPage, DiscoverPage, EntryPage (+27 more)
 
 ### Community 136 - "record-clips.cjs"
 Cohesion: 0.32
 Nodes (12): { chromium }, clickCenter(), CLIPS_DIR, fs, newRecordedContext(), path, provisionGuest(), recordVideo1() (+4 more)
 
 ### Community 137 - "devDependencies"
-Cohesion: 0.14
-Nodes (14): devDependencies, tailwindcss@^4.1.18, @testing-library/jest-dom@^7.0.1, @testing-library/react@^16.3.3, @types/canvas-confetti@^1.9.0, @types/react@^19.2.5, @types/react-dom@^19.2.3, typescript@~5.9.3 (+6 more)
+Cohesion: 0.15
+Nodes (13): devDependencies, jsdom@^30.1.3, tailwindcss@^4.1.18, @testing-library/react@^16.3.3, @types/node@^24.10.1, @types/react@^19.2.5, @types/react-dom@^19.2.3, vitest@^5.1.0 (+5 more)
 
 ### Community 139 - "eslint.config.js"
 Cohesion: 0.15
@@ -542,96 +574,96 @@ Cohesion: 0.40
 Nodes (4): 1. Inspection Answers (`/brag-slim`), 2. Beat-by-Beat Timeline (15.0s @ 30fps = 450 frames, 1080×1920), 3. Safe Zone & Audio, Brag Plan — "The Regional Thriller Hunt" (Flick Solo Quick-Pick)
 
 ### Community 142 - "admin.py"
-Cohesion: 0.18
+Cohesion: 0.17
 Nodes (13): CustomUserAdmin, GenreAdmin, InteractionLogAdmin, MatchAdmin, MovieAdmin, MovieStreamingAvailabilityAdmin, SessionAdmin, SessionStatsAdmin (+5 more)
 
 ### Community 144 - "CorrectSyntheticM1RecordsTest"
-Cohesion: 0.11
-Nodes (6): Command, _inspect_target_records(), _resolve_staff_user(), _build_candidate_queryset(), CorrectSyntheticM1RecordsTest, _guard_pass()
+Cohesion: 0.08
+Nodes (8): Command, _resolve_staff_user(), _build_candidate_queryset(), Command, _validate_candidate(), CorrectSyntheticM1RecordsTest, _guard_pass(), CandidatePrevalidationTest
 
 ### Community 145 - "PasswordResetSecurityTests"
-Cohesion: 0.08
-Nodes (3): EmailOrUsernameModelBackend, AuthenticationLoggingSecurityTests, PasswordResetSecurityTests
+Cohesion: 0.10
+Nodes (3): EmailOrUsernameModelBackend, AuthenticationLoggingSecurityTests, LoginView
 
 ### Community 146 - "dependencies"
-Cohesion: 0.13
-Nodes (15): dependencies, canvas-confetti@^1.9.4, framer-motion@^12.31.0, material-symbols@^0.40.2, posthog-js@^1.319.0, qrcode@^1.5.4, react@^19.2.0, react-dom@^19.2.0 (+7 more)
-
-### Community 147 - "StreamingProvider"
-Cohesion: 0.10
-Nodes (7): Command, Command, Command, Command, StreamingProvider, _link_streaming_availability(), resolve_streaming_provider_ids()
-
-### Community 149 - "2xx — Successful Responses"
-Cohesion: 0.40
-Nodes (5): 2xx — Successful Responses, HTTP 200 OK, HTTP 201 Created, HTTP 202 Accepted, HTTP 204 No Content
+Cohesion: 0.12
+Nodes (16): dependencies, canvas-confetti@^1.9.4, framer-motion@^12.31.0, lucide-react@^0.577.0, material-symbols@^0.40.2, posthog-js@^1.319.0, qrcode@^1.5.4, react@^19.2.0 (+8 more)
 
 ### Community 151 - "MovieSerializer"
 Cohesion: 0.09
-Nodes (7): MovieSerializer, Meta, DiscoverView, MovieCreateView, MovieDetailView, MovieUpdateView, CompleteCatalogueView
-
-### Community 155 - "7. Background Queue & Worker Numbers"
-Cohesion: 0.40
-Nodes (5): 7. Background Queue & Worker Numbers, Queue Priorities & Fair Scheduling Quotas, Retry Limits, Exponential Backoff & Quarantine, TMDB Dual-Bucket Rate Limiter Constants, Worker Leases, Fencing Tokens & Heartbeats
+Nodes (7): MovieSerializer, Meta, MovieDetailMetadataTests, CompleteCatalogueView, CuratorsSelectionView, SoloQuickPickView, YourArchiveView
 
 ### Community 160 - "batch_sync_prelaunch.py"
-Cohesion: 0.22
-Nodes (3): Command, _make_session(), _tmdb_get()
-
-### Community 163 - "GuestRecoveryAPITests"
-Cohesion: 0.06
-Nodes (4): ExistingRegisteredUserCompatibilityTests, GuestProvisioningAPITests, GuestRecoveryAPITests, GuestThrottlingTests
+Cohesion: 0.18
+Nodes (4): Command, _make_session(), _tmdb_get(), fetch_tmdb_movies()
 
 ### Community 167 - "4xx — Client-Side Errors"
-Cohesion: 0.17
-Nodes (12): 4xx — Client-Side Errors, HTTP 400 Bad Request, HTTP 401 Unauthorized, HTTP 403 Forbidden, HTTP 404 Not Found, HTTP 405 Method Not Allowed, HTTP 408 Request Timeout, HTTP 409 Conflict (+4 more)
+Cohesion: 0.18
+Nodes (11): 4xx — Client-Side Errors, HTTP 400 Bad Request, HTTP 401 Unauthorized, HTTP 403 Forbidden, HTTP 404 Not Found, HTTP 405 Method Not Allowed, HTTP 408 Request Timeout, HTTP 409 Conflict (+3 more)
 
-### Community 172 - "core/urls.py"
-Cohesion: 0.04
-Nodes (25): compute_session_statistics(), DeckSwipeUndoView, DeleteAccountView, GenreSyncTMDBView, GuestRecoveryAckView, MatchListView, MovieDeleteView, MovieSyncTMDBView (+17 more)
+### Community 171 - "is_explicit_adult_content"
+Cohesion: 0.18
+Nodes (3): Command, is_explicit_adult_content(), ContentSafetyFilterTests
+
+### Community 172 - "views.py"
+Cohesion: 0.02
+Nodes (48): MovieTagRelation, Meta, StandardResultsSetPagination, SwipeHistoryPagination, RegisterSerializer, Meta, AnalyticsAcquisitionView, AnalyticsInviteOpenView (+40 more)
 
 ### Community 174 - "flick-frontend/package.json"
 Cohesion: 0.22
-Nodes (8): jsdom@^30.1.3, @types/node@^24.10.1, name, private, type, version, jsdom, @types/node
+Nodes (8): @types/canvas-confetti@^1.9.0, typescript@~5.9.3, name, private, type, version, @types/canvas-confetti, typescript
 
 ### Community 175 - "vite.config.ts"
 Cohesion: 0.22
 Nodes (6): @tailwindcss/vite@^4.1.18, vite@^7.2.4, @vitejs/plugin-react@^5.1.1, @tailwindcss/vite, vite, @vitejs/plugin-react
 
+### Community 177 - "generate-trailer-audio.py"
+Cohesion: 0.29
+Nodes (7): add_boom(), add_chime(), add_glitch(), add_pad_chord(), add_riser(), add_sample(), add_whoosh()
+
 ### Community 178 - "Flick — HTTP Status Codes, Server Logs & Error-Handling Reference"
-Cohesion: 0.20
-Nodes (9): 10. Glossary of Key Technical Terms, 1. Quick-Reference Cheat Sheet, 2. What Are HTTP Status Codes?, 8. Frontend & Build-Related Numbers, At a Glance: What Do These Numbers Mean?, Flick — HTTP Status Codes, Server Logs & Error-Handling Reference, Port Numbers, Table of Contents (+1 more)
+Cohesion: 0.13
+Nodes (14): 10. Glossary of Key Technical Terms, 1. Quick-Reference Cheat Sheet, 2. What Are HTTP Status Codes?, 7. Background Queue & Worker Numbers, 8. Frontend & Build-Related Numbers, At a Glance: What Do These Numbers Mean?, Flick — HTTP Status Codes, Server Logs & Error-Handling Reference, Port Numbers (+6 more)
+
+### Community 179 - "AccountAcquisition"
+Cohesion: 0.22
+Nodes (4): AccountAcquisition, record_first_touch_acquisition(), record_invitation_opened(), sanitize_attribution_value()
 
 ### Community 180 - "verify-batch-b-browser.js"
 Cohesion: 0.21
 Nodes (5): puppeteer-core@^25.16.0, SCREENSHOT_DIR, SCREENSHOT_DIR, SCREENSHOT_DIR, puppeteer-core
 
-### Community 183 - "TokenAuthMiddleware"
-Cohesion: 0.29
-Nodes (3): get_user_from_token_key(), TokenAuthMiddleware, TokenAuthMiddlewareStack()
+### Community 183 - "middleware.py"
+Cohesion: 0.16
+Nodes (4): _ensure_admin_account(), get_user_from_token_key(), TokenAuthMiddleware, TokenAuthMiddlewareStack()
 
 ### Community 186 - "sunday-metrics.mjs"
 Cohesion: 0.40
 Nodes (3): days, host, queries
 
-### Community 195 - "HistoricalReconciliationService"
-Cohesion: 0.11
-Nodes (5): Command, HistoricalReconciliationService, map_swipe_reaction(), reconcile_historical_interactions(), Task 3: Historical Interaction Reconciliation Service & Command
+### Community 195 - ".reconcile"
+Cohesion: 0.12
+Nodes (7): map_swipe_reaction(), reconcile_historical_interactions(), Batch 4: Historical Interaction Reconciliation & Identity Linking — Task List, Checkpoint 2: Reconciliation & Identity Complete, Checkpoint 3: Batch 4 Complete, Phase 2: Reconciliation & Identity, Phase 3: Durable Taste Engine & Tombstone Anonymization
 
 ### Community 204 - "4. Deciphering Server Logs & Trailing Numbers"
 Cohesion: 0.29
 Nodes (7): 4. Deciphering Server Logs & Trailing Numbers, Anatomy of a Django/Daphne Access Log, What Do the Trailing Numbers Mean? (The 55 vs 1989 Mystery), Why does `/api/curators-selection/` show `200 1989`?, Why does `/api/users/profile/` show `200 55`?, Why does `GET /api/movies/` show `304 -` or `304 0`?, WSGI vs ASGI Logging Differences
 
-### Community 211 - "InMemoryTokenBucket"
-Cohesion: 0.11
-Nodes (10): InMemoryTokenBucket, 1. Custom Exception Handler (`backend/backend/exceptions.py`), 1. The Movie Database (TMDB), 2. Redis, 2. Secret Redaction Filter (`core/logging.py`), 3. PostgreSQL & SQLite, 3. Request Correlation ID Middleware (`core/middleware.py`), 6. Flick-Specific Error Handling Architecture (+2 more)
+### Community 210 - "6. Flick-Specific Error Handling Architecture"
+Cohesion: 0.40
+Nodes (5): 1. Custom Exception Handler (`backend/backend/exceptions.py`), 2. Secret Redaction Filter (`core/logging.py`), 3. Request Correlation ID Middleware (`core/middleware.py`), 6. Flick-Specific Error Handling Architecture, Backend Error Handling (DRF, Exceptions & Middleware)
 
-### Community 213 - ".record_swipe_response"
-Cohesion: 0.13
-Nodes (3): submit_guest(), submit_host(), SuperLikeReactionMatrixIntegrationTests
+### Community 211 - "InMemoryTokenBucket"
+Cohesion: 0.15
+Nodes (5): InMemoryTokenBucket, 1. The Movie Database (TMDB), 2. Redis, 3. PostgreSQL & SQLite, External Service Failure Modes (TMDB, Redis, Postgres)
+
+### Community 213 - "5xx — Server-Side & Upstream Errors"
+Cohesion: 0.40
+Nodes (5): 5xx — Server-Side & Upstream Errors, HTTP 500 Internal Server Error, HTTP 502 Bad Gateway, HTTP 503 Service Unavailable, HTTP 504 Gateway Timeout
 
 ### Community 218 - "enrichment_handlers.py"
-Cohesion: 0.06
-Nodes (15): Command, Command, movie_genres_changed_handler(), recalculate_movie_eligibility(), register_eligibility_signals(), is_explicit_adult_content(), acquire_tmdb_token(), check_deterministic_identity() (+7 more)
+Cohesion: 0.12
+Nodes (9): Command, acquire_tmdb_token(), check_deterministic_identity(), handle_catalogue_classification(), handle_catalogue_enrichment(), is_synthetic_movie(), normalize_title(), record_tmdb_429() (+1 more)
 
 ### Community 221 - "5. Deep Dive: HTTP 304 Not Modified & Caching"
 Cohesion: 0.40
@@ -641,31 +673,23 @@ Nodes (5): 5. Deep Dive: HTTP 304 Not Modified & Caching, Conditional Requests (
 Cohesion: 0.33
 Nodes (5): Creative Direction, Hyperframes Composition Brief: Flick (Vertical), Objective, Output, Source Material
 
-### Community 229 - "GuestProvisioningIdempotency"
-Cohesion: 0.07
-Nodes (13): GuestProvisioningIdempotency, Meta, GuestProvisioningIdempotencyTests, generate_session_code(), GuestConvertView, GuestProvisionView, GuestRecoverView, _is_analytics_opted_out() (+5 more)
-
-### Community 313 - "PostgreSQLQueueConcurrencyTests"
-Cohesion: 0.12
-Nodes (3): PostgreSQLQueueConcurrencyTests, do_enqueue(), worker_task()
-
 ## Knowledge Gaps
-- **93 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **135 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `6. Flick-Specific Error Handling Architecture` connect `InMemoryTokenBucket` to `apiRequest`, `Flick — HTTP Status Codes, Server Logs & Error-Handling Reference`?**
-  _High betweenness centrality (0.272) - this node is a cross-community bridge._
+- **Why does `6. Flick-Specific Error Handling Architecture` connect `6. Flick-Specific Error Handling Architecture` to `apiRequest`, `Flick — HTTP Status Codes, Server Logs & Error-Handling Reference`, `InMemoryTokenBucket`?**
+  _High betweenness centrality (0.285) - this node is a cross-community bridge._
 - **Are the 157 inferred relationships involving `Movie` (e.g. with `Command` and `Command`) actually correct?**
   _`Movie` has 157 INFERRED edges - model-reasoned connections that need verification._
-- **Should `ref_react` be split into smaller, more focused modules?**
-  _Cohesion score 0.043838383838383836 - nodes in this community are weakly interconnected._
-- **Why does `apiRequest()` connect `apiRequest` to `ref_react`, `trackEvent`, `ref_react`, `EntryPage.tsx`, `vitest`, `DiscoverPage.tsx`, `SessionPage.tsx`, `tutorialSystem.test.tsx`, `ConstraintExhaustionNoticeModal.tsx`?**
-  _High betweenness centrality (0.272) - this node is a cross-community bridge._
+- **Should `usePrefersReducedMotion` be split into smaller, more focused modules?**
+  _Cohesion score 0.08141321044546851 - nodes in this community are weakly interconnected._
+- **Why does `Frontend Error Handling (`api.ts` & React)` connect `apiRequest` to `6. Flick-Specific Error Handling Architecture`?**
+  _High betweenness centrality (0.285) - this node is a cross-community bridge._
 - **Are the 97 inferred relationships involving `Session` (e.g. with `MatchConsumer` and `SessionDetailSerializer`) actually correct?**
   _`Session` has 97 INFERRED edges - model-reasoned connections that need verification._
-- **Should `phase1ActionFeedback.test.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.05902980713033314 - nodes in this community are weakly interconnected._
-- **Why does `Frontend Error Handling (`api.ts` & React)` connect `apiRequest` to `InMemoryTokenBucket`?**
-  _High betweenness centrality (0.271) - this node is a cross-community bridge._
+- **Should `motion.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.035491815152832104 - nodes in this community are weakly interconnected._
+- **Why does `apiRequest()` connect `apiRequest` to `usePrefersReducedMotion`, `motion.ts`, `trackEvent`, `tutorialSystem.test.tsx`, `DiscoverPage.tsx`, `SessionPage.tsx`, `ConstraintExhaustionNoticeModal.tsx`?**
+  _High betweenness centrality (0.281) - this node is a cross-community bridge._
