@@ -15,7 +15,7 @@ export default async function handler(req, res) {
   const host = req.headers["x-forwarded-host"] || req.headers.host || "flick-kappa.vercel.app";
   const origin = `${proto}://${host}`;
   const targetUrl = code ? `${origin}/join/${code}` : origin;
-  const ogImage = `${origin}/og-invite.png`;
+  const ogImage = `${origin}/og-invite.png?v=2`;
 
   let ogTitle = "🎬 Join Movie Night on Flick";
   let ogDescription =
