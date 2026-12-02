@@ -5,7 +5,8 @@ from django.contrib.auth.models import User
 from .models import (
     Movie, Genre, Session, Swipe, Match,
     UserProfile, WatchlistItem, StreamingProvider,
-    MovieStreamingAvailability, SessionStats
+    MovieStreamingAvailability, SessionStats,
+    InteractionLog, UserTasteProfile,
 )
 
 # Register your models here
@@ -75,6 +76,22 @@ class MovieStreamingAvailabilityAdmin(admin.ModelAdmin):
 class SessionStatsAdmin(admin.ModelAdmin):
     list_display = ('session', 'total_swipes', 'total_matches', 'quality_score', 'ended_by')
     search_fields = ('session__code',)
+
+
+@admin.register(InteractionLog)
+class InteractionLogAdmin(admin.ModelAdmin):
+    list_display = ('user', 'event_type', 'movie', 'session', 'weight', 'processing_status', 'created_at')
+    list_filter = ('event_type', 'processing_status', 'created_at')
+    search_fields = ('user__username', 'movie__title', 'session__code')
+    readonly_fields = ('created_at', 'processed_at')
+    date_hierarchy = 'created_at'
+
+
+@admin.register(UserTasteProfile)
+class UserTasteProfileAdmin(admin.ModelAdmin):
+    list_display = ('user', 'version', 'viewing_rhythm', 'updated_at')
+    search_fields = ('user__username',)
+    readonly_fields = ('created_at', 'updated_at')
 
 # Extend UserAdmin to show custom fields
 class CustomUserAdmin(UserAdmin):

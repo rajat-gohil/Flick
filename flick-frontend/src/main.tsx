@@ -6,12 +6,6 @@ import "./index.css";
 import posthog from "posthog-js";
 import { isAnalyticsOptedOut, sanitizeAnalyticsProperties } from "./lib/analyticsPrivacy";
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
-
 const posthogKey = import.meta.env.VITE_POSTHOG_KEY;
 const posthogHost = import.meta.env.PROD
   ? "/ingest"
@@ -30,3 +24,9 @@ if (posthogKey && posthogKey !== "your_posthog_project_key") {
     sanitize_properties: (properties) => sanitizeAnalyticsProperties(properties) as Record<string, any>,
   });
 }
+
+ReactDOM.createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);

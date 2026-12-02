@@ -48,9 +48,9 @@
     "semantic_hash": ""
   },
   "backend/core/admin.py": {
-    "mtime": 1793731900.8447146,
-    "seen": 1793790527.82515,
-    "ast_hash": "b921316001bb7f7edf03486d90a2fb37",
+    "mtime": 1796196413.6937268,
+    "seen": 1796196424.667722,
+    "ast_hash": "59973f01b1e88fefc6d0dee15cef725c",
     "semantic_hash": ""
   },
   "backend/core/apps.py": {
@@ -1104,9 +1104,9 @@
     "semantic_hash": ""
   },
   "flick-frontend/src/main.tsx": {
-    "mtime": 1796147457.7293804,
-    "seen": 1796147492.680554,
-    "ast_hash": "9e05ebbe951b18efeb9fa16d71b46076",
+    "mtime": 1796196354.2730675,
+    "seen": 1796196391.3335948,
+    "ast_hash": "887151bb292dd0d363e58aef6e6a27c2",
     "semantic_hash": ""
   },
   "flick-frontend/src/pages/AccountSettingsPage.tsx": {
@@ -2688,9 +2688,9 @@
     "semantic_hash": ""
   },
   "brag-output/remotion-studio/src/Root.tsx": {
-    "mtime": 1796056771.3538966,
-    "seen": 1796060579.4660301,
-    "ast_hash": "b4e1f5644a63e475c5b005aa7877fed7",
+    "mtime": 1796155776.7342424,
+    "seen": 1796196391.3335109,
+    "ast_hash": "4287128e0842a8e92d8f45b5af77d020",
     "semantic_hash": ""
   },
   "brag-output/remotion-studio/src/SharedUI.tsx": {
@@ -4095,6 +4095,552 @@
     "mtime": 1796117724.6025748,
     "seen": 1796147492.680628,
     "ast_hash": "dccf29ef761c6c19b3730520cfed9f06",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/capture-flick.mjs": {
+    "mtime": 1796151411.745899,
+    "seen": 1796196391.333483,
+    "ast_hash": "07328ab87da560b95b3313f845351f03",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/generate-trailer-audio.py": {
+    "mtime": 1796148922.7424064,
+    "seen": 1796196391.333484,
+    "ast_hash": "f65b421a8b17b6bae9eafa38ddbe55e9",
+    "semantic_hash": ""
+  },
+  "brag-output-script1/capture-script1.mjs": {
+    "mtime": 1796155732.173078,
+    "seen": 1796196391.3334851,
+    "ast_hash": "21740cb83689e279dab5caa4a678cb0e",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/src/NetflixScroll15s.tsx": {
+    "mtime": 1796155894.5304527,
+    "seen": 1796196391.333508,
+    "ast_hash": "38744377803dcb69946b63dfb35dcc3b",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/src/RegionalThrillerSpot.tsx": {
+    "mtime": 1796151583.8102732,
+    "seen": 1796196391.33351,
+    "ast_hash": "1976f7a88109fbb6ab012bfb22c3704d",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/README.md": {
+    "mtime": 1796149484.419806,
+    "seen": 1796196391.333675,
+    "ast_hash": "96c3902570b2f124fda303989a7139c0",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/brag-plan.md": {
+    "mtime": 1796148864.5140874,
+    "seen": 1796196391.333676,
+    "ast_hash": "bffb2d6e85afe1c3173043fb33ea0318",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/cover_frame.png": {
+    "mtime": 1796151649.562839,
+    "seen": 1796196391.333726,
+    "ast_hash": "231675a598018415964e7eed298085e0",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/review/f_1.0.jpg": {
+    "mtime": 1796149360.1245847,
+    "seen": 1796196391.333727,
+    "ast_hash": "21a79eb010612a28e46cc0561e3722c3",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/review/f_1.5.jpg": {
+    "mtime": 1796149360.2257576,
+    "seen": 1796196391.333728,
+    "ast_hash": "0e8f27fd6cd9363c34dd1dfa84f9b011",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/review/f_10.2.jpg": {
+    "mtime": 1796149360.5436559,
+    "seen": 1796196391.333729,
+    "ast_hash": "55ccc72c90dcc1b89e76bdd76daf8c61",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/review/f_13.8.jpg": {
+    "mtime": 1796149360.6540346,
+    "seen": 1796196391.33373,
+    "ast_hash": "9de023965b59a2a9037e5d906bed4b96",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/review/f_3.0.jpg": {
+    "mtime": 1796149360.3051248,
+    "seen": 1796196391.3337312,
+    "ast_hash": "a206d644a2561d97e2091f971718b973",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/review/f_4.6.jpg": {
+    "mtime": 1796149360.4140127,
+    "seen": 1796196391.3337312,
+    "ast_hash": "0bcf6880a5a88bd9840840f2f5fcd4d4",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/review/f_7.2.jpg": {
+    "mtime": 1796149360.4774027,
+    "seen": 1796196391.3337321,
+    "ast_hash": "995004d928cf5af5d68761ac451c9455",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills-friend/hindi-01-home.png": {
+    "mtime": 1796151462.312075,
+    "seen": 1796196391.333733,
+    "ast_hash": "bf80e55777445d0793ef37fa48baed60",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills-friend/hindi-02-language.png": {
+    "mtime": 1796151465.153485,
+    "seen": 1796196391.3337338,
+    "ast_hash": "b259e175874e46be1cf3382689b76e33",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills-friend/hindi-03-room-ready.png": {
+    "mtime": 1796151467.900379,
+    "seen": 1796196391.333735,
+    "ast_hash": "66f431797f313aa94eb058156606581d",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills-friend/hindi-04-deck.png": {
+    "mtime": 1796151497.808498,
+    "seen": 1796196391.333736,
+    "ast_hash": "13601bac882a72b86af5d1b49cf4c9cb",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills-friend/hindi-05-after-swipes.png": {
+    "mtime": 1796151500.817773,
+    "seen": 1796196391.333737,
+    "ast_hash": "13601bac882a72b86af5d1b49cf4c9cb",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills-friend/telugu-01-home.png": {
+    "mtime": 1796151417.45496,
+    "seen": 1796196391.333738,
+    "ast_hash": "7b1ff9ee96ac5c222ac41d544c0968a5",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills-friend/telugu-02-language.png": {
+    "mtime": 1796151420.3001857,
+    "seen": 1796196391.333739,
+    "ast_hash": "f8aefcb1ac7d7e1db163cb5535ffc679",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills-friend/telugu-03-room-ready.png": {
+    "mtime": 1796151423.0651793,
+    "seen": 1796196391.33374,
+    "ast_hash": "56d22b02a9d933e7f1f7cde4a0ae0325",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills-friend/telugu-04-deck.png": {
+    "mtime": 1796151453.7886245,
+    "seen": 1796196391.33374,
+    "ast_hash": "f12edabfeafe64c0c5b154b51910d476",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills-friend/telugu-05-after-swipes.png": {
+    "mtime": 1796151456.7031116,
+    "seen": 1796196391.333741,
+    "ast_hash": "f12edabfeafe64c0c5b154b51910d476",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills/hindi-01-home.png": {
+    "mtime": 1796149222.057042,
+    "seen": 1796196391.3337421,
+    "ast_hash": "f2d750b67cc300096afdcb042b34c4a1",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills/hindi-02-solo-setup.png": {
+    "mtime": 1796149223.1197193,
+    "seen": 1796196391.333743,
+    "ast_hash": "d45566653cc148559a225c40d1524896",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills/hindi-03-filters.png": {
+    "mtime": 1796149224.997876,
+    "seen": 1796196391.333744,
+    "ast_hash": "f9dc276f1261dcd3e2bfaef5a2f9c017",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills/hindi-04-deck.png": {
+    "mtime": 1796149231.3228395,
+    "seen": 1796196391.333745,
+    "ast_hash": "2196d2d0a524c18e818093a225bf0a06",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills/hindi-05-after-swipes.png": {
+    "mtime": 1796149234.081765,
+    "seen": 1796196391.333745,
+    "ast_hash": "7b55de7eace1872a9274b8e389b90465",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills/hindi-06-details.png": {
+    "mtime": 1796149235.6418185,
+    "seen": 1796196391.333746,
+    "ast_hash": "638ecff290e6278c2a427ca0e8cb4790",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills/telugu-01-home.png": {
+    "mtime": 1796149201.8435621,
+    "seen": 1796196391.333747,
+    "ast_hash": "b77e71797d5f553f25d64bd93cf3f456",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills/telugu-02-solo-setup.png": {
+    "mtime": 1796149202.9161603,
+    "seen": 1796196391.3337479,
+    "ast_hash": "84a3831836489a70d81d4567a66e3638",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills/telugu-03-filters.png": {
+    "mtime": 1796149204.7791839,
+    "seen": 1796196391.333749,
+    "ast_hash": "6769485a3937f4fef3a212df4efa8083",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills/telugu-04-deck.png": {
+    "mtime": 1796149210.2129903,
+    "seen": 1796196391.33375,
+    "ast_hash": "79a0e1321f5a4b90133112d6cb779f44",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills/telugu-05-after-swipes.png": {
+    "mtime": 1796149212.9824307,
+    "seen": 1796196391.333751,
+    "ast_hash": "ff31ba8cdb391da81b310659acfedb5c",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/stills/telugu-06-details.png": {
+    "mtime": 1796149214.5401087,
+    "seen": 1796196391.333751,
+    "ast_hash": "976d91135256ad1616b6e2210e743d14",
+    "semantic_hash": ""
+  },
+  "brag-output-script1/cover_frame.png": {
+    "mtime": 1796155960.45806,
+    "seen": 1796196391.3337522,
+    "ast_hash": "457121b1dc16caf4b821068a1b32aa33",
+    "semantic_hash": ""
+  },
+  "brag-output-script1/work/stills/01-home.png": {
+    "mtime": 1796155737.9162805,
+    "seen": 1796196391.333753,
+    "ast_hash": "8ce05031f6a94976924cf31645275c62",
+    "semantic_hash": ""
+  },
+  "brag-output-script1/work/stills/02-runtime-90m.png": {
+    "mtime": 1796155740.1341453,
+    "seen": 1796196391.333754,
+    "ast_hash": "ef50c7df4634a60cce5104eb56a64045",
+    "semantic_hash": ""
+  },
+  "brag-output-script1/work/stills/03-deck-card1.png": {
+    "mtime": 1796155741.9506059,
+    "seen": 1796196391.3337548,
+    "ast_hash": "a98d50da43b998fc800be527bbc0621a",
+    "semantic_hash": ""
+  },
+  "brag-output-script1/work/stills/04-after-pass2.png": {
+    "mtime": 1796155743.7097056,
+    "seen": 1796196391.333756,
+    "ast_hash": "9542277c73002db8782c030fe8f6e91f",
+    "semantic_hash": ""
+  },
+  "brag-output-script1/work/stills/05-after-shortlist1.png": {
+    "mtime": 1796155744.6095598,
+    "seen": 1796196391.333756,
+    "ast_hash": "3e3167ead56276de60efb084380a868a",
+    "semantic_hash": ""
+  },
+  "brag-output-script1/work/stills/06-locked-in-streaming.png": {
+    "mtime": 1796155746.2197216,
+    "seen": 1796196391.333757,
+    "ast_hash": "1e2c40b3d01e65b61c197592e3990651",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills-friend/hindi-01-home.png": {
+    "mtime": 1796151517.1049547,
+    "seen": 1796196391.333809,
+    "ast_hash": "bf80e55777445d0793ef37fa48baed60",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills-friend/hindi-02-language.png": {
+    "mtime": 1796151517.1058738,
+    "seen": 1796196391.3338099,
+    "ast_hash": "b259e175874e46be1cf3382689b76e33",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills-friend/hindi-03-room-ready.png": {
+    "mtime": 1796151517.106581,
+    "seen": 1796196391.333811,
+    "ast_hash": "66f431797f313aa94eb058156606581d",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills-friend/hindi-04-deck.png": {
+    "mtime": 1796151517.1126175,
+    "seen": 1796196391.333812,
+    "ast_hash": "13601bac882a72b86af5d1b49cf4c9cb",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills-friend/hindi-05-after-swipes.png": {
+    "mtime": 1796151517.119429,
+    "seen": 1796196391.333813,
+    "ast_hash": "13601bac882a72b86af5d1b49cf4c9cb",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills-friend/telugu-01-home.png": {
+    "mtime": 1796151517.123795,
+    "seen": 1796196391.333814,
+    "ast_hash": "7b1ff9ee96ac5c222ac41d544c0968a5",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills-friend/telugu-02-language.png": {
+    "mtime": 1796151517.1247158,
+    "seen": 1796196391.333814,
+    "ast_hash": "f8aefcb1ac7d7e1db163cb5535ffc679",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills-friend/telugu-03-room-ready.png": {
+    "mtime": 1796151517.1252465,
+    "seen": 1796196391.333815,
+    "ast_hash": "56d22b02a9d933e7f1f7cde4a0ae0325",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills-friend/telugu-04-deck.png": {
+    "mtime": 1796151517.1310575,
+    "seen": 1796196391.333816,
+    "ast_hash": "f12edabfeafe64c0c5b154b51910d476",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills-friend/telugu-05-after-swipes.png": {
+    "mtime": 1796151517.1367428,
+    "seen": 1796196391.333817,
+    "ast_hash": "f12edabfeafe64c0c5b154b51910d476",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills-script1/01-home.png": {
+    "mtime": 1796155746.8245807,
+    "seen": 1796196391.3338182,
+    "ast_hash": "8ce05031f6a94976924cf31645275c62",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills-script1/02-runtime-90m.png": {
+    "mtime": 1796155746.824771,
+    "seen": 1796196391.333819,
+    "ast_hash": "ef50c7df4634a60cce5104eb56a64045",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills-script1/03-deck-card1.png": {
+    "mtime": 1796155746.8249872,
+    "seen": 1796196391.333819,
+    "ast_hash": "a98d50da43b998fc800be527bbc0621a",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills-script1/04-after-pass2.png": {
+    "mtime": 1796155746.8251927,
+    "seen": 1796196391.3338199,
+    "ast_hash": "9542277c73002db8782c030fe8f6e91f",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills-script1/05-after-shortlist1.png": {
+    "mtime": 1796155746.8254018,
+    "seen": 1796196391.3338208,
+    "ast_hash": "3e3167ead56276de60efb084380a868a",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills-script1/06-locked-in-streaming.png": {
+    "mtime": 1796155746.825594,
+    "seen": 1796196391.333822,
+    "ast_hash": "1e2c40b3d01e65b61c197592e3990651",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills/hindi-01-home.png": {
+    "mtime": 1796149290.6625342,
+    "seen": 1796196391.333823,
+    "ast_hash": "f2d750b67cc300096afdcb042b34c4a1",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills/hindi-02-solo-setup.png": {
+    "mtime": 1796149290.6631694,
+    "seen": 1796196391.333824,
+    "ast_hash": "d45566653cc148559a225c40d1524896",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills/hindi-03-filters.png": {
+    "mtime": 1796149290.6637032,
+    "seen": 1796196391.333824,
+    "ast_hash": "f9dc276f1261dcd3e2bfaef5a2f9c017",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills/hindi-04-deck.png": {
+    "mtime": 1796149290.6652904,
+    "seen": 1796196391.333825,
+    "ast_hash": "2196d2d0a524c18e818093a225bf0a06",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills/hindi-05-after-swipes.png": {
+    "mtime": 1796149290.6664867,
+    "seen": 1796196391.333826,
+    "ast_hash": "7b55de7eace1872a9274b8e389b90465",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills/hindi-06-details.png": {
+    "mtime": 1796149290.6673617,
+    "seen": 1796196391.333827,
+    "ast_hash": "638ecff290e6278c2a427ca0e8cb4790",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills/telugu-01-home.png": {
+    "mtime": 1796149290.6699073,
+    "seen": 1796196391.3338282,
+    "ast_hash": "b77e71797d5f553f25d64bd93cf3f456",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills/telugu-02-solo-setup.png": {
+    "mtime": 1796149290.6711223,
+    "seen": 1796196391.3338292,
+    "ast_hash": "84a3831836489a70d81d4567a66e3638",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills/telugu-03-filters.png": {
+    "mtime": 1796149290.6717606,
+    "seen": 1796196391.3338292,
+    "ast_hash": "6769485a3937f4fef3a212df4efa8083",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills/telugu-04-deck.png": {
+    "mtime": 1796149290.6728797,
+    "seen": 1796196391.3338299,
+    "ast_hash": "79a0e1321f5a4b90133112d6cb779f44",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills/telugu-05-after-swipes.png": {
+    "mtime": 1796149290.674175,
+    "seen": 1796196391.3338308,
+    "ast_hash": "ff31ba8cdb391da81b310659acfedb5c",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/stills/telugu-06-details.png": {
+    "mtime": 1796149290.675171,
+    "seen": 1796196391.333832,
+    "ast_hash": "976d91135256ad1616b6e2210e743d14",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/final_15s_1x1.mp4": {
+    "mtime": 1796151651.867158,
+    "seen": 1796196391.3339908,
+    "ast_hash": "1682533abeac7a18a7b4e54cff0eb5d0",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/final_15s_4x5.mp4": {
+    "mtime": 1796151654.7446706,
+    "seen": 1796196391.333992,
+    "ast_hash": "0961970fc94cb0f33a26c1fe9a23203b",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/final_15s_9x16.mp4": {
+    "mtime": 1796151633.2570148,
+    "seen": 1796196391.333993,
+    "ast_hash": "a0a42d1d277c78f7ba71cf1baeb05169",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/draft_15s_9x16.mp4": {
+    "mtime": 1796149351.1667995,
+    "seen": 1796196391.333994,
+    "ast_hash": "c3da64ad8a762ce97c6f6eb06a320adf",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/raw-videos-friend/hindi.webm": {
+    "mtime": 1796151501.4602816,
+    "seen": 1796196391.333994,
+    "ast_hash": "8ebb0c987aeb6d746a1cf3d5e4910ae0",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/raw-videos-friend/telugu.webm": {
+    "mtime": 1796151457.6965404,
+    "seen": 1796196391.333995,
+    "ast_hash": "9b15043bbd4ee6d9f9b9a7e57e372329",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/raw-videos/hindi.webm": {
+    "mtime": 1796149235.8555226,
+    "seen": 1796196391.333996,
+    "ast_hash": "24b24b348180a0fe6f0be01104b7e8ea",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/raw-videos/telugu.webm": {
+    "mtime": 1796149214.7294066,
+    "seen": 1796196391.333997,
+    "ast_hash": "da3b3c7460dc8cb3e6148b7d4fb838f9",
+    "semantic_hash": ""
+  },
+  "brag-output-2026-12-01/work/trailer-bed.wav": {
+    "mtime": 1796148927.7026942,
+    "seen": 1796196391.333998,
+    "ast_hash": "c552e5c0d6414adc934f6e1facfdbf69",
+    "semantic_hash": ""
+  },
+  "brag-output-script1/final_15s_1x1.mp4": {
+    "mtime": 1796155962.6151164,
+    "seen": 1796196391.3339992,
+    "ast_hash": "a4042ff8d5960beacd95a5cdbf1accb8",
+    "semantic_hash": ""
+  },
+  "brag-output-script1/final_15s_4x5.mp4": {
+    "mtime": 1796155965.3117375,
+    "seen": 1796196391.334,
+    "ast_hash": "c3f5b76b8ba6853e0dd409910067b5c9",
+    "semantic_hash": ""
+  },
+  "brag-output-script1/final_15s_9x16.mp4": {
+    "mtime": 1796155944.7103317,
+    "seen": 1796196391.334,
+    "ast_hash": "aca1bde537f970ab27d83fc535ada39d",
+    "semantic_hash": ""
+  },
+  "brag-output-script1/work/raw-videos/script1-solo.webm": {
+    "mtime": 1796155746.3790421,
+    "seen": 1796196391.3340008,
+    "ast_hash": "37ecf73f684b99291dd26c26515baf67",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/audio/trailer-bed.m4a": {
+    "mtime": 1796148928.195523,
+    "seen": 1796196391.3340402,
+    "ast_hash": "b5481f728bf3165978cf9371317dd54d",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/clips/friend-hindi.mp4": {
+    "mtime": 1796151529.1164622,
+    "seen": 1796196391.334047,
+    "ast_hash": "bd46aa9167c55f749d256534c6b18cab",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/clips/friend-telugu.mp4": {
+    "mtime": 1796151523.1150916,
+    "seen": 1796196391.334047,
+    "ast_hash": "7cfcec79c02f277461dfbb31a5129553",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/clips/regional-hindi.mp4": {
+    "mtime": 1796149392.8736234,
+    "seen": 1796196391.334048,
+    "ast_hash": "e0f53dcf2600f5e55aed773f2d861c84",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/clips/regional-telugu.mp4": {
+    "mtime": 1796149390.6379805,
+    "seen": 1796196391.334049,
+    "ast_hash": "c44cf0941daa412abc24185616546c5e",
+    "semantic_hash": ""
+  },
+  "brag-output/remotion-studio/public/clips/script1-solo.mp4": {
+    "mtime": 1796155748.7806988,
+    "seen": 1796196391.33405,
+    "ast_hash": "56d4fa21d47e1a007f1f2a04b28299d4",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {
